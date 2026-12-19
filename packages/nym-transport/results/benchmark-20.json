@@ -1,0 +1,535 @@
+{
+  "generatedAt": "2026-12-19T11:32:50.314Z",
+  "totalRuns": 20,
+  "succeeded": 20,
+  "successRatePct": 100,
+  "firstAttemptSucceeded": 15,
+  "distinctExitIps": 20,
+  "distinctSubnets24": 18,
+  "readQuad9": {
+    "runs": 10,
+    "succeeded": 10,
+    "medianSetupMs": 14426,
+    "medianDnsMs": 3641,
+    "medianRpcMs": 4354
+  },
+  "broadcastAdGuard": {
+    "runs": 10,
+    "succeeded": 10,
+    "medianSetupMs": 14279,
+    "medianDnsMs": 3913,
+    "medianRpcMs": 5236
+  },
+  "allBypassPassed": true,
+  "directBaselines": [
+    {
+      "flow": "BSC Testnet RPC (publicnode)",
+      "url": "https://bsc-testnet-rpc.publicnode.com",
+      "chainId": 97,
+      "samplesMs": [
+        230,
+        248,
+        340,
+        815,
+        872
+      ],
+      "minMs": 230,
+      "medianMs": 340,
+      "maxMs": 872
+    },
+    {
+      "flow": "BSC Testnet Fallback (thirdweb)",
+      "url": "https://97.rpc.thirdweb.com",
+      "chainId": 97,
+      "samplesMs": [
+        247,
+        323,
+        375,
+        555,
+        969
+      ],
+      "minMs": 247,
+      "medianMs": 375,
+      "maxMs": 969
+    },
+    {
+      "flow": "opBNB Testnet RPC",
+      "url": "https://opbnb-testnet-rpc.bnbchain.org",
+      "chainId": 5611,
+      "samplesMs": [
+        38,
+        41,
+        45,
+        45,
+        224
+      ],
+      "minMs": 38,
+      "medianMs": 45,
+      "maxMs": 224
+    },
+    {
+      "flow": "BSC Mainnet Read-Only RPC",
+      "url": "https://bsc-rpc.publicnode.com",
+      "chainId": 56,
+      "samplesMs": [
+        271,
+        272,
+        289,
+        483,
+        487
+      ],
+      "minMs": 271,
+      "medianMs": 289,
+      "maxMs": 487
+    }
+  ],
+  "runs": [
+    {
+      "n": 1,
+      "role": "read",
+      "chainId": 97,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 17557,
+      "dnsMs": 3621,
+      "rpcMs": 4353,
+      "wsConnectMs": 3102,
+      "wsHeads": [
+        149376728,
+        149376729
+      ],
+      "exit": {
+        "ip": "138.226.252.52",
+        "subnet24": "138.226.252.0/24",
+        "nodeId": 3402,
+        "hostname": "nym-exit.ca06.bhsysmx.st",
+        "location": "CA",
+        "ed25519": "74cCucxULXWze8XwELkBiJzewDMFX689th1DXRZhLysS",
+        "iprAddress": "HnradaqTVgvADWFQP4ub8AHCwjj8oXDru78WtfneLofS.Hs7vbbJCih7dxGCGoJCQYNJWWjcM34ZYjjHPwmCDLxc6@74cCucxULXWze8XwELkBiJzewDMFX689th1DXRZhLysS",
+        "matchedDirectory": true
+      },
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 2,
+      "role": "broadcast",
+      "chainId": 5611,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 15407,
+      "dnsMs": 3632,
+      "rpcMs": 4637,
+      "exit": {
+        "ip": "85.113.71.124",
+        "subnet24": "85.113.71.0/24",
+        "nodeId": 2871,
+        "location": "GR",
+        "ed25519": "gmCMurCqu5r3ugBh43ti5zw98SzLKzL6Ldh4TrChwJf",
+        "iprAddress": "5JDwLB5ftxuKm8kQ6tJqPpeJSgRAGwoS33XcB4GoL9fr.1NeHzqSPmb5EPZ4rEQqhuQzwUok1ZqmX7ed9U74ceaq@gmCMurCqu5r3ugBh43ti5zw98SzLKzL6Ldh4TrChwJf",
+        "matchedDirectory": true
+      },
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 3,
+      "role": "read",
+      "chainId": 97,
+      "attempts": 2,
+      "ok": true,
+      "setupMs": 14257,
+      "dnsMs": 3278,
+      "rpcMs": 4176,
+      "wsConnectMs": 2540,
+      "wsHeads": [
+        149376893,
+        149376894
+      ],
+      "exit": {
+        "ip": "128.127.180.221",
+        "subnet24": "128.127.180.0/24",
+        "nodeId": 2924,
+        "hostname": "stake-13.turquoiselab.io",
+        "location": "BE",
+        "ed25519": "CU998ZAs3UKDwv85eHkeUQCwNaCMYrH6voiSdSDejhgQ",
+        "iprAddress": "68V4aC1LYcu1QXHZPeRtztioBhw1Am8PN9veWTm7Jf3g.DMi3PQXm5kLC3wM8W5W4Dh9RDBNS8GcyZ1e9W7fvPonX@CU998ZAs3UKDwv85eHkeUQCwNaCMYrH6voiSdSDejhgQ",
+        "matchedDirectory": true
+      },
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 4,
+      "role": "broadcast",
+      "chainId": 5611,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 14316,
+      "dnsMs": 4029,
+      "rpcMs": 5963,
+      "exit": {
+        "ip": "103.82.101.85",
+        "subnet24": "103.82.101.0/24",
+        "nodeId": 3326,
+        "hostname": "nl1.nymgateway.com",
+        "location": "FR",
+        "ed25519": "5kkm8izPLTckhzeLUdB4sRbRCTfG6RH8sBWAAPtDT3YW",
+        "iprAddress": "5M9LE1bp1X6Em1jU86kr6QSsrERG3V5tiKcZqiuUn67U.AAGutXsdLkqKHdMRAj18GNuX4t3qEhqfAnEZRNbVxd6r@5kkm8izPLTckhzeLUdB4sRbRCTfG6RH8sBWAAPtDT3YW",
+        "matchedDirectory": true
+      },
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 5,
+      "role": "read",
+      "chainId": 97,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 16161,
+      "dnsMs": 3207,
+      "rpcMs": 4009,
+      "exit": {
+        "ip": "185.175.58.218",
+        "subnet24": "185.175.58.0/24",
+        "nodeId": 2994,
+        "hostname": "uzo03.turquoiselab.io",
+        "location": "AT",
+        "ed25519": "6mMs1GQkDRa7rPPtzG9vkFscmEBmAvQX4zjLSoaDg9Wa",
+        "iprAddress": "7VVu9N8Q1GqhrWRab1ZCDN6z1NC9Yqgy4PXPGB5om6gu.2iRFRkFk54XgaaL6j2SVeMnzeWW5J2yTYd9XhWg7xgqG@6mMs1GQkDRa7rPPtzG9vkFscmEBmAvQX4zjLSoaDg9Wa",
+        "matchedDirectory": true
+      },
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 6,
+      "role": "broadcast",
+      "chainId": 5611,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 13870,
+      "dnsMs": 3377,
+      "rpcMs": 5236,
+      "exit": {
+        "ip": "202.61.254.100",
+        "subnet24": "202.61.254.0/24",
+        "nodeId": 2678,
+        "hostname": "gw-de-01.nym.aethergate.org",
+        "location": "DE",
+        "ed25519": "3G3VvNiGXbmNkQR5GU3gv7tZKFpbbw7jKQdAtPXnJahW",
+        "iprAddress": "8ZyMYgMg2hPESAZPAByYFmSPCX9ycL2fMjz6AnCq5763.E7bMof4qjU7tn5GZmsd2xCTDWoXyKxuFk4LhYZ7hSpgR@3G3VvNiGXbmNkQR5GU3gv7tZKFpbbw7jKQdAtPXnJahW",
+        "matchedDirectory": true
+      },
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 7,
+      "role": "read",
+      "chainId": 97,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 13507,
+      "dnsMs": 2735,
+      "rpcMs": 4354,
+      "exit": {
+        "ip": "91.226.227.44",
+        "subnet24": "91.226.227.0/24",
+        "nodeId": 3268,
+        "hostname": "node-10.privacymeow.fyi",
+        "location": "NL",
+        "ed25519": "A66AJnqH9tDNm5BMsWP9aEGFowcMZB6aRgsU4jH37DRK",
+        "iprAddress": "3YpwpspY5GfdyK21XJ37vS34VRcWx2P3jGCgwVbobtJ7.C5RM74y9Btm82ic8aGCY1pX93cU4pYWhynP8ub9jLpZV@A66AJnqH9tDNm5BMsWP9aEGFowcMZB6aRgsU4jH37DRK",
+        "matchedDirectory": true
+      },
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 8,
+      "role": "broadcast",
+      "chainId": 5611,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 12285,
+      "dnsMs": 3629,
+      "rpcMs": 5071,
+      "exit": {
+        "ip": "185.100.84.182",
+        "subnet24": "185.100.84.0/24",
+        "nodeId": 3221,
+        "hostname": "nym-exit.ro-1.lunardao.net",
+        "location": "RO",
+        "ed25519": "6AmgoUZLTzXAxFEw6ycAKMF8kqdRctx4LrEmcDUhcsD5",
+        "iprAddress": "F6vj5JDJrgKArNB88JAwCbTRvj3a84dRHrJ5Xaa5XiXZ.GGvaG7HE2LCR35s7zAH2CaCqu4XFKi6G6tGzGHTdED75@6AmgoUZLTzXAxFEw6ycAKMF8kqdRctx4LrEmcDUhcsD5",
+        "matchedDirectory": true
+      },
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 9,
+      "role": "read",
+      "chainId": 97,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 13463,
+      "dnsMs": 3424,
+      "rpcMs": 4354,
+      "exit": {
+        "ip": "138.226.252.55",
+        "subnet24": "138.226.252.0/24",
+        "nodeId": 3405,
+        "hostname": "nym-exit.ca09.bhsysmx.st",
+        "location": "CA",
+        "ed25519": "BAEajCvSZHt7TjYpAzbovm93h8Gh5AvEZ4XwVx4WnRQ1",
+        "iprAddress": "4s2Gs4GV5CdAQw3M2UAcxqbDMNDqr1Zem8eVVEwWPNDk.9QvF5H88yoapjXyp1qZFntbDrY9Rpq7obnV1epYp8ux6@BAEajCvSZHt7TjYpAzbovm93h8Gh5AvEZ4XwVx4WnRQ1",
+        "matchedDirectory": true
+      },
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 10,
+      "role": "broadcast",
+      "chainId": 5611,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 10001,
+      "dnsMs": 4322,
+      "rpcMs": 4675,
+      "exit": {
+        "ip": "103.173.179.221",
+        "subnet24": "103.173.179.0/24",
+        "nodeId": 2812,
+        "hostname": "exit8.nym.works",
+        "location": "JP",
+        "ed25519": "8NFFp122L48EtA5mZZkjSSRtfDgwAxJ7cPpz6h769eeW",
+        "iprAddress": "B2iGWGNo9VYMeWjJx9Wh13r8YrH9wjE2A5bdd5ihiwTP.7s8bAZGLZuBNND9ZZnUkxoV3csQRU8chfP55S6uAd9eR@8NFFp122L48EtA5mZZkjSSRtfDgwAxJ7cPpz6h769eeW",
+        "matchedDirectory": true
+      },
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 11,
+      "role": "read",
+      "chainId": 97,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 13676,
+      "dnsMs": 4984,
+      "rpcMs": 6430,
+      "exit": {
+        "ip": "5.104.81.250",
+        "subnet24": "5.104.81.0/24",
+        "nodeId": 3340,
+        "hostname": "gateway25.petroff-staking.space",
+        "location": "JP",
+        "ed25519": "HwCDL8zs2ZgyuF1NDNT2ZKYXCtaZBgMYTmMqNGMray5X",
+        "iprAddress": "EykhLwSuh6Mjx9zY7u6KgjW19sgSZoFrQE19f23PKnXK.5UvisrSGAzS2mKGBEYySX2464DPbCQuqH2xu1RC8x1GU@HwCDL8zs2ZgyuF1NDNT2ZKYXCtaZBgMYTmMqNGMray5X",
+        "matchedDirectory": true
+      },
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 12,
+      "role": "broadcast",
+      "chainId": 5611,
+      "attempts": 2,
+      "ok": true,
+      "setupMs": 10582,
+      "dnsMs": 2973,
+      "rpcMs": 5056,
+      "exit": {
+        "ip": "185.46.70.72",
+        "subnet24": "185.46.70.0/24",
+        "nodeId": 3290,
+        "hostname": "node-30.privacymeow.fyi",
+        "location": "NL",
+        "ed25519": "B4ctBpKMmsN1f8MDhRqPKPVWH15qC68R2tu4ubsm8jf3",
+        "iprAddress": "9q9xEiaEtMnHUnZhUYRPeJMwac6QgFSt7UjczTtDrGwd.AJ9j2tX6K38rP26gzUaExPHoBiDcDSCoLVKkicm6b615@B4ctBpKMmsN1f8MDhRqPKPVWH15qC68R2tu4ubsm8jf3",
+        "matchedDirectory": true
+      },
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 13,
+      "role": "read",
+      "chainId": 97,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 14426,
+      "dnsMs": 3641,
+      "rpcMs": 5268,
+      "exit": {
+        "ip": "147.78.1.231",
+        "subnet24": "147.78.1.0/24",
+        "nodeId": 1973,
+        "hostname": "bwnymalpha.gutss.website",
+        "ed25519": "9PG6vqoVniK7bWD7esueje9pD3P3iU3Md1T8FAuNQipW",
+        "iprAddress": "682bmRTqRy1DERoAPQ8ckVnMToh2qzLGricD3s5nQEKi.5Bbw7iKwre9w9Cbb4u72LaW9yjeX9wjdviei8SPynG1q@9PG6vqoVniK7bWD7esueje9pD3P3iU3Md1T8FAuNQipW",
+        "matchedDirectory": true
+      },
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 14,
+      "role": "broadcast",
+      "chainId": 5611,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 14279,
+      "dnsMs": 6894,
+      "rpcMs": 5581,
+      "exit": {
+        "ip": "5.188.183.5",
+        "subnet24": "5.188.183.0/24",
+        "nodeId": 2803,
+        "location": "ES",
+        "ed25519": "RYYAWkXv1YBZAdS5H8gFpotiYMRjF95mit39TvX7pXL",
+        "iprAddress": "BgNQg4wCNAiLAfhX3Ugi92kmikoiTsfK7jBf6hp4zXmp.B1FvMVankGCX4N4cAEtBMXx44NRUNjtUDH7qrVPta88i@RYYAWkXv1YBZAdS5H8gFpotiYMRjF95mit39TvX7pXL",
+        "matchedDirectory": true
+      },
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 15,
+      "role": "read",
+      "chainId": 97,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 16271,
+      "dnsMs": 4357,
+      "rpcMs": 5295,
+      "exit": {
+        "ip": "57.131.13.241",
+        "subnet24": "57.131.13.0/24",
+        "nodeId": 2780,
+        "hostname": "bobcat.jeffrichards.io",
+        "location": "IT",
+        "ed25519": "24h2yanCFU5iy7xNQmW6RowFa6EzmAYQdM1bs8Y1X6iH",
+        "iprAddress": "EsuijhDPcEXyBjtJ5CvY1M4aHLwsCKJyvzWxxCXjZCeJ.XsSULjVt8yng9395WP6oXEY4hrpMtyrmKQEXzYNMjcx@24h2yanCFU5iy7xNQmW6RowFa6EzmAYQdM1bs8Y1X6iH",
+        "matchedDirectory": true
+      },
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 16,
+      "role": "broadcast",
+      "chainId": 5611,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 16338,
+      "dnsMs": 3940,
+      "rpcMs": 6257,
+      "exit": {
+        "ip": "91.226.227.29",
+        "subnet24": "91.226.227.0/24",
+        "nodeId": 3264,
+        "hostname": "node-06.privacymeow.fyi",
+        "location": "NL",
+        "ed25519": "XWnifCnzXC7HM6LgP2xVbinyW2BaaZsNzLxqX3si76y",
+        "iprAddress": "6LM8ykKRGttX1W9DJDwKCow7mqTbtxBZkkQQpRMTyeLv.54pKBzq37WycTANiUGKtbHM5D4UEYwGthDp7dtdXa2WW@XWnifCnzXC7HM6LgP2xVbinyW2BaaZsNzLxqX3si76y",
+        "matchedDirectory": true
+      },
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 17,
+      "role": "read",
+      "chainId": 97,
+      "attempts": 3,
+      "ok": true,
+      "setupMs": 12562,
+      "dnsMs": 4204,
+      "rpcMs": 4973,
+      "exit": {
+        "ip": "198.50.144.35",
+        "subnet24": "198.50.144.0/24",
+        "nodeId": 3512,
+        "hostname": "nym-gateway-09.swisscryptonodes.ch",
+        "location": "CA",
+        "ed25519": "FH2aX7QB9nfGQyHZ78D1HhU3kXeud8rRqXt9izcrHntY",
+        "iprAddress": "4oN54z4UPFHFoZpkeAgR4eJwuig62tUwka8zhDNSm1rK.9YckDSS9ytqrEcwqfFf8gmAuxdCcN5nQHirfvJ7ivHGm@FH2aX7QB9nfGQyHZ78D1HhU3kXeud8rRqXt9izcrHntY",
+        "matchedDirectory": true
+      },
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 18,
+      "role": "broadcast",
+      "chainId": 5611,
+      "attempts": 2,
+      "ok": true,
+      "setupMs": 9040,
+      "dnsMs": 3913,
+      "rpcMs": 9289,
+      "exit": {
+        "ip": "141.227.149.187",
+        "subnet24": "141.227.149.0/24",
+        "nodeId": 3083,
+        "hostname": "nym-exit-ch02.hermes-stakepool.de",
+        "location": "CH",
+        "ed25519": "64LaDQefP7dbC8F37HhCnXGP2KstcfqM3hmPiw1KwezA",
+        "iprAddress": "EKbRqNjhtHFDjUhrDuYrdFhxd1fjFrxPoQhq7f48uTef.BsJdjG6BpnNr7F3xKw41YLL1UxapG9UH7MR3oX47nGi2@64LaDQefP7dbC8F37HhCnXGP2KstcfqM3hmPiw1KwezA",
+        "matchedDirectory": true
+      },
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 19,
+      "role": "read",
+      "chainId": 97,
+      "attempts": 2,
+      "ok": true,
+      "setupMs": 14495,
+      "dnsMs": 3701,
+      "rpcMs": 4142,
+      "exit": {
+        "ip": "37.120.162.20",
+        "subnet24": "37.120.162.0/24",
+        "nodeId": 2045,
+        "hostname": "nym-exit.openstake.net",
+        "location": "DE",
+        "ed25519": "EoTUJGLpDKe7KMwQntEqHSBKUiGEmsjgcag5qH19f3fT",
+        "iprAddress": "FPE31XHWYpvwjHWMWq3oJxagoLcTBVY2qDFaRa6ueFeT.CaqUo5eFtJwX6NNKHi46cbsjSgzFwzk5H8hK3zAXDHVB@EoTUJGLpDKe7KMwQntEqHSBKUiGEmsjgcag5qH19f3fT",
+        "matchedDirectory": true
+      },
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "bypassVerdict": "PASS"
+    },
+    {
+      "n": 20,
+      "role": "broadcast",
+      "chainId": 5611,
+      "attempts": 1,
+      "ok": true,
+      "setupMs": 14940,
+      "dnsMs": 3830,
+      "rpcMs": 4846,
+      "exit": {
+        "ip": "217.178.53.49",
+        "subnet24": "217.178.53.0/24",
+        "nodeId": 2229,
+        "hostname": "nym-exit.hcloud.ltd",
+        "location": "JP",
+        "ed25519": "28tXg9mEW4mifgU1TdetVVAN5PvmhtLpHzFRMfJBT6ND",
+        "iprAddress": "EUP1cHzYqpNPmQVRJQ9G9HAvmxb3woQamH3zpL4DBY6r.5G8NipY4qnrNjXusVFMbujqspK6QwtFPpaT6PhKv5P8m@28tXg9mEW4mifgU1TdetVVAN5PvmhtLpHzFRMfJBT6ND",
+        "matchedDirectory": true
+      },
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "bypassVerdict": "PASS"
+    }
+  ]
+}

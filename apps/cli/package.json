@@ -1,0 +1,27 @@
+{
+  "name": "@deadrop/cli",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Deadrop command-line client: one Nym mixnet context per OS process (read, broadcast, readonly), subprocess retry on bad exit, dual-DoH operator separation, and official 4-part Routing Report generator.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  },
+  "bin": {
+    "deadrop": "./bin/deadrop.mjs"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "tsx": "4.20.3",
+    "viem": "2.45.3"
+  },
+  "devDependencies": {
+    "@types/node": "24.10.1",
+    "typescript": "5.9.3",
+    "vitest": "3.2.4"
+  }
+}

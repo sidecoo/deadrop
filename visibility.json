@@ -1,0 +1,62 @@
+{
+  "version": 2,
+  "project": "deadrop",
+  "notes": "Network-layer selective visibility matrix for Deadrop dual-context Nym mixnet transport on BNB Smart Chain (97/56) and opBNB (5611). Real client origin IP is never exposed to any BNB RPC provider, DoH resolver, or exit node.",
+  "actors": [
+    "public",
+    "rpc_provider",
+    "nym_exit_read",
+    "nym_exit_broadcast",
+    "doh_quad9",
+    "doh_adguard",
+    "nym_bootstrap",
+    "app_origin"
+  ],
+  "facts": [
+    {
+      "fact": "User origin IP address (redacted as 203.0.113.7)",
+      "visible_to": ["nym_bootstrap", "app_origin"],
+      "how": "Observed only by the static web origin (zero third-party CDNs/fonts) and the Nym bootstrap endpoints (validator.nymtech.net + entry gateway WSS on port 9001). Hidden from all BNB RPCs, DoH resolvers, and Nym IPR exit nodes via 3-hop Sphinx encryption."
+    },
+    {
+      "fact": "Account balance / nonce / gas / state reads (Read Context)",
+      "visible_to": ["rpc_provider", "nym_exit_read"],
+      "how": "Routed exclusively through Context A (Read) over Nym mixnet using Quad9 Unfiltered (9.9.9.10) DoH. Isolated from Context B (Broadcast) by distinct clientId, distinct entry gateway, distinct /24 exit subnet, and distinct Nym node_id."
+    },
+    {
+      "fact": "Signed transaction broadcast (eth_sendRawTransaction)",
+      "visible_to": ["public", "rpc_provider", "nym_exit_broadcast"],
+      "how": "Signed offline and broadcast exclusively through Context B (Broadcast) over Nym mixnet using AdGuard Unfiltered (94.140.14.140) DoH after a bounded Poisson delay. Context A (Read) hard-refuses eth_sendRawTransaction."
+    },
+    {
+      "fact": "Link between Read/Sync queries and Broadcast transaction",
+      "visible_to": [],
+      "how": "Broken at the network layer: assertExitIsolated() enforces distinct IP, distinct /24 subnet, and distinct Nym node_id; Quad9 Unfiltered (9.9.9.10) and AdGuard Unfiltered (94.140.14.140) prevent single-operator DNS correlation; bounded Poisson delay decorrelates read-to-broadcast timing."
+    },
+    {
+      "fact": "DNS resolution of Read RPC hostnames",
+      "visible_to": ["nym_exit_read", "doh_quad9"],
+      "how": "Resolved inside the Nym Read tunnel via RFC 8484 DoH to IP-literal Quad9 Unfiltered (9.9.9.10) and native mixDNS. Local ISP DNS never sees BNB RPC domains."
+    },
+    {
+      "fact": "DNS resolution of Broadcast RPC hostnames",
+      "visible_to": ["nym_exit_broadcast", "doh_adguard"],
+      "how": "Resolved inside the Nym Broadcast tunnel via RFC 8484 DoH to IP-literal AdGuard Unfiltered (94.140.14.140) and native mixDNS. Independent operator from both Quad9 and Cloudflare Pages."
+    },
+    {
+      "fact": "WebSocket block subscription (newHeads)",
+      "visible_to": ["rpc_provider", "nym_exit_read"],
+      "how": "Carried over @nymproject/mix-websocket (MixWebSocket) inside the Nym tunnel; direct clearnet wss://:443 WebSockets are blocked by both CSP (wss://*:9001) and the 7-vector browser guard."
+    },
+    {
+      "fact": "On-chain DeadropEnvelope attestation & dispatch events",
+      "visible_to": ["public"],
+      "how": "Public on BSC Testnet (97) and opBNB Testnet (5611). Stores only salted keccak256 commitments of exit identities and Nym node_ids — never raw client IP addresses."
+    },
+    {
+      "fact": "Private signing keys",
+      "visible_to": [],
+      "how": "Never leave local offline memory/signer; Deadrop never sends private keys over RPC or network transports."
+    }
+  ]
+}

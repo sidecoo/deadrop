@@ -1,0 +1,120 @@
+{
+  "generatedAt": "2026-12-19T11:27:14.105Z",
+  "deployer": "0x1996DF38B51d2976e6D10Eb0cB92b6C6a6426C45",
+  "chains": [
+    97,
+    5611
+  ],
+  "deployments": {
+    "97": {
+      "address": "0xd67efa74d1e3713230c37b77a4aac78e9be3836b",
+      "deployTx": "0x668e65c2d185a29e52942ad38779d6238fd87e2975b1c80f5bf632ffaf666fbd",
+      "blockNumber": 149376966,
+      "gasUsed": "470937"
+    },
+    "5611": {
+      "address": "0x54fba8fb84841a1b7be0e6f478ab1b44249f54cf",
+      "deployTx": "0xa6ec8d7636c9b09473968e4967164294820e2e09766e3bf4bbe197efa6279cdd",
+      "blockNumber": 235481036,
+      "gasUsed": "470937"
+    }
+  },
+  "followReceipts": [
+    {
+      "chainId": 97,
+      "label": "recordAttestation-chain97",
+      "txHash": "0x63b1b3e59f198e2963f1d908d1557e3cfd87a330030e2fb74ad8e874c387d499",
+      "blockNumber": 149377066,
+      "gasUsed": "184053",
+      "status": "success"
+    },
+    {
+      "chainId": 97,
+      "label": "dispatch-chain97",
+      "txHash": "0xcb92365a54956b3e5a1c50f63f9411ace7f4f79da4f66a017e3f34fda58cab0f",
+      "blockNumber": 149377070,
+      "gasUsed": "58590",
+      "status": "success"
+    },
+    {
+      "chainId": 5611,
+      "label": "recordAttestation-chain5611",
+      "txHash": "0x0db63e828508eaf788d3ee17e1cdc305ace3baf3e60602426ec2cbdad40f1fe0",
+      "blockNumber": 235481218,
+      "gasUsed": "184053",
+      "status": "success"
+    },
+    {
+      "chainId": 5611,
+      "label": "dispatch-chain5611",
+      "txHash": "0x9db8bd3806b3493e2c522a348510dc6c24490a57cc224d94bc8ca2b1de0d1879",
+      "blockNumber": 235481224,
+      "gasUsed": "58590",
+      "status": "success"
+    }
+  ],
+  "isolationProof": {
+    "readExit": {
+      "ip": "185.100.84.204",
+      "subnet24": "185.100.84.0/24",
+      "nodeId": 3243,
+      "hostname": "nym-exit.ro-23.lunardao.net",
+      "location": "RO",
+      "ed25519": "EeAkR9FMPaASYE4eAUJaRzD3bLuhUA87bQFbQN5izeg2",
+      "iprAddress": "E6WYjU9hPZQR1Q9PvCU9PmvP8DR6QEqxDKJ7n8wJEd42.4bRiarPsVpjWydmJJsJfR3mNKLFfaigTy6QKF4vhDnVk@EeAkR9FMPaASYE4eAUJaRzD3bLuhUA87bQFbQN5izeg2",
+      "matchedDirectory": true
+    },
+    "broadcastDeployExit": {
+      "ip": "85.120.229.173",
+      "subnet24": "85.120.229.0/24",
+      "nodeId": 2694,
+      "hostname": "nym-exit-4.openstake.net",
+      "location": "RO",
+      "ed25519": "J6htJBZyANGvhPsHV1GRELrMxw98J16TooKTpTHpS4Cq",
+      "iprAddress": "6yqgwbjUZ4b4awXDbThHwkS2hb1gR5oSNVYJuqvjM3aB.5HNa79LxdyvThcqf2PCVguQRVscsfb8oBducUiYCh3Mw@J6htJBZyANGvhPsHV1GRELrMxw98J16TooKTpTHpS4Cq",
+      "matchedDirectory": true
+    },
+    "broadcastTxExit": {
+      "ip": "138.226.252.61",
+      "subnet24": "138.226.252.0/24",
+      "nodeId": 3411,
+      "hostname": "nym-exit.ca15.bhsysmx.st",
+      "location": "CA",
+      "ed25519": "9b5J6iNNufFeU7yCz2GJBJsTUCqLd1v8pjq4k4okg1mJ",
+      "iprAddress": "BKR8mQLE5MJzQsLEHwacxiZMEZZLcuLQgjx9vAzixWt.HQGKtJS8F8PZGyyz58bhzbUnqggH1kbf3h2YCHha3t1P@9b5J6iNNufFeU7yCz2GJBJsTUCqLd1v8pjq4k4okg1mJ",
+      "matchedDirectory": true
+    },
+    "readDoh": "Quad9 Unfiltered (9.9.9.10)",
+    "broadcastDoh": "AdGuard Unfiltered (94.140.14.140)",
+    "distinctDohOperators": true,
+    "distinctSubnets": true,
+    "distinctNodeIds": true,
+    "readBypassVerdict": "PASS",
+    "broadcastDeployBypassVerdict": "PASS",
+    "broadcastTxBypassVerdict": "PASS",
+    "readDnsIp": "104.20.24.117",
+    "broadcastDnsIp": "52.68.151.225",
+    "broadcastDelayMs": 933,
+    "readExitCommit": "0x228b98fa8186ca53094b2e55e6fc0f1fa0abc35bf87cc69482911b0002e43d3a",
+    "bcastExitCommit": "0xdd8f82effa5bc7bc602e7a2e3c231580e063fd3ab6a609d7d2e3d0aca009fd43",
+    "reportHash": "0x98f300185ea0baa767d71c064435e098e2203637325594658b2cbc585613d5c5"
+  },
+  "sourcify": {
+    "97": {
+      "matchId": "62625889",
+      "match": "exact_match",
+      "creationMatch": "exact_match",
+      "runtimeMatch": "exact_match",
+      "verifiedAt": "2026-12-19T11:28:13Z",
+      "url": "https://repo.sourcify.dev/contracts/full_match/97/0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B/"
+    },
+    "5611": {
+      "matchId": "62625892",
+      "match": "exact_match",
+      "creationMatch": "exact_match",
+      "runtimeMatch": "exact_match",
+      "verifiedAt": "2026-12-19T11:28:21Z",
+      "url": "https://repo.sourcify.dev/contracts/full_match/5611/0x54Fba8Fb84841a1b7bE0E6F478AB1B44249f54Cf/"
+    }
+  }
+}

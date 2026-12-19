@@ -1,0 +1,10 @@
+{
+  "name": "deadrop",
+  "private": true,
+  "type": "module",
+  "description": "Dual-context Nym mixnet transport, EIP-1193/viem/ethers SDK, and Routing Report console for BNB Chain.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=24"
+  }
+}

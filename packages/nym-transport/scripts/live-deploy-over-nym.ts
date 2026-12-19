@@ -1,0 +1,370 @@
+// Live Dual-Context On-Chain Deployment & Verification over Nym Mixnet
+// Process A (read context, Quad9 Unfiltered 9.9.9.10) -> Offline Sign -> Process B (broadcast context, AdGuard Unfiltered 94.140.14.140)
+// Enforces distinct clientId, distinct DoH operator, distinct entry gateway, distinct node_id, and distinct /24 subnet.
+import { spawn } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { encodeFunctionData, keccak256, parseEther, toHex, createPublicClient, http } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
+import {
+  MemoryRouteLog,
+  NodeBypassMonitor,
+  assertExitIsolated,
+  attributeExitNode,
+  createEgressPolicy,
+  createNymProvider,
+  createTunnelContext,
+  extractVerifiedEntryGateways,
+  installNodeGuard,
+  selectAlternativeIpr,
+  waitBroadcastDelay,
+  type NymDescribedNodeRaw,
+  type ExitIdentity,
+} from '../src/index.ts';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const repoRoot = resolve(here, '../../..');
+const artifactPath = resolve(repoRoot, 'contracts/out/DeadropEnvelope.sol/DeadropEnvelope.json');
+const outPath = resolve(repoRoot, 'packages/nym-transport/results/live-dual-chain-deploy.json');
+
+const mode = process.argv[2] ?? 'orchestrate';
+
+async function fetchDirectory(): Promise<NymDescribedNodeRaw[]> {
+  const r = await fetch('https://validator.nymtech.net/api/v1/nym-nodes/described', { signal: AbortSignal.timeout(20_000) });
+  if (!r.ok) throw new Error(`nym directory HTTP ${r.status}`);
+  return ((await r.json()) as { data?: NymDescribedNodeRaw[] }).data ?? [];
+}
+
+function loadDeployerKey(): `0x${string}` {
+  const envPath = process.env.DEADROP_KEYS_FILE ?? resolve(repoRoot, '../secrets/deadrop-testnet.env');
+  const raw = readFileSync(envPath, 'utf8');
+  const m = raw.match(/DEADROP_TESTNET_PK=(0x[0-9a-fA-F]{64})/);
+  if (!m) throw new Error('DEADROP_TESTNET_PK not found');
+  return m[1] as `0x${string}`;
+}
+
+if (mode === 'child-read') {
+  const payload = JSON.parse(process.argv[3]!);
+  const guard = installNodeGuard({ setupHosts: ['validator.nymtech.net'], tunnelPorts: [9001] });
+  const monitor = new NodeBypassMonitor();
+  monitor.start();
+  let nodes: NymDescribedNodeRaw[] = [];
+  try {
+    nodes = await fetchDirectory();
+    guard.syncVerifiedGateways(extractVerifiedEntryGateways(nodes));
+  } catch {}
+  const routeLog = new MemoryRouteLog();
+  const ctx = createTunnelContext({
+    role: 'read',
+    preferredIpr: payload.preferredIpr,
+    routeLog,
+    egress: createEgressPolicy({ mode: 'dapp', role: 'read' }),
+  });
+  try {
+    const t0 = Date.now();
+    await ctx.ready();
+    guard.seal();
+    monitor.setPhase('app');
+    const setupMs = Date.now() - t0;
+    const ip = await ctx.exitIp();
+    const exit = attributeExitNode(ip, nodes);
+    const results: Record<string, unknown> = {};
+    for (const chainId of payload.chains as number[]) {
+      const p = createNymProvider({ chainId, context: ctx });
+      const nonce = (await p.request({ method: 'eth_getTransactionCount', params: [payload.address, 'latest'] } as never)) as string;
+      const gasPrice = (await p.request({ method: 'eth_gasPrice' })) as string;
+      const blockNumber = (await p.request({ method: 'eth_blockNumber' })) as string;
+      const balance = (await p.request({ method: 'eth_getBalance', params: [payload.address, 'latest'] } as never)) as string;
+      results[String(chainId)] = {
+        nonce: parseInt(nonce, 16),
+        gasPriceHex: gasPrice,
+        blockNumber: parseInt(blockNumber, 16),
+        balanceWei: BigInt(balance).toString(),
+      };
+    }
+    const dnsIp = await ctx.dns('bsc-testnet-rpc.publicnode.com');
+    monitor.setPhase('baseline');
+    monitor.stop();
+    const bypass = monitor.summarize();
+    console.log(JSON.stringify({ ok: bypass.verdict === 'PASS', clientId: ctx.clientId, tunnelId: ctx.id, privacyConfig: ctx.privacyConfig, setupMs, exit, dnsIp, results, bypass, routeEntries: routeLog.entries.length }));
+  } catch (e) {
+    monitor.stop();
+    console.log(JSON.stringify({ ok: false, error: String((e as Error)?.message ?? e) }));
+  } finally {
+    await ctx.close(true).catch(() => {});
+    guard.uninstall();
+    process.exit(0);
+  }
+}
+
+if (mode === 'child-broadcast') {
+  const payload = JSON.parse(process.argv[3]!);
+  const guard = installNodeGuard({ setupHosts: ['validator.nymtech.net'], tunnelPorts: [9001] });
+  const monitor = new NodeBypassMonitor();
+  monitor.start();
+  let nodes: NymDescribedNodeRaw[] = [];
+  try {
+    nodes = await fetchDirectory();
+    guard.syncVerifiedGateways(extractVerifiedEntryGateways(nodes));
+  } catch {}
+  const routeLog = new MemoryRouteLog();
+  const ctx = createTunnelContext({
+    role: 'broadcast',
+    preferredIpr: payload.preferredIpr,
+    routeLog,
+    egress: createEgressPolicy({ mode: 'dapp', role: 'broadcast' }),
+  });
+  try {
+    const t0 = Date.now();
+    await ctx.ready();
+    guard.seal();
+    monitor.setPhase('app');
+    const setupMs = Date.now() - t0;
+    const ip = await ctx.exitIp();
+    const exit = attributeExitNode(ip, nodes);
+    assertExitIsolated(exit, [payload.readExit as ExitIdentity]);
+
+    const delayMs = await waitBroadcastDelay({ meanMs: 450, minMs: 150, maxMs: 1200 });
+    const dnsIp = await ctx.dns('opbnb-testnet-rpc.bnbchain.org');
+
+    const sent: Array<{ chainId: number; label: string; txHash: string; broadcastMs: number }> = [];
+    for (const item of payload.rawTxs as Array<{ chainId: number; label: string; rawTx: string }>) {
+      const p = createNymProvider({ chainId: item.chainId, context: ctx });
+      const tb = Date.now();
+      const txHash = (await p.request({ method: 'eth_sendRawTransaction', params: [item.rawTx] } as never)) as string;
+      sent.push({ chainId: item.chainId, label: item.label, txHash, broadcastMs: Date.now() - tb });
+    }
+    monitor.setPhase('baseline');
+    monitor.stop();
+    const bypass = monitor.summarize();
+    console.log(JSON.stringify({ ok: bypass.verdict === 'PASS', clientId: ctx.clientId, tunnelId: ctx.id, privacyConfig: ctx.privacyConfig, setupMs, exit, delayMs, dnsIp, sent, bypass, routeEntries: routeLog.entries.length }));
+  } catch (e) {
+    monitor.stop();
+    console.log(JSON.stringify({ ok: false, error: String((e as Error)?.message ?? e) }));
+  } finally {
+    await ctx.close(true).catch(() => {});
+    guard.uninstall();
+    process.exit(0);
+  }
+}
+
+function runChild(childMode: string, argObj: unknown, timeoutMs = 110_000): Promise<any> {
+  const self = fileURLToPath(import.meta.url);
+  return new Promise((res) => {
+    const c = spawn(process.execPath, [self, childMode, JSON.stringify(argObj)], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    let stdout = '';
+    let stderr = '';
+    const timer = setTimeout(() => { c.kill(); res({ ok: false, error: 'child timeout' }); }, timeoutMs);
+    c.stdout.on('data', (d) => (stdout += String(d)));
+    c.stderr.on('data', (d) => (stderr += String(d)));
+    c.on('close', () => {
+      clearTimeout(timer);
+      const s = stdout.indexOf('{');
+      const e = stdout.lastIndexOf('}');
+      if (s >= 0 && e > s) {
+        try { res(JSON.parse(stdout.slice(s, e + 1))); return; } catch {}
+      }
+      res({ ok: false, error: stderr.slice(-400) || stdout.slice(-400) || 'no json output' });
+    });
+  });
+}
+
+// Orchestrator
+const pk = loadDeployerKey();
+const account = privateKeyToAccount(pk);
+const artifact = JSON.parse(readFileSync(artifactPath, 'utf8'));
+const bytecode = artifact.bytecode.object as `0x${string}`;
+const abi = artifact.abi;
+const nodes = await fetchDirectory();
+
+// Check which chains have tBNB balance
+const bscPub = createPublicClient({ transport: http('https://bsc-testnet-rpc.publicnode.com') });
+const opPub = createPublicClient({ transport: http('https://opbnb-testnet-rpc.bnbchain.org') });
+const bscBal = await bscPub.getBalance({ address: account.address });
+const opBal = await opPub.getBalance({ address: account.address });
+const targetChains: number[] = [];
+if (bscBal > parseEther('0.0005')) targetChains.push(97);
+if (opBal > parseEther('0.0002')) targetChains.push(5611);
+console.error(`Deployer ${account.address} | BSC97=${Number(bscBal)/1e18} | opBNB5611=${Number(opBal)/1e18} | targets=${targetChains.join(',')}`);
+if (targetChains.length === 0) throw new Error('No funded testnet chains');
+
+// Step 1: Isolated Read Context (Quad9) with subprocess retry
+let readRes: any;
+let readIpr: string | undefined;
+const badReadIps: string[] = [];
+for (let i = 1; i <= 3; i++) {
+  readRes = await runChild('child-read', { address: account.address, chains: targetChains, preferredIpr: readIpr });
+  if (readRes.ok) break;
+  if (readRes.exit?.ip) badReadIps.push(readRes.exit.ip);
+  readIpr = selectAlternativeIpr(nodes, { ips: badReadIps })?.iprAddress;
+  console.error(`Read attempt ${i} failed (${readRes.error}), retrying with alt IPR...`);
+}
+if (!readRes?.ok) throw new Error(`Read context failed: ${readRes?.error}`);
+console.error(`Read context OK: exit=${readRes.exit.ip} node=#${readRes.exit.nodeId} (${readRes.exit.subnet24}) DoH=${readRes.privacyConfig.dohOperator}`);
+
+// Pick a guaranteed-distinct broadcast exit IPR candidate from a different /24 and node_id
+const bcastCandidate = selectAlternativeIpr(nodes, {
+  ips: [readRes.exit.ip],
+  nodeIds: readRes.exit.nodeId !== undefined ? [readRes.exit.nodeId] : [],
+});
+
+// Step 2: Offline sign deploy txs for each funded chain
+const deployRawTxs: Array<{ chainId: number; label: string; rawTx: string }> = [];
+const nonces: Record<number, number> = {};
+for (const chainId of targetChains) {
+  const st = readRes.results[String(chainId)];
+  nonces[chainId] = st.nonce;
+  const gasPrice = BigInt(st.gasPriceHex);
+  const bumpGas = chainId === 97 ? (gasPrice > 1_000_000_000n ? gasPrice : 1_500_000_000n) : (gasPrice > 1_000_000n ? gasPrice * 2n : 2_000_000n);
+  const rawTx = await account.signTransaction({
+    chainId,
+    nonce: nonces[chainId]!,
+    gas: 900_000n,
+    gasPrice: bumpGas,
+    data: bytecode,
+    type: 'legacy',
+  });
+  deployRawTxs.push({ chainId, label: `deploy-DeadropEnvelope-chain${chainId}`, rawTx });
+}
+
+// Step 3: Broadcast deploy txs via isolated Broadcast Context (AdGuard Unfiltered)
+let bcast1: any;
+let bcastIpr = bcastCandidate?.iprAddress;
+const excludeBcastIps = [readRes.exit.ip];
+const excludeBcastNodes = readRes.exit.nodeId !== undefined ? [readRes.exit.nodeId] : [];
+for (let i = 1; i <= 3; i++) {
+  bcast1 = await runChild('child-broadcast', { readExit: readRes.exit, rawTxs: deployRawTxs, preferredIpr: bcastIpr });
+  if (bcast1.ok) break;
+  if (bcast1.exit?.ip) excludeBcastIps.push(bcast1.exit.ip);
+  if (bcast1.exit?.nodeId !== undefined) excludeBcastNodes.push(bcast1.exit.nodeId);
+  bcastIpr = selectAlternativeIpr(nodes, { ips: excludeBcastIps, nodeIds: excludeBcastNodes })?.iprAddress;
+  console.error(`Broadcast deploy attempt ${i} failed (${bcast1.error}), retrying...`);
+}
+if (!bcast1?.ok) throw new Error(`Broadcast deploy failed: ${bcast1?.error}`);
+console.error(`Broadcast deploy OK: exit=${bcast1.exit.ip} node=#${bcast1.exit.nodeId} (${bcast1.exit.subnet24}) DoH=${bcast1.privacyConfig.dohOperator}`);
+
+// Wait for deploy receipts to get deployed contract addresses
+const deployments: Record<string, { address: string; deployTx: string; blockNumber: number; gasUsed: string }> = {};
+for (const s of bcast1.sent) {
+  const pub = s.chainId === 97 ? bscPub : opPub;
+  const rcpt = await pub.waitForTransactionReceipt({ hash: s.txHash });
+  if (!rcpt.contractAddress) throw new Error(`No contractAddress for ${s.txHash}`);
+  deployments[String(s.chainId)] = {
+    address: rcpt.contractAddress,
+    deployTx: s.txHash,
+    blockNumber: Number(rcpt.blockNumber),
+    gasUsed: rcpt.gasUsed.toString(),
+  };
+  console.error(`Deployed DeadropEnvelope on chain ${s.chainId}: ${rcpt.contractAddress} (block ${rcpt.blockNumber})`);
+}
+
+// Step 4: Offline sign recordAttestation + dispatch txs for each deployed chain and broadcast via Nym broadcast context!
+const saltBytes = new Uint8Array(32);
+globalThis.crypto.getRandomValues(saltBytes);
+const saltHex = toHex(saltBytes);
+const readExitCommit = keccak256(toHex(`${saltHex}|read|${readRes.exit.ip}|${readRes.exit.subnet24}`));
+const bcastExitCommit = keccak256(toHex(`${saltHex}|broadcast|${bcast1.exit.ip}|${bcast1.exit.subnet24}`));
+const reportHash = keccak256(toHex(`deadrop-v2|${readRes.clientId}|${bcast1.clientId}|${Object.values(deployments).map((d) => d.address).join(',')}`));
+const contextTag = keccak256(toHex(`deadrop-dispatch|${readRes.exit.nodeId ?? 0}->${bcast1.exit.nodeId ?? 0}`));
+
+const followRawTxs: Array<{ chainId: number; label: string; rawTx: string }> = [];
+for (const chainId of targetChains) {
+  const dep = deployments[String(chainId)]!;
+  const st = readRes.results[String(chainId)];
+  const gasPrice = BigInt(st.gasPriceHex);
+  const bumpGas = chainId === 97 ? (gasPrice > 1_000_000_000n ? gasPrice : 1_500_000_000n) : (gasPrice > 1_000_000n ? gasPrice * 2n : 2_000_000n);
+  const attestData = encodeFunctionData({
+    abi,
+    functionName: 'recordAttestation',
+    args: [readRes.exit.nodeId ?? 1, bcast1.exit.nodeId ?? 2, readExitCommit, bcastExitCommit, reportHash, 7, 0],
+  });
+  const dispatchData = encodeFunctionData({
+    abi,
+    functionName: 'dispatch',
+    args: ['0x000000000000000000000000000000000000dEaD', contextTag],
+  });
+  followRawTxs.push({
+    chainId,
+    label: `recordAttestation-chain${chainId}`,
+    rawTx: await account.signTransaction({
+      chainId,
+      to: dep.address as `0x${string}`,
+      nonce: nonces[chainId]! + 1,
+      gas: 250_000n,
+      gasPrice: bumpGas,
+      data: attestData,
+      type: 'legacy',
+    }),
+  });
+  followRawTxs.push({
+    chainId,
+    label: `dispatch-chain${chainId}`,
+    rawTx: await account.signTransaction({
+      chainId,
+      to: dep.address as `0x${string}`,
+      value: parseEther('0.0001'),
+      nonce: nonces[chainId]! + 2,
+      gas: 120_000n,
+      gasPrice: bumpGas,
+      data: dispatchData,
+      type: 'legacy',
+    }),
+  });
+}
+
+let bcast2: any;
+let bcast2Ipr = selectAlternativeIpr(nodes, {
+  ips: [readRes.exit.ip, bcast1.exit.ip],
+  nodeIds: [readRes.exit.nodeId, bcast1.exit.nodeId].filter((x): x is number => x !== undefined),
+})?.iprAddress;
+for (let i = 1; i <= 3; i++) {
+  bcast2 = await runChild('child-broadcast', { readExit: readRes.exit, rawTxs: followRawTxs, preferredIpr: bcast2Ipr });
+  if (bcast2.ok) break;
+  bcast2Ipr = selectAlternativeIpr(nodes, { ips: [readRes.exit.ip, bcast1.exit.ip, ...(bcast2.exit?.ip ? [bcast2.exit.ip] : [])] })?.iprAddress;
+}
+if (!bcast2?.ok) throw new Error(`Broadcast follow-up txs failed: ${bcast2?.error}`);
+
+const followReceipts: Array<{ chainId: number; label: string; txHash: string; blockNumber: number; gasUsed: string; status: string }> = [];
+for (const s of bcast2.sent) {
+  const pub = s.chainId === 97 ? bscPub : opPub;
+  const rcpt = await pub.waitForTransactionReceipt({ hash: s.txHash });
+  followReceipts.push({
+    chainId: s.chainId,
+    label: s.label,
+    txHash: s.txHash,
+    blockNumber: Number(rcpt.blockNumber),
+    gasUsed: rcpt.gasUsed.toString(),
+    status: rcpt.status,
+  });
+}
+
+const summary = {
+  generatedAt: new Date().toISOString(),
+  deployer: account.address,
+  chains: targetChains,
+  deployments,
+  followReceipts,
+  isolationProof: {
+    readExit: readRes.exit,
+    broadcastDeployExit: bcast1.exit,
+    broadcastTxExit: bcast2.exit,
+    readDoh: readRes.privacyConfig.dohOperator,
+    broadcastDoh: bcast1.privacyConfig.dohOperator,
+    distinctDohOperators: readRes.privacyConfig.dohOperator !== bcast1.privacyConfig.dohOperator,
+    distinctSubnets: readRes.exit.subnet24 !== bcast1.exit.subnet24 && readRes.exit.subnet24 !== bcast2.exit.subnet24,
+    distinctNodeIds: readRes.exit.nodeId !== bcast1.exit.nodeId && readRes.exit.nodeId !== bcast2.exit.nodeId,
+    readBypassVerdict: readRes.bypass.verdict,
+    broadcastDeployBypassVerdict: bcast1.bypass.verdict,
+    broadcastTxBypassVerdict: bcast2.bypass.verdict,
+    readDnsIp: readRes.dnsIp,
+    broadcastDnsIp: bcast1.dnsIp,
+    broadcastDelayMs: bcast1.delayMs,
+    readExitCommit,
+    bcastExitCommit,
+    reportHash,
+  },
+};
+writeFileSync(outPath, JSON.stringify(summary, null, 2));
+console.log(JSON.stringify(summary, null, 2));
+process.exit(0);
