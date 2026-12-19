@@ -1,17 +1,20 @@
 import { http } from 'viem';
 import type { Transport } from 'viem';
 import { createNymBackend, defaultDohForRole } from './backend.ts';
+import { createEgressPolicy } from './egress.ts';
 import { ContextBusy, EgressRefused, TunnelNotReady, TunnelSetupFailed } from './errors.ts';
 import { assertExitIsolated, ipv4Subnet24, type ExitIdentity } from './exit-isolation.ts';
 import { isLoopback } from './guard-common.ts';
 import { MixHttpClient } from './http-client.ts';
-import { describeUrl } from './routelog.ts';
+import { MemoryRouteLog, describeUrl } from './routelog.ts';
 import type {
   ContextRole,
+  EgressPolicy,
   HttpClient,
   MixBackend,
   MixWebSocketLike,
   RouteLogEntry,
+  RouteLogSink,
   TunnelContext,
   TunnelContextOptions,
   TunnelPrivacyConfig,
@@ -58,6 +61,8 @@ export class NymTunnelContext implements TunnelContext {
   readonly clientId: string;
   readonly privacyConfig: TunnelPrivacyConfig;
   readonly #o: TunnelContextOptions;
+  readonly #egress: EgressPolicy;
+  readonly #routeLog: RouteLogSink;
   readonly #backend: MixBackend;
   readonly #token = Symbol('context');
   #readyPromise: Promise<void> | undefined;
@@ -69,6 +74,8 @@ export class NymTunnelContext implements TunnelContext {
     this.#o = o;
     this.role = o.role;
     this.clientId = o.clientId ?? `deadrop-${o.role}-${hex(12)}`;
+    this.#egress = o.egress ?? createEgressPolicy({ mode: 'dapp', role: o.role });
+    this.#routeLog = o.routeLog ?? new MemoryRouteLog();
     this.#backend = o.backend ?? createNymBackend();
     const roleDoh = defaultDohForRole(o.role);
     const dohEndpoints = o.dohEndpoints && o.dohEndpoints.length > 0 ? [...o.dohEndpoints] : roleDoh.endpoints;
@@ -165,7 +172,7 @@ export class NymTunnelContext implements TunnelContext {
     if (!clean || clean.includes('/') || clean.includes(':')) {
       throw new EgressRefused(hostname, 'invalid DNS hostname');
     }
-    this.#o.egress.checkHttp(clean, '/dns');
+    this.#egress.checkHttp(clean, '/dns');
     if (!this.#backend.dns) throw new Error('backend does not implement mixDNS');
     const t0 = Date.now();
     const entry: RouteLogEntry = {
@@ -184,7 +191,7 @@ export class NymTunnelContext implements TunnelContext {
       return ip;
     } finally {
       entry.ms = Date.now() - t0;
-      this.#o.routeLog.write(entry);
+      this.#routeLog.write(entry);
     }
   }
 
@@ -199,7 +206,7 @@ export class NymTunnelContext implements TunnelContext {
     if (u.protocol !== 'https:' && !loopbackHttp) {
       throw new EgressRefused(u.host, `scheme ${u.protocol} is not allowed (https only)`);
     }
-    this.#o.egress.checkHttp(u.host, u.pathClass, input);
+    this.#egress.checkHttp(u.host, u.pathClass, input);
 
     const headers: Record<string, string> = {};
     new Headers(init.headers).forEach((v, k) => {
@@ -243,7 +250,7 @@ export class NymTunnelContext implements TunnelContext {
       return res;
     } finally {
       entry.ms = Date.now() - t0;
-      this.#o.routeLog.write(entry);
+      this.#routeLog.write(entry);
     }
   }
 
@@ -277,7 +284,7 @@ export class NymTunnelContext implements TunnelContext {
     }
     if (Array.isArray(msg)) throw new EgressRefused('rpc', 'JSON-RPC batches are not allowed');
     const { method, params } = msg as { method?: string; params?: unknown[] };
-    this.#o.egress.checkRpc(String(method), params ?? []);
+    this.#egress.checkRpc(String(method), params ?? []);
     const retries = method === 'eth_sendRawTransaction' ? 0 : 1;
     let last: unknown;
     for (let i = 0; i <= retries; i++) {
@@ -295,11 +302,11 @@ export class NymTunnelContext implements TunnelContext {
     this.#assertReady();
     const u = describeUrl(url);
     if (u.protocol !== 'wss:') throw new EgressRefused(u.host, `scheme ${u.protocol} is not allowed (wss only)`);
-    this.#o.egress.checkHttp(u.host, u.pathClass, url);
+    this.#egress.checkHttp(u.host, u.pathClass, url);
     const ws = this.#backend.webSocket(url);
     const t0 = Date.now();
     const log = (extra: Partial<RouteLogEntry>) =>
-      this.#o.routeLog.write({
+      this.#routeLog.write({
         t: new Date().toISOString(),
         ctx: this.role,
         tunnelId: this.id,
@@ -319,7 +326,7 @@ export class NymTunnelContext implements TunnelContext {
         } catch {
           throw new EgressRefused(u.host, 'websocket frame is not JSON');
         }
-        this.#o.egress.checkRpc(String(m?.method), m?.params ?? []);
+        this.#egress.checkRpc(String(m?.method), m?.params ?? []);
         log({ kind: 'rpc', method: 'WS', rpcMethod: m?.method, bytesOut: byteLen(data) });
       } else {
         throw new EgressRefused(u.host, 'binary websocket frames are not allowed');

@@ -1,120 +1,186 @@
 {
-  "generatedAt": "2026-12-19T11:27:14.105Z",
+  "generatedAt": "2026-12-19T14:53:07.540Z",
   "deployer": "0x1996DF38B51d2976e6D10Eb0cB92b6C6a6426C45",
+  "orchestratorGuardViolations": 0,
+  "zeroClearnetRpcVerified": true,
   "chains": [
     97,
     5611
   ],
-  "deployments": {
+  "readResults": {
     "97": {
-      "address": "0xd67efa74d1e3713230c37b77a4aac78e9be3836b",
-      "deployTx": "0x668e65c2d185a29e52942ad38779d6238fd87e2975b1c80f5bf632ffaf666fbd",
-      "blockNumber": 149376966,
-      "gasUsed": "470937"
+      "rpcOperator": "bsc-testnet-rpc.publicnode.com",
+      "nonce": 6,
+      "gasPriceHex": "0x2faf080",
+      "blockNumber": 149403738,
+      "balanceWei": "3751250500000000",
+      "readStateMs": 10990
     },
     "5611": {
-      "address": "0x54fba8fb84841a1b7be0e6f478ab1b44249f54cf",
-      "deployTx": "0xa6ec8d7636c9b09473968e4967164294820e2e09766e3bf4bbe197efa6279cdd",
-      "blockNumber": 235481036,
-      "gasUsed": "470937"
+      "rpcOperator": "opbnb-testnet-rpc.bnbchain.org",
+      "nonce": 3,
+      "gasPriceHex": "0xf4240",
+      "blockNumber": 235529326,
+      "balanceWei": "893754541803834",
+      "readStateMs": 12453
+    }
+  },
+  "deployments": {
+    "97": {
+      "address": "0x2fb0feb00c8b9cc8b65fb794fdb464df4a764b21",
+      "deployTx": "0x3365a228c74c072e0eef89e4ede34a30353bc8e10b561bb3c9b5a2bbbdec2538",
+      "blockNumber": 149403869,
+      "blockTimestampIso": "2026-12-19T14:48:24.000Z",
+      "gasUsed": "450404",
+      "broadcastMs": 8268,
+      "receiptWaitMs": 939,
+      "rpcOperator": "data-seed-prebsc-1-s1.bnbchain.org"
+    },
+    "5611": {
+      "address": "0xd67efa74d1e3713230c37b77a4aac78e9be3836b",
+      "deployTx": "0x1feb1b705fa42b022b374826186ae645a4159e1ab2be95b985b3ec3031a7f2aa",
+      "blockNumber": 235529563,
+      "blockTimestampIso": "2026-12-19T14:48:37.000Z",
+      "gasUsed": "450404",
+      "broadcastMs": 10581,
+      "receiptWaitMs": 971,
+      "rpcOperator": "opbnb-testnet-rpc.publicnode.com"
     }
   },
   "followReceipts": [
     {
       "chainId": 97,
+      "rpcOperator": "data-seed-prebsc-1-s1.bnbchain.org",
       "label": "recordAttestation-chain97",
-      "txHash": "0x63b1b3e59f198e2963f1d908d1557e3cfd87a330030e2fb74ad8e874c387d499",
-      "blockNumber": 149377066,
-      "gasUsed": "184053",
+      "txHash": "0xdbc179ffe4be8d4522fa303e4cdff9576e8de0592c5dc7e2ba0e1a85fb2c71a0",
+      "broadcastMs": 5701,
+      "receiptWaitMs": 4758,
+      "blockNumber": 149404418,
+      "blockTimestampIso": "2026-12-19T14:52:32.000Z",
+      "gasUsed": "182888",
       "status": "success"
     },
     {
       "chainId": 97,
+      "rpcOperator": "data-seed-prebsc-1-s1.bnbchain.org",
       "label": "dispatch-chain97",
-      "txHash": "0xcb92365a54956b3e5a1c50f63f9411ace7f4f79da4f66a017e3f34fda58cab0f",
-      "blockNumber": 149377070,
+      "txHash": "0xce0d62c3ff1f084ab0efae67f1d60afcc7cb4ad463b44a248885f455a424401e",
+      "broadcastMs": 3368,
+      "receiptWaitMs": 4083,
+      "blockNumber": 149404439,
+      "blockTimestampIso": "2026-12-19T14:52:42.000Z",
       "gasUsed": "58590",
       "status": "success"
     },
     {
       "chainId": 5611,
+      "rpcOperator": "opbnb-testnet-rpc.publicnode.com",
       "label": "recordAttestation-chain5611",
-      "txHash": "0x0db63e828508eaf788d3ee17e1cdc305ace3baf3e60602426ec2cbdad40f1fe0",
-      "blockNumber": 235481218,
-      "gasUsed": "184053",
+      "txHash": "0x892f5b86b1c4b741f40fd838fc96a642cbbae85b29da2cdc21135788313ab01b",
+      "broadcastMs": 7853,
+      "receiptWaitMs": 4296,
+      "blockNumber": 235530598,
+      "blockTimestampIso": "2026-12-19T14:52:56.000Z",
+      "gasUsed": "182888",
       "status": "success"
     },
     {
       "chainId": 5611,
+      "rpcOperator": "opbnb-testnet-rpc.publicnode.com",
       "label": "dispatch-chain5611",
-      "txHash": "0x9db8bd3806b3493e2c522a348510dc6c24490a57cc224d94bc8ca2b1de0d1879",
-      "blockNumber": 235481224,
+      "txHash": "0x04753aa3a4b5ba454a9866e652b3e338208d2918ee05ef1270d670517566fd71",
+      "broadcastMs": 1733,
+      "receiptWaitMs": 3630,
+      "blockNumber": 235530623,
+      "blockTimestampIso": "2026-12-19T14:53:02.000Z",
       "gasUsed": "58590",
       "status": "success"
     }
   ],
   "isolationProof": {
     "readExit": {
-      "ip": "185.100.84.204",
-      "subnet24": "185.100.84.0/24",
-      "nodeId": 3243,
-      "hostname": "nym-exit.ro-23.lunardao.net",
-      "location": "RO",
-      "ed25519": "EeAkR9FMPaASYE4eAUJaRzD3bLuhUA87bQFbQN5izeg2",
-      "iprAddress": "E6WYjU9hPZQR1Q9PvCU9PmvP8DR6QEqxDKJ7n8wJEd42.4bRiarPsVpjWydmJJsJfR3mNKLFfaigTy6QKF4vhDnVk@EeAkR9FMPaASYE4eAUJaRzD3bLuhUA87bQFbQN5izeg2",
+      "ip": "128.127.180.224",
+      "subnet24": "128.127.180.0/24",
+      "nodeId": 2950,
+      "hostname": "stake-16.turquoiselab.io",
+      "location": "CA",
+      "ed25519": "HQ6ppDFwJD5tyKzGwKv79pzeYajmyKgAtGnLft5hZyMY",
+      "iprAddress": "JDzvfCrkjYo4FFP2mR6uJrMEjQqGhZSHi7UrXdaeQxsM.FgcumBakaAcme7K1jTg6AZCAMMbRouwnstfpfxg8w9U8@HQ6ppDFwJD5tyKzGwKv79pzeYajmyKgAtGnLft5hZyMY",
       "matchedDirectory": true
     },
     "broadcastDeployExit": {
-      "ip": "85.120.229.173",
-      "subnet24": "85.120.229.0/24",
-      "nodeId": 2694,
-      "hostname": "nym-exit-4.openstake.net",
-      "location": "RO",
-      "ed25519": "J6htJBZyANGvhPsHV1GRELrMxw98J16TooKTpTHpS4Cq",
-      "iprAddress": "6yqgwbjUZ4b4awXDbThHwkS2hb1gR5oSNVYJuqvjM3aB.5HNa79LxdyvThcqf2PCVguQRVscsfb8oBducUiYCh3Mw@J6htJBZyANGvhPsHV1GRELrMxw98J16TooKTpTHpS4Cq",
+      "ip": "185.100.86.106",
+      "subnet24": "185.100.86.0/24",
+      "nodeId": 2894,
+      "hostname": "exit-node.finland-1.nym.cat",
+      "location": "FI",
+      "ed25519": "8Jzd9BN751rH8WTMy7QzZBA2dX1oAK8rC37UJPWpn8FZ",
+      "iprAddress": "3h7ChNhUekAF4jaQ1kxS6NyusyqPU9oPqDSSCrYHEzzU.HgLzBWNz9GvhXMS1p1LNDuY8cjFkv2YppjryroaChKm9@8Jzd9BN751rH8WTMy7QzZBA2dX1oAK8rC37UJPWpn8FZ",
       "matchedDirectory": true
     },
     "broadcastTxExit": {
-      "ip": "138.226.252.61",
-      "subnet24": "138.226.252.0/24",
-      "nodeId": 3411,
-      "hostname": "nym-exit.ca15.bhsysmx.st",
-      "location": "CA",
-      "ed25519": "9b5J6iNNufFeU7yCz2GJBJsTUCqLd1v8pjq4k4okg1mJ",
-      "iprAddress": "BKR8mQLE5MJzQsLEHwacxiZMEZZLcuLQgjx9vAzixWt.HQGKtJS8F8PZGyyz58bhzbUnqggH1kbf3h2YCHha3t1P@9b5J6iNNufFeU7yCz2GJBJsTUCqLd1v8pjq4k4okg1mJ",
+      "ip": "152.53.106.179",
+      "subnet24": "152.53.106.0/24",
+      "nodeId": 37,
+      "hostname": "nym-exit-nl01.hermes-stakepool.de",
+      "location": "NL",
+      "ed25519": "2zHiExNRKiCXVKS35SNKtK4apGfZELMpA1jJ2gVevJoz",
+      "iprAddress": "7uERcaWjyVc1XeqmJcEmhFjQLsAwmB9iJj1Hu5vxWcrf.DgwaUB8qFp8X5JVpz15kmhhaN1VwZmE7kYDo2h96CWHJ@2zHiExNRKiCXVKS35SNKtK4apGfZELMpA1jJ2gVevJoz",
       "matchedDirectory": true
     },
     "readDoh": "Quad9 Unfiltered (9.9.9.10)",
     "broadcastDoh": "AdGuard Unfiltered (94.140.14.140)",
+    "readRpcOperators": {
+      "97": "bsc-testnet-rpc.publicnode.com",
+      "5611": "opbnb-testnet-rpc.bnbchain.org"
+    },
+    "broadcastRpcOperators": {
+      "97": "data-seed-prebsc-1-s1.bnbchain.org",
+      "5611": "opbnb-testnet-rpc.publicnode.com"
+    },
     "distinctDohOperators": true,
+    "distinctRpcOperators": true,
     "distinctSubnets": true,
     "distinctNodeIds": true,
     "readBypassVerdict": "PASS",
     "broadcastDeployBypassVerdict": "PASS",
     "broadcastTxBypassVerdict": "PASS",
-    "readDnsIp": "104.20.24.117",
-    "broadcastDnsIp": "52.68.151.225",
-    "broadcastDelayMs": 933,
-    "readExitCommit": "0x228b98fa8186ca53094b2e55e6fc0f1fa0abc35bf87cc69482911b0002e43d3a",
-    "bcastExitCommit": "0xdd8f82effa5bc7bc602e7a2e3c231580e063fd3ab6a609d7d2e3d0aca009fd43",
-    "reportHash": "0x98f300185ea0baa767d71c064435e098e2203637325594658b2cbc585613d5c5"
+    "readDnsIp": "172.66.150.162",
+    "broadcastDnsIp": "15.197.152.159",
+    "broadcastDelayMs": 561,
+    "measuredFlowCount": 22,
+    "measuredBypassCount": 0,
+    "commitmentVerification": {
+      "salt": "0x316d82fe1a6d2d498dd2220bcb3e413f261448682bcba330a11502ce50172de7",
+      "readCommitPreimage": "0x316d82fe1a6d2d498dd2220bcb3e413f261448682bcba330a11502ce50172de7|read|128.127.180.224|128.127.180.0/24|2950",
+      "readExitCommit": "0x1d42573afa61c5a3de4bc65ae141d222cced310b4b462a86a487331075c5ff53",
+      "bcastCommitPreimage": "0x316d82fe1a6d2d498dd2220bcb3e413f261448682bcba330a11502ce50172de7|broadcast|185.100.86.106|185.100.86.0/24|2894",
+      "bcastExitCommit": "0x78b0b67c6835a3975ac4b5779c33ef1d117595924c1d9b3961597140a0334a49",
+      "reportPreimageCanonical": "{\"version\":\"deadrop-v3\",\"deployer\":\"0x1996DF38B51d2976e6D10Eb0cB92b6C6a6426C45\",\"chains\":[97,5611],\"deployments\":{\"97\":{\"address\":\"0x2fb0feb00c8b9cc8b65fb794fdb464df4a764b21\",\"deployTx\":\"0x3365a228c74c072e0eef89e4ede34a30353bc8e10b561bb3c9b5a2bbbdec2538\",\"blockNumber\":149403869},\"5611\":{\"address\":\"0xd67efa74d1e3713230c37b77a4aac78e9be3836b\",\"deployTx\":\"0x1feb1b705fa42b022b374826186ae645a4159e1ab2be95b985b3ec3031a7f2aa\",\"blockNumber\":235529563}},\"readExitCommit\":\"0x1d42573afa61c5a3de4bc65ae141d222cced310b4b462a86a487331075c5ff53\",\"bcastExitCommit\":\"0x78b0b67c6835a3975ac4b5779c33ef1d117595924c1d9b3961597140a0334a49\",\"readDoh\":\"Quad9 Unfiltered (9.9.9.10)\",\"broadcastDoh\":\"AdGuard Unfiltered (94.140.14.140)\",\"measuredFlowCount\":22,\"measuredBypassCount\":0}",
+      "reportHash": "0x0c375daa3726b8c2253d13a9af3dd24e1ea8d311fb05653744f0f45e62d94957",
+      "note": "Recompute keccak256(utf8Bytes(preimage)) to independently verify every on-chain commitment stored in DeadropEnvelope.attestations(1)."
+    }
   },
   "sourcify": {
     "97": {
-      "matchId": "62625889",
-      "match": "exact_match",
+      "matchId": "62634280",
       "creationMatch": "exact_match",
       "runtimeMatch": "exact_match",
-      "verifiedAt": "2026-12-19T11:28:13Z",
-      "url": "https://repo.sourcify.dev/contracts/full_match/97/0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B/"
+      "verifiedAt": "2026-12-19T14:53:35Z",
+      "match": "exact_match",
+      "chainId": "97",
+      "address": "0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21",
+      "url": "https://repo.sourcify.dev/contracts/full_match/97/0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21/"
     },
     "5611": {
-      "matchId": "62625892",
-      "match": "exact_match",
+      "matchId": "62634281",
       "creationMatch": "exact_match",
       "runtimeMatch": "exact_match",
-      "verifiedAt": "2026-12-19T11:28:21Z",
-      "url": "https://repo.sourcify.dev/contracts/full_match/5611/0x54Fba8Fb84841a1b7bE0E6F478AB1B44249f54Cf/"
+      "verifiedAt": "2026-12-19T14:53:40Z",
+      "match": "exact_match",
+      "chainId": "5611",
+      "address": "0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B",
+      "url": "https://repo.sourcify.dev/contracts/full_match/5611/0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B/"
     }
   }
 }

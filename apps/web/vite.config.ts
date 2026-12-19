@@ -46,6 +46,10 @@ export default defineConfig({
     sourcemap: false,
     cssCodeSplit: false,
     rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        tunnelFrame: resolve(__dirname, 'tunnel-frame.html'),
+      },
       output: {
         manualChunks(id) {
           if (

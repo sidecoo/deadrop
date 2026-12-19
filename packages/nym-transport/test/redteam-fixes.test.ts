@@ -89,12 +89,12 @@ describe('RT-07: strict EgressPolicy hardening', () => {
   const user = '0x' + '22'.repeat(20);
   const E = 10_000n;
 
-  it('blocks eth_call with from address and historical block numbers, allows roots(uint256) at latest', () => {
+  it('blocks eth_call with from address and historical block numbers, allows parameterless & manifest selectors at latest', () => {
     const p = createEgressPolicy({ role: 'read', epochBlocks: E });
     expect(() => p.checkRpc('eth_call', [{ to: pool, from: user, data: '0x06fdde03' }, 'latest'])).toThrow(EgressRefused);
     expect(() => p.checkRpc('eth_call', [{ to: pool, data: '0x06fdde03' }, '0x12345'])).toThrow(EgressRefused);
     p.checkRpc('eth_call', [{ to: pool, data: '0x06fdde03' }, 'latest']);
-    p.checkRpc('eth_call', [{ to: pool, data: '0xc2b40ae4' + '00'.repeat(32) }, 'latest']);
+    p.checkRpc('eth_call', [{ to: pool, data: '0x52d1902d' + '00'.repeat(32) }, 'latest']);
   });
 });
 

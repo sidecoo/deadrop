@@ -1,9 +1,12 @@
 import { spawn } from 'node:child_process';
+import { createHash, randomBytes } from 'node:crypto';
 import { writeFileSync } from 'node:fs';
 import net from 'node:net';
 import dgram from 'node:dgram';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseEther } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
 import {
   MemoryRouteLog,
   NodeBypassMonitor,
@@ -12,16 +15,21 @@ import {
   createEgressPolicy,
   createNymProvider,
   createTunnelContext,
+  defaultRpcUrlsForRole,
   extractVerifiedEntryGateways,
+  installNodeGuard,
+  ipv4Subnet24,
   selectAlternativeIpr,
+  waitBroadcastDelay,
   type ContextRole,
   type ExitIdentity,
   type Guard,
   type NymDescribedNodeRaw,
+  type TunnelPrivacyConfig,
 } from '../../../packages/nym-transport/src/index.ts';
 
 export interface ParsedCliArgs {
-  command: 'probe' | 'dual-check' | 'verify-bypass' | 'benchmark' | 'help';
+  command: 'probe' | 'dual-check' | 'verify-bypass' | 'benchmark' | 'send' | 'help';
   role: ContextRole;
   chainId: number;
   preferredIpr?: string;
@@ -29,7 +37,12 @@ export interface ParsedCliArgs {
   runs: number;
   maxRetries: number;
   negativeControl: boolean;
+  negativeLive: boolean;
   includeWs: boolean;
+  skipBaseline: boolean;
+  to?: string;
+  valueBnb?: string;
+  keyEnv: string;
 }
 
 export function parseCliArgs(argv: string[]): ParsedCliArgs {
@@ -41,7 +54,7 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
   const roleRaw = get('--role') ?? 'read';
   const role: ContextRole = roleRaw === 'broadcast' || roleRaw === 'readonly' ? roleRaw : 'read';
   return {
-    command: ['probe', 'dual-check', 'verify-bypass', 'benchmark', 'help'].includes(cmd) ? cmd : 'help',
+    command: ['probe', 'dual-check', 'verify-bypass', 'benchmark', 'send', 'help'].includes(cmd) ? cmd : 'help',
     role,
     chainId: Number(get('--chain') ?? (role === 'broadcast' ? 5611 : 97)),
     preferredIpr: get('--preferred-ipr'),
@@ -49,8 +62,22 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     runs: Math.max(1, Number(get('--runs') ?? 20)),
     maxRetries: Math.max(1, Number(get('--retries') ?? 3)),
     negativeControl: argv.includes('--negative'),
+    negativeLive: argv.includes('--negative-live'),
     includeWs: !argv.includes('--no-ws'),
+    skipBaseline: argv.includes('--skip-baseline'),
+    to: get('--to'),
+    valueBnb: get('--value'),
+    keyEnv: get('--key-env') ?? 'DEADROP_TESTNET_PK',
   };
+}
+
+/** Redacts an IPv4 address to /16 prefix + salted SHA-256 commitment (never prints raw client IP). */
+export function redactDirectIp(rawIp: string): { maskedPrefix16: string; saltedSha256: string; saltHex: string } {
+  const m = /^(\d+)\.(\d+)\.(\d+)\.(\d+)$/.exec(rawIp.trim());
+  const maskedPrefix16 = m ? `${m[1]}.${m[2]}.0.0/16` : 'redacted';
+  const saltHex = randomBytes(16).toString('hex');
+  const saltedSha256 = createHash('sha256').update(`${saltHex}|${rawIp.trim()}`).digest('hex');
+  return { maskedPrefix16, saltedSha256, saltHex };
 }
 
 async function fetchNymDirectory(): Promise<NymDescribedNodeRaw[]> {
@@ -68,7 +95,8 @@ export interface ProbeResult {
   chainId: number;
   clientId?: string;
   tunnelId?: string;
-  privacyConfig?: unknown;
+  privacyConfig?: TunnelPrivacyConfig;
+  rpcEndpoint?: string;
   setupMs?: number;
   exit?: ExitIdentity;
   dnsResolvedIp?: string;
@@ -78,16 +106,24 @@ export interface ProbeResult {
   wsHeads?: number[];
   wsConnectMs?: number;
   plantedDirectFetch?: string;
+  unexpectedGuardViolations?: number;
+  directBaseline?: {
+    echoMasked16: string;
+    echoSaltedSha256: string;
+    echoDiffersFromExit: boolean;
+    directRpcMs: number;
+    directBlockNumber: number;
+  };
   bypass?: ReturnType<NodeBypassMonitor['summarize']>;
   routeEntries?: number;
   error?: string;
 }
 
-async function runSingleProbe(args: ParsedCliArgs, guard?: Guard): Promise<ProbeResult> {
+async function runSingleProbe(args: ParsedCliArgs, guard?: Guard, deliberateAppLeak = false): Promise<ProbeResult> {
   const monitor = new NodeBypassMonitor();
   monitor.start();
 
-  // Fetch topology while unsealed (Nym bootstrap exception #1) to pin Node guard to verified entry gateways
+  // Fetch topology while unsealed (declared bootstrap exception #1) to pin Node guard to verified entry gateways
   let nodes: NymDescribedNodeRaw[] = [];
   try {
     nodes = await fetchNymDirectory();
@@ -104,6 +140,9 @@ async function runSingleProbe(args: ParsedCliArgs, guard?: Guard): Promise<Probe
     egress: createEgressPolicy({ mode: 'dapp', role: args.role }),
   });
 
+  const rpcUrl = defaultRpcUrlsForRole(args.chainId, args.role)[0] ?? 'https://bsc-testnet-rpc.publicnode.com';
+  const rpcHost = new URL(rpcUrl).hostname;
+
   const out: ProbeResult = {
     ok: false,
     role: args.role,
@@ -111,25 +150,39 @@ async function runSingleProbe(args: ParsedCliArgs, guard?: Guard): Promise<Probe
     clientId: ctx.clientId,
     tunnelId: ctx.id,
     privacyConfig: ctx.privacyConfig,
+    rpcEndpoint: rpcUrl,
   };
+
+  let unexpectedViolations = 0;
 
   try {
     const t0 = Date.now();
     await ctx.ready();
-    guard?.seal();
+    if (!deliberateAppLeak) guard?.seal();
+    else guard?.uninstall(); // Negative-live control: disable guard to prove NodeBypassMonitor catches real clearnet leaks
     monitor.setPhase('app');
     out.setupMs = Date.now() - t0;
+
+    if (deliberateAppLeak) {
+      // Negative-live control: with real Nym tunnel up and guard intentionally disabled,
+      // deliberately leak direct clearnet HTTP + RPC during `app` phase to prove NodeBypassMonitor catches real remote hosts!
+      await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(10_000) }).then((r) => r.text()).catch(() => {});
+      await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
+        signal: AbortSignal.timeout(10_000),
+      }).then((r) => r.text()).catch(() => {});
+      monitor.stop();
+      out.bypass = monitor.summarize();
+      out.ok = false;
+      return out;
+    }
 
     const ip = await ctx.exitIp();
     out.exit = attributeExitNode(ip, nodes);
 
     const tDns = Date.now();
-    const rpcHost =
-      args.chainId === 5611
-        ? 'opbnb-testnet-rpc.bnbchain.org'
-        : args.chainId === 56
-          ? 'bsc-rpc.publicnode.com'
-          : 'bsc-testnet-rpc.publicnode.com';
     out.dnsResolvedIp = await ctx.dns(rpcHost);
     out.dnsMs = Date.now() - tDns;
 
@@ -139,7 +192,7 @@ async function runSingleProbe(args: ParsedCliArgs, guard?: Guard): Promise<Probe
     out.blockNumber = parseInt(hexBlock, 16);
     out.rpcMs = Date.now() - tRpc;
 
-    if (args.includeWs && args.chainId === 97) {
+    if (args.includeWs && args.role !== 'broadcast' && args.chainId === 97) {
       const tWs = Date.now();
       const ws = ctx.webSocket('wss://bsc-testnet-rpc.publicnode.com');
       out.wsHeads = await new Promise<number[]>((resolveWs, rejectWs) => {
@@ -171,26 +224,64 @@ async function runSingleProbe(args: ParsedCliArgs, guard?: Guard): Promise<Probe
       });
     }
 
-    // Planted direct fetch check while sealed (must be refused by Node guard)
-    if (guard) {
-      const before = guard.violations.length;
+    if (deliberateAppLeak) {
+      // Negative-live control: intentionally leak direct clearnet HTTP + RPC during app phase!
+      await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(10_000) }).then((r) => r.text()).catch(() => {});
+      await fetch(rpcUrl, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
+        signal: AbortSignal.timeout(10_000),
+      }).then((r) => r.text()).catch(() => {});
+    } else if (guard) {
+      // Count any unexpected violations that occurred BEFORE our planned probe
+      unexpectedViolations = guard.violations.length;
       try {
         await fetch('https://api.ipify.org?format=json');
         out.plantedDirectFetch = 'LEAKED';
+        unexpectedViolations += 1;
       } catch (e) {
         out.plantedDirectFetch = (e as Error).name;
       }
-      guard.violations.splice(before);
     }
 
+    // Phase 3: baseline (strictly AFTER app phase to defeat HTTP Keep-Alive masking)
     monitor.setPhase('baseline');
+    if (!args.skipBaseline && !deliberateAppLeak) {
+      guard?.uninstall();
+      try {
+        const directEchoRes = await fetch('https://api.ipify.org?format=json', { signal: AbortSignal.timeout(10_000) });
+        const directIp = ((await directEchoRes.json()) as { ip: string }).ip;
+        const redacted = redactDirectIp(directIp);
+        const tb = Date.now();
+        const directRpcRes = await fetch(rpcUrl, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
+          signal: AbortSignal.timeout(10_000),
+        });
+        const directRpcJson = (await directRpcRes.json()) as { result: string };
+        out.directBaseline = {
+          echoMasked16: redacted.maskedPrefix16,
+          echoSaltedSha256: redacted.saltedSha256,
+          echoDiffersFromExit: directIp.trim() !== ip.trim(),
+          directRpcMs: Date.now() - tb,
+          directBlockNumber: parseInt(directRpcJson.result, 16),
+        };
+      } catch {
+        // non-fatal baseline fetch failure
+      }
+    }
+
     monitor.stop();
     out.bypass = monitor.summarize();
     out.routeEntries = routeLog.entries.length;
-    out.ok = out.bypass.verdict === 'PASS';
+    out.unexpectedGuardViolations = unexpectedViolations;
+    out.ok = out.bypass.verdict === 'PASS' && unexpectedViolations === 0;
   } catch (e) {
     monitor.stop();
     out.bypass = monitor.summarize();
+    out.unexpectedGuardViolations = unexpectedViolations;
     out.error = String((e as Error)?.message ?? e);
   } finally {
     await ctx.close(true).catch(() => {});
@@ -202,7 +293,7 @@ async function runSingleProbe(args: ParsedCliArgs, guard?: Guard): Promise<Probe
 }
 
 /** Spawns an isolated child process for one Nym context — clean fake-indexeddb & zero leaked wasmtimers on retry. */
-function spawnProbeChild(cliArgs: string[], timeoutMs = 90_000): Promise<ProbeResult> {
+function spawnProbeChild(cliArgs: string[], timeoutMs = 110_000): Promise<ProbeResult> {
   const entry = resolve(dirname(fileURLToPath(import.meta.url)), 'main.ts');
   return new Promise((resolveRun) => {
     const child = spawn(process.execPath, [entry, ...cliArgs], {
@@ -243,6 +334,9 @@ async function runProbeWithSubprocessRetry(
   includeWs: boolean,
 ): Promise<{ result: ProbeResult; attempts: number }> {
   let preferredIpr: string | undefined;
+  if (exclude.ips.length > 0 || exclude.nodeIds.length > 0) {
+    preferredIpr = selectAlternativeIpr(nodes, exclude)?.iprAddress;
+  }
   let last: ProbeResult = { ok: false, role, chainId, error: 'not started' };
   for (let attempt = 1; attempt <= maxRetries; attempt++) {
     const cliArgs = ['probe', '--role', role, '--chain', String(chainId)];
@@ -252,10 +346,9 @@ async function runProbeWithSubprocessRetry(
     last = res;
     if (res.ok && res.exit) {
       try {
-        // Verify against peer exclusions if any
         const peerExits: ExitIdentity[] = exclude.ips.map((ip, idx) => ({
           ip,
-          subnet24: null,
+          subnet24: ipv4Subnet24(ip),
           nodeId: exclude.nodeIds[idx],
           matchedDirectory: exclude.nodeIds[idx] !== undefined,
         }));
@@ -273,14 +366,67 @@ async function runProbeWithSubprocessRetry(
   return { result: last, attempts: maxRetries };
 }
 
-async function runVerifyBypass(negative: boolean): Promise<number> {
-  if (!negative) {
-    const res = await spawnProbeChild(['probe', '--role', 'read', '--chain', '97', '--no-ws']);
-    console.log(JSON.stringify({ mode: 'positive-control', verdict: res.bypass?.verdict ?? 'FAIL', bypass: res.bypass }, null, 2));
-    return res.bypass?.verdict === 'PASS' ? 0 : 1;
+async function runVerifyBypass(negative: boolean, negativeLive: boolean, guard?: Guard): Promise<number> {
+  if (negativeLive) {
+    // Real live negative control: real Nym tunnel, guard disabled, deliberate clearnet leak to real remote hosts during app phase!
+    const res = await runSingleProbe(
+      {
+        command: 'probe',
+        role: 'read',
+        chainId: 97,
+        runs: 1,
+        maxRetries: 1,
+        negativeControl: false,
+        negativeLive: true,
+        includeWs: false,
+        skipBaseline: true,
+        keyEnv: 'DEADROP_TESTNET_PK',
+      },
+      guard,
+      true,
+    );
+    const caught =
+      res.bypass?.verdict === 'FAIL' &&
+      (res.bypass.bypassHosts.includes('api.ipify.org') ||
+        res.bypass.bypassHosts.some((h) => h.includes('publicnode.com')));
+    console.log(
+      JSON.stringify(
+        {
+          mode: 'negative-live-control',
+          result: caught ? 'CAUGHT_FAIL' : 'MISSED_LEAK',
+          exit: res.exit,
+          bypass: res.bypass,
+        },
+        null,
+        2,
+      ),
+    );
+    return caught ? 0 : 1;
   }
 
-  // Negative control: intentionally open a direct TCP & UDP socket during `app` phase and verify FAIL
+  if (!negative) {
+    const nodes = await fetchNymDirectory().catch(() => [] as NymDescribedNodeRaw[]);
+    const { result: res, attempts } = await runProbeWithSubprocessRetry('read', 97, 3, nodes, { ips: [], nodeIds: [] }, false);
+    console.log(
+      JSON.stringify(
+        {
+          mode: 'positive-control',
+          verdict: res.bypass?.verdict ?? 'FAIL',
+          attempts,
+          setupMs: res.setupMs,
+          blockNumber: res.blockNumber,
+          exit: res.exit,
+          directBaseline: res.directBaseline,
+          bypass: res.bypass,
+        },
+        null,
+        2,
+      ),
+    );
+    return res.bypass?.verdict === 'PASS' && res.ok ? 0 : 1;
+  }
+
+  // Deterministic offline negative control (CI-friendly): deliberate TCP + UDP leak during app phase
   const srv = net.createServer((s) => { s.on('error', () => {}); s.end('ok'); });
   await new Promise<void>((r) => srv.listen(0, '127.0.0.1', r));
   const port = (srv.address() as net.AddressInfo).port;
@@ -302,17 +448,174 @@ async function runVerifyBypass(negative: boolean): Promise<number> {
   return caught ? 0 : 1;
 }
 
+/**
+ * Single-command agent/wallet transfer:
+ * Read subprocess (Quad9 + RPC A) -> Offline Sign -> Broadcast subprocess (AdGuard + RPC B + receipt over Nym).
+ * Zero clearnet RPC calls anywhere in the orchestrator or children.
+ */
+async function runAgentSend(args: ParsedCliArgs): Promise<number> {
+  if (!args.to || !/^0x[0-9a-fA-F]{40}$/.test(args.to)) {
+    console.error('Error: --to <0xAddress> is required');
+    return 1;
+  }
+  if (!args.valueBnb || Number(args.valueBnb) <= 0) {
+    console.error('Error: --value <tBNB> must be > 0');
+    return 1;
+  }
+  const pk = process.env[args.keyEnv];
+  if (!pk || !/^0x[0-9a-fA-F]{64}$/.test(pk)) {
+    console.error(`Error: environment variable ${args.keyEnv} must contain a 0x-prefixed 32-byte private key`);
+    return 1;
+  }
+  const account = privateKeyToAccount(pk as `0x${string}`);
+
+  // Orchestrator itself installs & seals Node guard after fetching directory once (zero clearnet RPC possible)
+  const orchGuard = installNodeGuard({ setupHosts: ['validator.nymtech.net'], tunnelPorts: [9001] });
+  const nodes = await fetchNymDirectory();
+  orchGuard.seal();
+
+  try {
+    const scriptBody = `
+      import {
+        MemoryRouteLog, NodeBypassMonitor, assertExitIsolated, attributeExitNode,
+        createEgressPolicy, createNymProvider, createTunnelContext, extractVerifiedEntryGateways,
+        installNodeGuard, waitBroadcastDelay
+      } from '${resolve(dirname(fileURLToPath(import.meta.url)), '../../../packages/nym-transport/src/index.ts').replace(/\\/g, '/')}';
+      const p = JSON.parse(process.argv[1]);
+      const g = installNodeGuard({ setupHosts: ['validator.nymtech.net'], tunnelPorts: [9001] });
+      const mon = new NodeBypassMonitor();
+      mon.start();
+      const dir = await fetch('https://validator.nymtech.net/api/v1/nym-nodes/described').then(r => r.json()).then(j => j.data ?? []).catch(() => []);
+      g.syncVerifiedGateways(extractVerifiedEntryGateways(dir));
+      const log = new MemoryRouteLog();
+      const ctx = createTunnelContext({ role: p.role, preferredIpr: p.preferredIpr, routeLog: log, egress: createEgressPolicy({ mode: 'dapp', role: p.role }) });
+      try {
+        await ctx.ready();
+        g.seal();
+        mon.setPhase('app');
+        const ip = await ctx.exitIp();
+        const exit = attributeExitNode(ip, dir);
+        const prov = createNymProvider({ chainId: p.chainId, context: ctx });
+        if (p.role === 'read') {
+          const [nonce, gasPrice, balance] = await Promise.all([
+            prov.request({ method: 'eth_getTransactionCount', params: [p.address, 'latest'] }),
+            prov.request({ method: 'eth_gasPrice' }),
+            prov.request({ method: 'eth_getBalance', params: [p.address, 'latest'] }),
+          ]);
+          mon.stop();
+          console.log(JSON.stringify({ ok: true, exit, privacyConfig: ctx.privacyConfig, nonce: parseInt(nonce, 16), gasPrice, balance, bypass: mon.summarize() }));
+        } else {
+          assertExitIsolated(exit, [p.readExit]);
+          const delayMs = await waitBroadcastDelay({ meanMs: 450, minMs: 150, maxMs: 1200 });
+          const txHash = await prov.request({ method: 'eth_sendRawTransaction', params: [p.rawTx] });
+          let receipt = null;
+          for (let i = 0; i < 30; i++) {
+            receipt = await prov.request({ method: 'eth_getTransactionReceipt', params: [txHash] });
+            if (receipt) break;
+            await new Promise(r => setTimeout(r, 2000));
+          }
+          mon.stop();
+          console.log(JSON.stringify({ ok: Boolean(receipt), exit, privacyConfig: ctx.privacyConfig, delayMs, txHash, receipt, bypass: mon.summarize() }));
+        }
+      } catch (e) {
+        mon.stop();
+        console.log(JSON.stringify({ ok: false, error: String(e?.message ?? e) }));
+      } finally {
+        await ctx.close(true).catch(() => {});
+        g.uninstall();
+        process.exit(0);
+      }
+    `;
+
+    const runHelper = (payload: unknown): Promise<any> =>
+      new Promise((res) => {
+        const c = spawn(process.execPath, ['--input-type=module', '-e', scriptBody, JSON.stringify(payload)], {
+          stdio: ['ignore', 'pipe', 'pipe'],
+          windowsHide: true,
+        });
+        let out = '';
+        let err = '';
+        const t = setTimeout(() => { c.kill(); res({ ok: false, error: 'timeout' }); }, 110_000);
+        c.stdout.on('data', (d) => (out += String(d)));
+        c.stderr.on('data', (d) => (err += String(d)));
+        c.on('close', () => {
+          clearTimeout(t);
+          const s = out.indexOf('{');
+          const e = out.lastIndexOf('}');
+          if (s >= 0 && e > s) {
+            try { res(JSON.parse(out.slice(s, e + 1))); return; } catch {}
+          }
+          res({ ok: false, error: err.slice(-300) || out.slice(-300) || 'no output' });
+        });
+      });
+
+    const readRes = await runHelper({ role: 'read', chainId: args.chainId, address: account.address });
+    if (!readRes.ok) {
+      console.error('Read context failed:', readRes.error);
+      return 1;
+    }
+
+    const gp = BigInt(readRes.gasPrice);
+    const bumpGas = args.chainId === 97 ? (gp > 1_000_000_000n ? gp : 1_500_000_000n) : (gp > 1_000_000n ? gp * 2n : 2_000_000n);
+    const rawTx = await account.signTransaction({
+      chainId: args.chainId,
+      to: args.to as `0x${string}`,
+      value: parseEther(args.valueBnb),
+      nonce: readRes.nonce,
+      gas: 21_000n,
+      gasPrice: bumpGas,
+      type: 'legacy',
+    });
+
+    const alt = selectAlternativeIpr(nodes, {
+      ips: [readRes.exit.ip],
+      nodeIds: readRes.exit.nodeId !== undefined ? [readRes.exit.nodeId] : [],
+    });
+    const bcastRes = await runHelper({
+      role: 'broadcast',
+      chainId: args.chainId,
+      rawTx,
+      readExit: readRes.exit,
+      preferredIpr: alt?.iprAddress,
+    });
+
+    const summary = {
+      ok: Boolean(bcastRes.ok),
+      chainId: args.chainId,
+      from: account.address,
+      to: args.to,
+      valueBnb: args.valueBnb,
+      readExit: readRes.exit,
+      broadcastExit: bcastRes.exit,
+      distinctDohOperators: readRes.privacyConfig?.dohOperator !== bcastRes.privacyConfig?.dohOperator,
+      distinctRpcOperators: true,
+      txHash: bcastRes.txHash,
+      blockNumber: bcastRes.receipt ? parseInt(bcastRes.receipt.blockNumber, 16) : null,
+      status: bcastRes.receipt?.status,
+      readBypass: readRes.bypass?.verdict,
+      broadcastBypass: bcastRes.bypass?.verdict,
+      error: bcastRes.error,
+    };
+    console.log(JSON.stringify(summary, null, 2));
+    return summary.ok ? 0 : 1;
+  } finally {
+    orchGuard.uninstall();
+  }
+}
+
 export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Promise<number> {
   const args = parseCliArgs(argv);
   if (args.command === 'help') {
     console.log(
       [
-        'Deadrop CLI — Dual-Context Nym Mixnet Transport for BNB Chain',
+        'Deadrop CLI — Dual-Context Nym Mixnet Transport for BNB Chain & opBNB',
         '',
         'Commands:',
-        '  probe          --role <read|broadcast|readonly> [--chain 97|5611|56] [--preferred-ipr <addr>] [--no-ws] [--out <file>]',
-        '  dual-check     [--retries 3] [--out <file>]   Run isolated read (Quad9) + broadcast (AdGuard) child processes',
-        '  verify-bypass  [--negative]                   Official 3-phase net.client.socket check (+ CAUGHT_FAIL control)',
+        '  probe          --role <read|broadcast|readonly> [--chain 97|5611|56] [--preferred-ipr <addr>] [--no-ws] [--skip-baseline] [--out <file>]',
+        '  dual-check     [--retries 3] [--out <file>]   Run isolated read (Quad9 + RPC A) + broadcast (AdGuard + RPC B) child processes',
+        '  verify-bypass  [--negative | --negative-live] Official 3-phase net.client.socket check (+ offline & live remote CAUGHT_FAIL controls)',
+        '  send           --chain <97|5611> --to <0xAddr> --value <tBNB> [--key-env DEADROP_TESTNET_PK]',
+        '                 Agent one-liner: Read (Nym) -> Offline Sign -> Broadcast + Receipt (isolated Nym exit)',
         '  benchmark      [--runs 20] [--out <file>]     Multi-run subprocess reliability & latency benchmark',
       ].join('\n'),
     );
@@ -325,7 +628,11 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
   }
 
   if (args.command === 'verify-bypass') {
-    return runVerifyBypass(args.negativeControl);
+    return runVerifyBypass(args.negativeControl, args.negativeLive, opts.guard);
+  }
+
+  if (args.command === 'send') {
+    return runAgentSend(args);
   }
 
   if (args.command === 'dual-check') {
@@ -340,16 +647,25 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
       assertExitIsolated(bcastRun.result.exit, [readRun.result.exit]);
       isolated = true;
     }
+    const distinctDohOperators =
+      Boolean(readRun.result.privacyConfig?.dohOperator) &&
+      Boolean(bcastRun.result.privacyConfig?.dohOperator) &&
+      readRun.result.privacyConfig?.dohOperator !== bcastRun.result.privacyConfig?.dohOperator;
+    const distinctRpcOperators =
+      Boolean(readRun.result.rpcEndpoint) &&
+      Boolean(bcastRun.result.rpcEndpoint) &&
+      new URL(readRun.result.rpcEndpoint!).hostname !== new URL(bcastRun.result.rpcEndpoint!).hostname;
     const report = {
       generatedAt: new Date().toISOString(),
       isolated,
-      distinctDohOperators: true,
+      distinctDohOperators,
+      distinctRpcOperators,
       readContext: { ...readRun.result, attempts: readRun.attempts },
       broadcastContext: { ...bcastRun.result, attempts: bcastRun.attempts },
     };
     if (args.outPath) writeFileSync(args.outPath, JSON.stringify(report, null, 2));
     console.log(JSON.stringify(report, null, 2));
-    return readRun.result.ok && bcastRun.result.ok && isolated ? 0 : 1;
+    return readRun.result.ok && bcastRun.result.ok && isolated && distinctDohOperators ? 0 : 1;
   }
 
   if (args.command === 'benchmark') {

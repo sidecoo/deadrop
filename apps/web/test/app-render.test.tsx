@@ -74,7 +74,7 @@ describe('Deadrop Web Console UI', () => {
 
     navTo('4-Part Routing Report');
     expect(container.textContent).toContain('Nym Routing Report');
-    expect(container.textContent).toContain('203.0.113.7');
+    expect(container.textContent).toContain('114.36.0.0/16');
 
     navTo('Threat Model, SDK & Evidence');
     expect(container.textContent).toContain('Drop-In EIP-1193 Provider');

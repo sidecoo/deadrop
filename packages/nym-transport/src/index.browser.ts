@@ -27,5 +27,13 @@ export { MemoryRouteLog, teeRouteLog, pathClass, describeUrl } from './routelog.
 export { installBrowserGuard } from './guard-browser.ts';
 export type { BrowserGuardOptions } from './guard-browser.ts';
 export type { Guard, GuardOptions, GuardViolation } from './guard-common.ts';
-export { createNymProvider, DEFAULT_RPC_URLS, CHAIN_BSC, CHAIN_BSC_TESTNET, CHAIN_OPBNB_TESTNET } from './provider.ts';
+export {
+  createNymProvider,
+  DEFAULT_RPC_URLS,
+  ROLE_RPC_URLS,
+  defaultRpcUrlsForRole,
+  CHAIN_BSC,
+  CHAIN_BSC_TESTNET,
+  CHAIN_OPBNB_TESTNET,
+} from './provider.ts';
 export type { NymProviderOptions } from './provider.ts';

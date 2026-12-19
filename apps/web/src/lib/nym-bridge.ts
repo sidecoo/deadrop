@@ -1,3 +1,5 @@
+import { parseEther, toHex } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
 import {
   DENIED_SELECTORS,
   EgressRefused,
@@ -59,6 +61,7 @@ export function disarmBrowserLeakGuard(): void {
 
 export interface PlantedPolicyProbe {
   id: string;
+  mode: 'dapp' | 'strict';
   label: string;
   method: string;
   target: string;
@@ -66,60 +69,76 @@ export interface PlantedPolicyProbe {
   message: string;
 }
 
-/** Runs real `@deadrop/nym-transport` strict EgressPolicy probes in-browser (0 packets leave device). */
+/**
+ * Runs real `@deadrop/nym-transport` EgressPolicy probes in-browser (0 packets leave device).
+ * Explicitly labels `dapp` mode (matching real tunnels) vs `strict` mode (extra address-bearing ERC-20 & log-cursor locks).
+ */
 export function runEgressPolicyProbes(role: ContextRole = 'read'): PlantedPolicyProbe[] {
-  const policy = createEgressPolicy({ mode: 'strict', role, epochBlocks: 10_000n });
+  const dappRead = createEgressPolicy({ mode: 'dapp', role: 'read' });
+  const dappBroadcast = createEgressPolicy({ mode: 'dapp', role: 'broadcast' });
+  const strictPolicy = createEgressPolicy({ mode: 'strict', role, epochBlocks: 10_000n });
   const zeroWord = '00'.repeat(32);
   const sampleContract = '0x0000000000000000000000000000000000001234';
 
-  const cases: Array<{ id: string; label: string; method: string; target: string; run: () => void }> = [
+  const cases: Array<{ id: string; mode: 'dapp' | 'strict'; label: string; method: string; target: string; run: () => void }> = [
     {
-      id: 'commitments',
-      label: 'Shielded commitment lookup (0x49ce8997)',
-      method: 'eth_call',
-      target: 'PoolVault.commitments(c)',
-      run: () => policy.checkRpc('eth_call', [{ to: sampleContract, data: `0x49ce8997${zeroWord}` }, 'latest']),
+      id: 'readBroadcastBlock',
+      mode: 'dapp',
+      label: 'Read context raw tx broadcast (dapp)',
+      method: 'eth_sendRawTransaction',
+      target: 'role=read -> eth_sendRawTransaction(0x00)',
+      run: () => dappRead.checkRpc('eth_sendRawTransaction', ['0x00']),
     },
     {
-      id: 'nullifyingKeys',
-      label: 'Keystore owner read (0x696f0061)',
-      method: 'eth_call',
-      target: 'Keystore.nullifyingKeys(addr)',
-      run: () => policy.checkRpc('eth_call', [{ to: sampleContract, data: `0x696f0061${zeroWord}` }, 'latest']),
+      id: 'broadcastReadBalance',
+      mode: 'dapp',
+      label: 'Broadcast context balance read (dapp)',
+      method: 'eth_getBalance',
+      target: 'role=broadcast -> eth_getBalance(addr)',
+      run: () => dappBroadcast.checkRpc('eth_getBalance', [sampleContract, 'latest']),
     },
     {
-      id: 'unalignedLogs',
-      label: 'Unaligned eth_getLogs cursor',
+      id: 'broadcastReadNonce',
+      mode: 'dapp',
+      label: 'Broadcast context nonce read (dapp)',
+      method: 'eth_getTransactionCount',
+      target: 'role=broadcast -> eth_getTransactionCount(addr)',
+      run: () => dappBroadcast.checkRpc('eth_getTransactionCount', [sampleContract, 'latest']),
+    },
+    {
+      id: 'erc20BalanceStrict',
+      mode: 'strict',
+      label: 'Address-bearing ERC-20 balanceOf (strict)',
+      method: 'eth_call',
+      target: 'ERC20.balanceOf(address) (0x70a08231)',
+      run: () => strictPolicy.checkRpc('eth_call', [{ to: sampleContract, data: `0x70a08231${zeroWord}` }, 'latest']),
+    },
+    {
+      id: 'unalignedLogsStrict',
+      mode: 'strict',
+      label: 'Unaligned eth_getLogs cursor (strict)',
       method: 'eth_getLogs',
       target: 'fromBlock: 0x123',
-      run: () => policy.checkRpc('eth_getLogs', [{ address: sampleContract, fromBlock: '0x123', toBlock: 'latest' }]),
-    },
-    {
-      id: 'crossRoleBroadcast',
-      label: role === 'broadcast' ? 'Broadcast context nonce probe' : 'Read/Readonly context raw tx broadcast',
-      method: role === 'broadcast' ? 'eth_getTransactionCount' : 'eth_sendRawTransaction',
-      target: role === 'broadcast' ? 'eth_getTransactionCount(addr)' : 'eth_sendRawTransaction(0x00)',
-      run: () =>
-        policy.checkRpc(role === 'broadcast' ? 'eth_getTransactionCount' : 'eth_sendRawTransaction', [
-          role === 'broadcast' ? sampleContract : '0x00',
-        ]),
+      run: () => strictPolicy.checkRpc('eth_getLogs', [{ address: sampleContract, fromBlock: '0x123', toBlock: 'latest' }]),
     },
     {
       id: 'unlistedHost',
-      label: 'Unlisted third-party clearnet host',
+      mode: 'dapp',
+      label: 'Unlisted third-party clearnet host (dapp)',
       method: 'HTTP GET',
       target: 'https://tracker.invalid/ping',
-      run: () => policy.checkHttp('tracker.invalid', '/ping'),
+      run: () => dappRead.checkHttp('tracker.invalid', '/ping'),
     },
   ];
 
   return cases.map((c) => {
     try {
       c.run();
-      return { id: c.id, label: c.label, method: c.method, target: c.target, refused: false, message: 'UNEXPECTED ALLOW' };
+      return { id: c.id, mode: c.mode, label: c.label, method: c.method, target: c.target, refused: false, message: 'UNEXPECTED ALLOW' };
     } catch (e) {
       return {
         id: c.id,
+        mode: c.mode,
         label: c.label,
         method: c.method,
         target: c.target,
@@ -182,9 +201,7 @@ export interface CspWorkerProbeResult {
 
 /**
  * Pure CSP Enforcement Probe inside an unguarded throwaway `blob:` Web Worker.
- * Targets ONLY the RFC 2606 reserved `.invalid` TLD (`csp-probe.invalid`) so even if CSP were ever
- * misconfigured in dev, ZERO real user IP ever touches any RPC provider.
- * Also proves that `blob:` Web Workers (including smolmix-wasm) inherit the page's strict CSP!
+ * Targets ONLY the RFC 2606 reserved `.invalid` TLD (`csp-probe.invalid`).
  */
 export function runBlobWorkerCspProbe(): Promise<CspWorkerProbeResult> {
   return new Promise((resolve) => {
@@ -223,7 +240,7 @@ export function runBlobWorkerCspProbe(): Promise<CspWorkerProbeResult> {
             const ws = new WebSocket('wss://csp-probe.invalid/ws');
             const t = setTimeout(() => {
               ws443Blocked = true;
-              ws443Error = 'CSP blocked WebSocket handshake (timed out without open)';
+              ws443Error = 'CSP blocked WebSocket handshake';
               try { ws.close(); } catch {}
               done();
             }, 800);
@@ -298,6 +315,17 @@ export function runBlobWorkerCspProbe(): Promise<CspWorkerProbeResult> {
   });
 }
 
+async function verifyIdbWiped(clientId: string): Promise<boolean> {
+  const idb = (globalThis as { indexedDB?: { databases?: () => Promise<Array<{ name?: string }>> } }).indexedDB;
+  if (!idb?.databases) return false;
+  try {
+    const list = await idb.databases();
+    return !list.some((d) => (d.name ?? '').includes(clientId));
+  } catch {
+    return false;
+  }
+}
+
 export interface LiveBrowserAuditResult {
   clientId: string;
   role: ContextRole;
@@ -317,25 +345,18 @@ export interface LiveBrowserAuditResult {
   indexedDbWiped: boolean;
 }
 
-/**
- * Single-tunnel live browser Nym audit (one WASM tunnel per page load).
- * Runs: Nym WASM setup (explicit cover traffic + Poisson + forceTls) -> Exit IP & validator node attribution
- * -> BSC 97 + opBNB 5611 + BSC 56 (read-only) JSON-RPC -> mixDNS -> MixWebSocket newHeads -> blob Worker CSP probe
- * -> clean close & IndexedDB wipe.
- */
 export async function runLiveBrowserNymAudit(
   role: ContextRole = 'read',
   onProgress?: (step: string) => void,
 ): Promise<LiveBrowserAuditResult> {
   if (tunnelUsedInPage) {
     throw new Error(
-      'Nym smolmix-wasm allows one tunnel per page load. Reload the page to start a fresh ephemeral context.',
+      'Nym smolmix-wasm allows one tunnel per page realm. Use the Dual-Iframe Transfer below or reload the page for a fresh single-page audit.',
     );
   }
   tunnelUsedInPage = true;
 
   onProgress?.('1/6 Bootstrapping Nym WASM tunnel (coverTraffic=ON, poisson=ON, forceTls=true)…');
-  // Briefly open the existing guard ONLY for validator.nymtech.net bootstrap (never uninstalling it)
   activeBrowserGuard?.open();
 
   let nodes: NymDescribedNodeRaw[] = [];
@@ -346,9 +367,7 @@ export async function runLiveBrowserNymAudit(
     if (dirRes.ok) {
       nodes = ((await dirRes.json()) as { data?: NymDescribedNodeRaw[] }).data ?? [];
     }
-  } catch {
-    // non-fatal
-  }
+  } catch {}
 
   const { createNymBackend, createNymProvider, createTunnelContext } = await import('@deadrop/nym-transport');
   const routeLog = new MemoryRouteLog();
@@ -381,9 +400,7 @@ export async function runLiveBrowserNymAudit(
         const prov = createNymProvider({ chainId, context: ctx });
         const hexBlock = (await prov.request({ method: 'eth_blockNumber' })) as string;
         chains[key] = { blockNumber: parseInt(hexBlock, 16), ms: Math.round(performance.now() - tc) };
-      } catch {
-        // leave undefined if one RPC fails
-      }
+      } catch {}
     }
 
     onProgress?.('4/6 Resolving bsc-testnet-rpc.publicnode.com via mixDNS inside Nym tunnel…');
@@ -392,49 +409,49 @@ export async function runLiveBrowserNymAudit(
       const td = performance.now();
       const resolvedIp = await ctx.dns('bsc-testnet-rpc.publicnode.com');
       mixDns = { hostname: 'bsc-testnet-rpc.publicnode.com', resolvedIp, ms: Math.round(performance.now() - td) };
-    } catch {
-      // non-fatal
-    }
+    } catch {}
 
     onProgress?.('5/6 Subscribing to live BSC Testnet newHeads via MixWebSocket…');
     let mixWebSocket: LiveBrowserAuditResult['mixWebSocket'];
-    try {
-      const tw = performance.now();
-      const ws = ctx.webSocket('wss://bsc-testnet-rpc.publicnode.com');
-      const heads = await new Promise<number[]>((resWs, rejWs) => {
-        const timer = setTimeout(() => rejWs(new Error('ws timeout')), 20_000);
-        const list: number[] = [];
-        ws.addEventListener('open', () => {
-          ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_subscribe', params: ['newHeads'] })).catch(rejWs);
-        });
-        ws.addEventListener('message', (ev: unknown) => {
-          try {
-            const m = JSON.parse(String((ev as MessageEvent).data));
-            if (m.method === 'eth_subscription' && m.params?.result?.number) {
-              list.push(parseInt(m.params.result.number, 16));
-              if (list.length >= 2) {
-                clearTimeout(timer);
-                ws.close().catch(() => {});
-                resWs(list);
+    if (role !== 'broadcast') {
+      try {
+        const tw = performance.now();
+        const ws = ctx.webSocket('wss://bsc-testnet-rpc.publicnode.com');
+        const heads = await new Promise<number[]>((resWs, rejWs) => {
+          const timer = setTimeout(() => rejWs(new Error('ws timeout')), 20_000);
+          const list: number[] = [];
+          ws.addEventListener('open', () => {
+            ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_subscribe', params: ['newHeads'] })).catch(rejWs);
+          });
+          ws.addEventListener('message', (ev: unknown) => {
+            try {
+              const m = JSON.parse(String((ev as MessageEvent).data));
+              if (m.method === 'eth_subscription' && m.params?.result?.number) {
+                list.push(parseInt(m.params.result.number, 16));
+                if (list.length >= 2) {
+                  clearTimeout(timer);
+                  ws.close().catch(() => {});
+                  resWs(list);
+                }
               }
-            }
-          } catch {
-            // ignore
-          }
+            } catch {}
+          });
+          ws.addEventListener('error', (e: unknown) => {
+            clearTimeout(timer);
+            rejWs(e);
+          });
         });
-        ws.addEventListener('error', (e: unknown) => {
-          clearTimeout(timer);
-          rejWs(e);
-        });
-      });
-      mixWebSocket = { endpoint: 'wss://bsc-testnet-rpc.publicnode.com', heads, ms: Math.round(performance.now() - tw) };
-    } catch {
-      // non-fatal
+        mixWebSocket = { endpoint: 'wss://bsc-testnet-rpc.publicnode.com', heads, ms: Math.round(performance.now() - tw) };
+      } catch {}
     }
 
-    onProgress?.('6/6 Running 7-vector Browser Guard & blob Worker CSP enforcement probes…');
+    onProgress?.('6/6 Running 7-vector Browser Guard & blob Worker CSP probes and verifying IndexedDB wipe…');
     const guardProbes = await runMainThreadGuardProbes();
     const cspProbe = await runBlobWorkerCspProbe();
+
+    // Actually close and verify IndexedDB wipe BEFORE returning!
+    await ctx.close(true);
+    const indexedDbWiped = await verifyIdbWiped(ctx.clientId);
 
     return {
       clientId: ctx.clientId,
@@ -448,10 +465,143 @@ export async function runLiveBrowserNymAudit(
       cspProbe,
       guardProbes,
       routeEntries: routeLog.entries.length,
-      indexedDbWiped: true,
+      indexedDbWiped,
     };
   } finally {
     await ctx.close(true).catch(() => {});
     activeBrowserGuard?.seal();
   }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Dual-Iframe Isolated Read & Broadcast Helpers (2 Independent WASM Realms)  */
+/* -------------------------------------------------------------------------- */
+
+export interface IframeReadResult {
+  ok: boolean;
+  clientId?: string;
+  privacyConfig?: TunnelPrivacyConfig;
+  rpcOperator?: string;
+  setupMs?: number;
+  exit?: ExitIdentity;
+  balanceWei?: string;
+  nonce?: number;
+  gasPriceWei?: string;
+  blockNumber?: number;
+  routeEntries?: number;
+  indexedDbWiped?: boolean;
+  error?: string;
+}
+
+export interface IframeBroadcastResult {
+  ok: boolean;
+  clientId?: string;
+  privacyConfig?: TunnelPrivacyConfig;
+  rpcOperator?: string;
+  setupMs?: number;
+  exit?: ExitIdentity;
+  delayMs?: number;
+  txHash?: string;
+  broadcastMs?: number;
+  blockNumber?: number | null;
+  gasUsed?: string | null;
+  status?: string;
+  routeEntries?: number;
+  indexedDbWiped?: boolean;
+  error?: string;
+}
+
+function runIsolatedTunnelFrame<T>(command: Record<string, unknown>, timeoutMs = 95_000): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const requestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const iframe = document.createElement('iframe');
+    iframe.src = '/tunnel-frame.html';
+    iframe.setAttribute('aria-hidden', 'true');
+    iframe.style.display = 'none';
+
+    const cleanup = () => {
+      clearTimeout(timer);
+      window.removeEventListener('message', onMsg);
+      iframe.remove();
+    };
+
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error(`Isolated Nym iframe timed out after ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    const onMsg = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
+      if (ev.source !== iframe.contentWindow) return;
+      const d = ev.data as { type?: string; requestId?: string };
+      if (d?.type === 'deadrop:frame-ready') {
+        iframe.contentWindow?.postMessage({ ...command, requestId }, window.location.origin);
+        return;
+      }
+      if (d?.type === 'deadrop:frame-result' && d.requestId === requestId) {
+        cleanup();
+        resolve(d as unknown as T);
+      }
+    };
+
+    window.addEventListener('message', onMsg);
+    document.body.appendChild(iframe);
+  });
+}
+
+export function runIframeReadAccount(chainId: number, address: string): Promise<IframeReadResult> {
+  return runIsolatedTunnelFrame<IframeReadResult>({
+    type: 'deadrop:read-account',
+    chainId,
+    address,
+  });
+}
+
+export function runIframeBroadcastRawTx(
+  chainId: number,
+  rawTx: string,
+  readExit: ExitIdentity,
+): Promise<IframeBroadcastResult> {
+  return runIsolatedTunnelFrame<IframeBroadcastResult>({
+    type: 'deadrop:broadcast-raw-tx',
+    chainId,
+    rawTx,
+    readExit,
+  });
+}
+
+export function generateEphemeralBurner(): { privateKey: `0x${string}`; address: `0x${string}` } {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  const privateKey = toHex(bytes);
+  const acc = privateKeyToAccount(privateKey);
+  return { privateKey, address: acc.address };
+}
+
+export async function signTestnetTransferOffline(opts: {
+  privateKey: `0x${string}`;
+  chainId: number;
+  to: `0x${string}`;
+  valueBnb: string;
+  nonce: number;
+  gasPriceWei: bigint;
+}): Promise<`0x${string}`> {
+  const acc = privateKeyToAccount(opts.privateKey);
+  const bumpGas =
+    opts.chainId === 97
+      ? opts.gasPriceWei > 1_000_000_000n
+        ? opts.gasPriceWei
+        : 1_500_000_000n
+      : opts.gasPriceWei > 1_000_000n
+        ? opts.gasPriceWei * 2n
+        : 2_000_000n;
+  return acc.signTransaction({
+    chainId: opts.chainId,
+    to: opts.to,
+    value: parseEther(opts.valueBnb),
+    nonce: opts.nonce,
+    gas: 21_000n,
+    gasPrice: bumpGas,
+    type: 'legacy',
+  });
 }

@@ -1,13 +1,19 @@
 import { useState } from 'react';
 import {
+  generateEphemeralBurner,
   hasTunnelBeenUsedInPage,
   runBlobWorkerCspProbe,
   runEgressPolicyProbes,
+  runIframeBroadcastRawTx,
+  runIframeReadAccount,
   runLiveBrowserNymAudit,
   runMainThreadGuardProbes,
+  signTestnetTransferOffline,
   type BrowserGuardProbeResult,
   type ContextRole,
   type CspWorkerProbeResult,
+  type IframeBroadcastResult,
+  type IframeReadResult,
   type LiveBrowserAuditResult,
   type PlantedPolicyProbe,
 } from '../lib/nym-bridge.ts';
@@ -28,6 +34,19 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
   const [guardResults, setGuardResults] = useState<BrowserGuardProbeResult[] | null>(null);
   const [policyResults, setPolicyResults] = useState<PlantedPolicyProbe[] | null>(null);
 
+  // Interactive Dual-Iframe Dual-Context Transfer state (2 independent WASM realms)
+  const [txChainId, setTxChainId] = useState<number>(97);
+  const [burnerAddress, setBurnerAddress] = useState<string>(DEPLOYMENT_PROOF.deployer);
+  const [burnerPk, setBurnerPk] = useState<string>('');
+  const [recipient, setRecipient] = useState<string>('0x000000000000000000000000000000000000dEaD');
+  const [valueBnb, setValueBnb] = useState<string>('0.00001');
+  const [rawTxInput, setRawTxInput] = useState<string>('');
+  const [iframeReadBusy, setIframeReadBusy] = useState(false);
+  const [iframeReadRes, setIframeReadRes] = useState<IframeReadResult | null>(null);
+  const [iframeBcastBusy, setIframeBcastBusy] = useState(false);
+  const [iframeBcastRes, setIframeBcastRes] = useState<IframeBroadcastResult | null>(null);
+  const [iframeNotice, setIframeNotice] = useState<string | null>(null);
+
   const handleRunLiveAudit = async () => {
     setRunning(true);
     setAuditError(null);
@@ -37,7 +56,7 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
       setAuditResult(res);
       setCspResult(res.cspProbe);
       setGuardResults(res.guardProbes);
-      setProgress('6/6 Live Nym audit complete — ephemeral tunnel closed and IndexedDB wiped.');
+      setProgress('6/6 Live Nym audit complete — ephemeral tunnel closed and IndexedDB wipe verified.');
       onAuditComplete?.(res);
     } catch (err) {
       setAuditError(err instanceof Error ? err.message : String(err));
@@ -51,6 +70,89 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
     setCspResult(await runBlobWorkerCspProbe());
     setPolicyResults(runEgressPolicyProbes(role));
   };
+
+  const handleGenerateBurner = () => {
+    const b = generateEphemeralBurner();
+    setBurnerAddress(b.address);
+    setBurnerPk(b.privateKey);
+    setRawTxInput('');
+    setIframeNotice(`Generated ephemeral testnet burner ${b.address} in browser RAM (never leaves device). Fund via BSC/opBNB faucet or paste a funded testnet key.`);
+  };
+
+  const handleIframeRead = async () => {
+    setIframeReadBusy(true);
+    setIframeNotice('Booting Isolated Iframe A (Read Context · Quad9 Unfiltered 9.9.9.10)…');
+    try {
+      const r = await runIframeReadAccount(txChainId, burnerAddress);
+      setIframeReadRes(r);
+      if (r.ok) {
+        setIframeNotice(
+          `Iframe A Read complete via ${r.exit?.ip} (nym-node #${r.exit?.nodeId}, ${r.rpcOperator}). Balance: ${(Number(r.balanceWei ?? '0') / 1e18).toFixed(6)} tBNB · Nonce: ${r.nonce}. Sign offline below, then broadcast via Isolated Iframe B.`,
+        );
+      } else {
+        setIframeNotice(`Iframe A error: ${r.error}`);
+      }
+    } catch (e) {
+      setIframeNotice(`Iframe A failed: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setIframeReadBusy(false);
+    }
+  };
+
+  const handleOfflineSign = async () => {
+    if (!iframeReadRes?.ok || iframeReadRes.nonce === undefined || !iframeReadRes.gasPriceWei) {
+      setIframeNotice('Run Step 1 (Isolated Iframe A Read) first so nonce & gasPrice come strictly from the Read Nym context.');
+      return;
+    }
+    if (!/^0x[0-9a-fA-F]{64}$/.test(burnerPk.trim())) {
+      setIframeNotice('Paste a 0x-prefixed 32-byte testnet private key (or paste an already-signed rawTx directly into Step 3).');
+      return;
+    }
+    try {
+      const signed = await signTestnetTransferOffline({
+        privateKey: burnerPk.trim() as `0x${string}`,
+        chainId: txChainId,
+        to: recipient.trim() as `0x${string}`,
+        valueBnb,
+        nonce: iframeReadRes.nonce,
+        gasPriceWei: BigInt(iframeReadRes.gasPriceWei),
+      });
+      setRawTxInput(signed);
+      setIframeNotice('Transaction signed locally offline in browser RAM. Ready to broadcast through Isolated Iframe B (distinct Nym exit + distinct RPC + AdGuard DoH).');
+    } catch (e) {
+      setIframeNotice(`Offline sign error: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+
+  const handleIframeBroadcast = async () => {
+    if (!iframeReadRes?.ok || !iframeReadRes.exit) {
+      setIframeNotice('Run Step 1 (Isolated Iframe A Read) first so Iframe B can enforce assertExitIsolated() against the Read exit.');
+      return;
+    }
+    if (!/^0x[0-9a-fA-F]+$/.test(rawTxInput.trim())) {
+      setIframeNotice('Sign offline in Step 2 or paste a signed 0x-prefixed rawTx first.');
+      return;
+    }
+    setIframeBcastBusy(true);
+    setIframeNotice('Booting Isolated Iframe B (Broadcast Context · AdGuard Unfiltered 94.140.14.140 · distinct exit /24 & node_id)…');
+    try {
+      const r = await runIframeBroadcastRawTx(txChainId, rawTxInput.trim(), iframeReadRes.exit);
+      setIframeBcastRes(r);
+      if (r.ok) {
+        setIframeNotice(
+          `Broadcast complete via ${r.exit?.ip} (nym-node #${r.exit?.nodeId}, ${r.rpcOperator})! Tx: ${r.txHash} (block ${r.blockNumber ?? 'pending'}).`,
+        );
+      } else {
+        setIframeNotice(`Iframe B error: ${r.error}`);
+      }
+    } catch (e) {
+      setIframeNotice(`Iframe B failed: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setIframeBcastBusy(false);
+    }
+  };
+
+  const explorerTxBase = txChainId === 5611 ? 'https://opbnb-testnet.bscscan.com/tx/' : 'https://testnet.bscscan.com/tx/';
 
   return (
     <div className="tabpanel-inner">
@@ -69,14 +171,14 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
           <span className="kpi-label">3-Phase Node Bypass Check</span>
           <span className="kpi-value kpi-value--deposit">{BYPASS_3PHASE.positiveVerdict}</span>
           <span className="kpi-note">
-            0 bypass hosts · Negative control: {BYPASS_3PHASE.negativeResult}
+            0 bypass hosts · Live negative control: {BYPASS_3PHASE.negativeLiveResult}
           </span>
         </div>
         <div className="kpi-card">
-          <span className="kpi-label">Live On-Chain Testnets</span>
+          <span className="kpi-label">100% Nym Dual-Chain Proof</span>
           <span className="kpi-value kpi-value--spend">{DEPLOYMENT_PROOF.chains.length} Chains</span>
           <span className="kpi-note">
-            {DEPLOYMENT_PROOF.totalOnChainTxs} txs broadcast via isolated Nym exit
+            {DEPLOYMENT_PROOF.totalOnChainTxs} txs · 0 clearnet RPCs · Sourcify exact_match
           </span>
         </div>
         <div className="kpi-card">
@@ -86,15 +188,190 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
         </div>
       </section>
 
-      {/* Live Browser Nym WASM Audit */}
+      {/* Interactive Dual-Iframe Real Dual-Context Send */}
+      <section className="panel" aria-labelledby="dual-iframe-heading">
+        <div className="panel-header">
+          <div>
+            <h2 id="dual-iframe-heading" className="panel-title">
+              Interactive Dual-Context Transaction — Two Isolated Nym WASM Iframes in One Browser
+            </h2>
+            <p className="panel-subtitle">
+              To bypass Nym WASM&apos;s single-tunnel-per-window constraint, Deadrop launches two independent same-origin <code>/tunnel-frame.html</code> realms on demand (0 calls on load): <strong>Iframe A (Read · Quad9 9.9.9.10 · RPC A)</strong> fetches nonce/balance/gas, you sign offline locally (or paste any signed rawTx), and <strong>Iframe B (Broadcast · AdGuard 94.140.14.140 · RPC B)</strong> enforces distinct <code>/24</code> &amp; <code>node_id</code> isolation, broadcasts, and polls the receipt strictly over Nym.
+            </p>
+          </div>
+          <div className="btn-row">
+            <select
+              aria-label="Testnet Chain"
+              className="btn"
+              value={txChainId}
+              onChange={(e) => setTxChainId(Number(e.target.value))}
+            >
+              <option value={97}>BSC Testnet (97)</option>
+              <option value={5611}>opBNB Testnet (5611)</option>
+            </select>
+            <button type="button" className="btn" onClick={handleGenerateBurner}>
+              Generate Burner Wallet
+            </button>
+          </div>
+        </div>
+
+        <div className="form-grid">
+          <div className="field">
+            <label htmlFor="burner-addr">Account Address (Queried via Iframe A Read)</label>
+            <input
+              id="burner-addr"
+              className="mono"
+              value={burnerAddress}
+              onChange={(e) => setBurnerAddress(e.target.value)}
+              placeholder="0x..."
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="recipient-addr">Recipient Address (Testnet)</label>
+            <input
+              id="recipient-addr"
+              className="mono"
+              value={recipient}
+              onChange={(e) => setRecipient(e.target.value)}
+              placeholder="0x..."
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="value-bnb">Amount (tBNB)</label>
+            <input
+              id="value-bnb"
+              className="mono"
+              value={valueBnb}
+              onChange={(e) => setValueBnb(e.target.value)}
+            />
+          </div>
+        </div>
+
+        <div className="form-grid" style={{ marginTop: '0.75rem' }}>
+          <div className="field">
+            <label htmlFor="burner-pk">Optional Testnet Burner Private Key (Local RAM Only — Never Leaves Device)</label>
+            <input
+              id="burner-pk"
+              type="password"
+              className="mono"
+              value={burnerPk}
+              onChange={(e) => setBurnerPk(e.target.value)}
+              placeholder="0x... (optional if pasting pre-signed rawTx)"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="raw-tx-input">Signed Raw Transaction (Offline Signed or Pasted)</label>
+            <input
+              id="raw-tx-input"
+              className="mono"
+              value={rawTxInput}
+              onChange={(e) => setRawTxInput(e.target.value)}
+              placeholder="0x02... or 0xf8..."
+            />
+          </div>
+        </div>
+
+        <div className="btn-row" style={{ marginTop: '0.9rem' }}>
+          <button type="button" className="btn btn--deposit" onClick={handleIframeRead} disabled={iframeReadBusy}>
+            {iframeReadBusy ? 'Iframe A Reading over Nym…' : '1. Read State via Iframe A (Quad9 + RPC A)'}
+          </button>
+          <button type="button" className="btn" onClick={handleOfflineSign} disabled={!iframeReadRes?.ok}>
+            2. Sign Tx Offline (Local RAM)
+          </button>
+          <button
+            type="button"
+            className="btn btn--spend"
+            onClick={handleIframeBroadcast}
+            disabled={iframeBcastBusy || !iframeReadRes?.ok || !rawTxInput.trim()}
+          >
+            {iframeBcastBusy ? 'Iframe B Broadcasting over Nym…' : '3. Broadcast & Poll Receipt via Iframe B (AdGuard + RPC B)'}
+          </button>
+        </div>
+
+        {iframeNotice && (
+          <div className="callout callout--deposit" role="status" style={{ marginTop: '0.8rem' }}>
+            <span className="mono">{iframeNotice}</span>
+          </div>
+        )}
+
+        {(iframeReadRes || iframeBcastRes) && (
+          <div className="grid-2" style={{ marginTop: '0.9rem' }}>
+            {iframeReadRes?.ok && (
+              <div className="ctx-card ctx-card--deposit">
+                <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+                  <strong>Iframe A · Read Context (Quad9 9.9.9.10)</strong>
+                  <span className="badge badge--deposit">
+                    {iframeReadRes.indexedDbWiped ? 'IDB Wipe Verified' : 'Closed'}
+                  </span>
+                </div>
+                <dl className="kv-list">
+                  <dt>Exit IP &amp; /24</dt>
+                  <dd className="mono">
+                    {iframeReadRes.exit?.ip} ({iframeReadRes.exit?.subnet24})
+                  </dd>
+                  <dt>Validator Node</dt>
+                  <dd className="mono">
+                    nym-node #{iframeReadRes.exit?.nodeId} ({iframeReadRes.exit?.location ?? '?'})
+                  </dd>
+                  <dt>RPC Operator</dt>
+                  <dd className="mono">{iframeReadRes.rpcOperator}</dd>
+                  <dt>Balance / Nonce</dt>
+                  <dd className="mono">
+                    {(Number(iframeReadRes.balanceWei ?? '0') / 1e18).toFixed(6)} tBNB · nonce {iframeReadRes.nonce}
+                  </dd>
+                  <dt>Setup / Block</dt>
+                  <dd className="mono">
+                    {iframeReadRes.setupMs} ms · block #{iframeReadRes.blockNumber}
+                  </dd>
+                </dl>
+              </div>
+            )}
+
+            {iframeBcastRes?.ok && (
+              <div className="ctx-card ctx-card--spend">
+                <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+                  <strong>Iframe B · Broadcast Context (AdGuard 94.140.14.140)</strong>
+                  <span className="badge badge--spend">
+                    {iframeBcastRes.indexedDbWiped ? 'IDB Wipe Verified' : 'Closed'}
+                  </span>
+                </div>
+                <dl className="kv-list">
+                  <dt>Exit IP &amp; /24</dt>
+                  <dd className="mono">
+                    {iframeBcastRes.exit?.ip} ({iframeBcastRes.exit?.subnet24})
+                  </dd>
+                  <dt>Validator Node</dt>
+                  <dd className="mono">
+                    nym-node #{iframeBcastRes.exit?.nodeId} ({iframeBcastRes.exit?.location ?? '?'})
+                  </dd>
+                  <dt>RPC Operator</dt>
+                  <dd className="mono">{iframeBcastRes.rpcOperator}</dd>
+                  <dt>Broadcast Tx</dt>
+                  <dd className="mono">
+                    <a href={`${explorerTxBase}${iframeBcastRes.txHash}`} target="_blank" rel="noopener noreferrer">
+                      {iframeBcastRes.txHash?.slice(0, 18)}… ↗
+                    </a>
+                  </dd>
+                  <dt>Delay / Status</dt>
+                  <dd className="mono">
+                    Poisson {iframeBcastRes.delayMs} ms · {iframeBcastRes.status} (block #{iframeBcastRes.blockNumber ?? '?'})
+                  </dd>
+                </dl>
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {/* Live Single-Tunnel Browser Nym WASM Audit */}
       <section className="panel" aria-labelledby="live-audit-heading">
         <div className="panel-header">
           <div>
             <h2 id="live-audit-heading" className="panel-title">
-              Live In-Browser Nym Mixnet Audit (Real WASM · Real BNB Chain RPC · Zero Direct Clearnet)
+              Live In-Browser Nym Mixnet Audit (Real WASM · Real BNB Chain RPC · Zero Direct RPC / DNS)
             </h2>
             <p className="panel-subtitle">
-              Page load emits <strong>zero</strong> external network requests. Clicking <strong>Run Live Nym Audit</strong> boots an ephemeral <code>@nymproject/mix-tunnel</code> WASM context with explicit cover traffic &amp; Poisson sending, attributes the exit node, queries BSC Testnet (97), opBNB Testnet (5611), and BSC Mainnet (56 read-only), runs native <code>mixDNS</code> and <code>MixWebSocket newHeads</code>, verifies CSP inside a <code>blob:</code> Worker, and wipes IndexedDB on close.
+              Page load emits <strong>zero</strong> external network requests. Clicking <strong>Run Live Nym Audit</strong> boots an ephemeral <code>@nymproject/mix-tunnel</code> WASM context with explicit cover traffic &amp; Poisson sending, attributes the exit node, queries BSC Testnet (97), opBNB Testnet (5611), and BSC Mainnet (56 read-only), runs native <code>mixDNS</code> and <code>MixWebSocket newHeads</code>, verifies CSP inside a <code>blob:</code> Worker, and verifies IndexedDB wipe via <code>indexedDB.databases()</code>.
             </p>
           </div>
           <div className="btn-row">
@@ -152,7 +429,9 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
             <div className="ctx-card ctx-card--deposit">
               <div className="btn-row" style={{ justifyContent: 'space-between' }}>
                 <strong>Live Ephemeral Tunnel Result</strong>
-                <span className="badge badge--deposit">IndexedDB Wiped</span>
+                <span className="badge badge--deposit">
+                  {auditResult.indexedDbWiped ? 'IndexedDB Wipe Verified' : 'Tunnel Closed'}
+                </span>
               </div>
               <dl className="kv-list">
                 <dt>Client ID</dt>
@@ -295,9 +574,10 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
           {policyResults && (
             <div style={{ marginTop: '1rem' }}>
               <table className="data-table">
-                <caption>Strict EgressPolicy Probes (role={role})</caption>
+                <caption>EgressPolicy Role &amp; Selector Probes (dapp mode matches real tunnels; strict mode adds address-bearing ERC-20 &amp; epoch locks)</caption>
                 <thead>
                   <tr>
+                    <th>Mode</th>
                     <th>Planted Leak</th>
                     <th>Method</th>
                     <th>Target</th>
@@ -307,6 +587,11 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
                 <tbody>
                   {policyResults.map((p) => (
                     <tr key={p.id}>
+                      <td>
+                        <span className={`badge ${p.mode === 'dapp' ? 'badge--deposit' : 'badge--neutral'}`}>
+                          {p.mode}
+                        </span>
+                      </td>
                       <td>{p.label}</td>
                       <td className="mono">{p.method}</td>
                       <td className="mono">{p.target}</td>

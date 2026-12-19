@@ -1,0 +1,237 @@
+{
+  "generatedAt": "2026-12-19T15:00:19.718Z",
+  "nodeVersion": "24.22.1",
+  "installedNymSdkVersions": {
+    "mixFetch": "3.1.2",
+    "mixTunnel": "0.3.7",
+    "mixWebsocket": "0.3.7"
+  },
+  "directoryAudit": {
+    "queriedAt": "2026-12-19T15:00:19.720Z",
+    "describedNodes": 904,
+    "entryGateways": 650,
+    "wssEnabledEntryGateways": 580,
+    "wssPort9001Count": 580
+  },
+  "echoComparison": {
+    "directMasked16": "114.36.0.0/16",
+    "directSaltedSha256": "bb2e0e94685cd30bd1752b5ce49ee60b0b4b512fceb984e0e1ad5718e1fd11e8",
+    "directDiffersFromMixnetExit": true,
+    "mixnetExitIp": "185.246.188.216",
+    "mixnetExitNodeId": 3127,
+    "mixnetExitSubnet24": "185.246.188.0/24"
+  },
+  "workflows": {
+    "accountReadBsc97": {
+      "nym": {
+        "samplesMs": [
+          1705,
+          1822,
+          9233
+        ],
+        "minMs": 1705,
+        "medianMs": 1822,
+        "maxMs": 9233
+      },
+      "direct": {
+        "samplesMs": [
+          649,
+          863,
+          1020
+        ],
+        "minMs": 649,
+        "medianMs": 863,
+        "maxMs": 1020
+      }
+    },
+    "mainnetReadOnlyBsc56": {
+      "blockNumber": 140277017,
+      "nym": {
+        "samplesMs": [
+          573,
+          914,
+          8614
+        ],
+        "minMs": 573,
+        "medianMs": 914,
+        "maxMs": 8614
+      },
+      "direct": {
+        "samplesMs": [
+          272,
+          578,
+          581
+        ],
+        "minMs": 272,
+        "medianMs": 578,
+        "maxMs": 581
+      }
+    },
+    "newHeadsWsBsc97": {
+      "nym": {
+        "connectMs": 3278,
+        "firstHeadMs": 4218,
+        "heads": [
+          149405167,
+          149405168
+        ]
+      },
+      "direct": {
+        "connectMs": 587,
+        "firstHeadMs": 1221,
+        "heads": [
+          149405183,
+          149405184
+        ]
+      }
+    }
+  },
+  "workflowBypass": {
+    "mechanism": "node:diagnostics_channel (net.client.socket + udp.socket)",
+    "nodeVersion": "24.22.1",
+    "supported": true,
+    "verdict": "PASS",
+    "tunnelHosts": [
+      "validator.nymtech.net",
+      "platohedrito.noisk8.xyz"
+    ],
+    "appPhaseConnections": [],
+    "bypassHosts": [],
+    "baselineHosts": [
+      "api.ipify.org",
+      "bsc-testnet-rpc.publicnode.com",
+      "bsc-rpc.publicnode.com"
+    ],
+    "udpEventsDuringApp": 0,
+    "totalRecordedAttempts": 10,
+    "knownLimits": [
+      "Sees new TCP client socket attempts only; idle HTTP Keep-Alive sockets are avoided by running all direct baselines strictly AFTER the app phase.",
+      "Does not capture OS-level DNS lookups or QUIC/UDP outside node:dgram (udp.socket is additionally subscribed for node:dgram sockets; bootstrap OS DNS is explicitly listed in Part 1).",
+      "Allows tunnel hosts learned during setup (validator.nymtech.net and the active entry gateway); any app request directly to those hosts is disclosed by hand in Part 1.",
+      "Observes a single Node.js thread; worker threads or child processes maintain separate diagnostics channels.",
+      "Detection-only (records attempts after they begin); hard blocking enforcement is provided separately by installNodeGuard() in Node and Content-Security-Policy in browsers."
+    ]
+  },
+  "bypassControls": {
+    "positiveControl": {
+      "mode": "positive-control",
+      "verdict": "PASS",
+      "attempts": 1,
+      "setupMs": 15409,
+      "blockNumber": 149405361,
+      "exit": {
+        "ip": "138.226.252.47",
+        "subnet24": "138.226.252.0/24",
+        "nodeId": 3397,
+        "hostname": "nym-exit.ca01.bhsysmx.st",
+        "location": "CA",
+        "ed25519": "D3my3o615aCU9FFoq6eC1q3mVLGE5xV83US9isr3usy8",
+        "iprAddress": "EEJFDbxEHJq7hDRZezcfM9TQeyxaA54b68Suqi42RTHj.F4C7mCybPVMsWioACeQo3RcnBJdZqQ1YuwsqkuqisbBV@D3my3o615aCU9FFoq6eC1q3mVLGE5xV83US9isr3usy8",
+        "matchedDirectory": true
+      },
+      "directBaseline": {
+        "echoMasked16": "114.36.0.0/16",
+        "echoSaltedSha256": "3607e3a016e2026d8427939ae32226052ccf8170f1142ad2e55a96344bbf8a9e",
+        "echoDiffersFromExit": true,
+        "directRpcMs": 490,
+        "directBlockNumber": 149405364
+      },
+      "bypass": {
+        "mechanism": "node:diagnostics_channel (net.client.socket + udp.socket)",
+        "nodeVersion": "24.22.1",
+        "supported": true,
+        "verdict": "PASS",
+        "tunnelHosts": [
+          "validator.nymtech.net",
+          "gateway22.petroff-staking.space"
+        ],
+        "appPhaseConnections": [],
+        "bypassHosts": [],
+        "baselineHosts": [
+          "api.ipify.org",
+          "bsc-testnet-rpc.publicnode.com"
+        ],
+        "udpEventsDuringApp": 0,
+        "totalRecordedAttempts": 7,
+        "knownLimits": [
+          "Sees new TCP client socket attempts only; idle HTTP Keep-Alive sockets are avoided by running all direct baselines strictly AFTER the app phase.",
+          "Does not capture OS-level DNS lookups or QUIC/UDP outside node:dgram (udp.socket is additionally subscribed for node:dgram sockets; bootstrap OS DNS is explicitly listed in Part 1).",
+          "Allows tunnel hosts learned during setup (validator.nymtech.net and the active entry gateway); any app request directly to those hosts is disclosed by hand in Part 1.",
+          "Observes a single Node.js thread; worker threads or child processes maintain separate diagnostics channels.",
+          "Detection-only (records attempts after they begin); hard blocking enforcement is provided separately by installNodeGuard() in Node and Content-Security-Policy in browsers."
+        ]
+      }
+    },
+    "negativeLiveControl": {
+      "mode": "negative-live-control",
+      "result": "CAUGHT_FAIL",
+      "bypass": {
+        "mechanism": "node:diagnostics_channel (net.client.socket + udp.socket)",
+        "nodeVersion": "24.22.1",
+        "supported": true,
+        "verdict": "FAIL",
+        "tunnelHosts": [
+          "validator.nymtech.net",
+          "gw-fi-01.nym.aethergate.org"
+        ],
+        "appPhaseConnections": [
+          {
+            "host": "api.ipify.org",
+            "port": 443,
+            "count": 1
+          },
+          {
+            "host": "bsc-testnet-rpc.publicnode.com",
+            "port": 443,
+            "count": 1
+          }
+        ],
+        "bypassHosts": [
+          "api.ipify.org",
+          "bsc-testnet-rpc.publicnode.com"
+        ],
+        "baselineHosts": [],
+        "udpEventsDuringApp": 0,
+        "totalRecordedAttempts": 7,
+        "knownLimits": [
+          "Sees new TCP client socket attempts only; idle HTTP Keep-Alive sockets are avoided by running all direct baselines strictly AFTER the app phase.",
+          "Does not capture OS-level DNS lookups or QUIC/UDP outside node:dgram (udp.socket is additionally subscribed for node:dgram sockets; bootstrap OS DNS is explicitly listed in Part 1).",
+          "Allows tunnel hosts learned during setup (validator.nymtech.net and the active entry gateway); any app request directly to those hosts is disclosed by hand in Part 1.",
+          "Observes a single Node.js thread; worker threads or child processes maintain separate diagnostics channels.",
+          "Detection-only (records attempts after they begin); hard blocking enforcement is provided separately by installNodeGuard() in Node and Content-Security-Policy in browsers."
+        ]
+      }
+    },
+    "negativeOfflineControl": {
+      "mode": "negative-control",
+      "result": "CAUGHT_FAIL",
+      "summary": {
+        "mechanism": "node:diagnostics_channel (net.client.socket + udp.socket)",
+        "nodeVersion": "24.22.1",
+        "supported": true,
+        "verdict": "FAIL",
+        "tunnelHosts": [],
+        "appPhaseConnections": [
+          {
+            "host": "127.0.0.1",
+            "port": 56333,
+            "count": 1
+          }
+        ],
+        "bypassHosts": [
+          "127.0.0.1"
+        ],
+        "baselineHosts": [],
+        "udpEventsDuringApp": 1,
+        "totalRecordedAttempts": 1,
+        "knownLimits": [
+          "Sees new TCP client socket attempts only; idle HTTP Keep-Alive sockets are avoided by running all direct baselines strictly AFTER the app phase.",
+          "Does not capture OS-level DNS lookups or QUIC/UDP outside node:dgram (udp.socket is additionally subscribed for node:dgram sockets; bootstrap OS DNS is explicitly listed in Part 1).",
+          "Allows tunnel hosts learned during setup (validator.nymtech.net and the active entry gateway); any app request directly to those hosts is disclosed by hand in Part 1.",
+          "Observes a single Node.js thread; worker threads or child processes maintain separate diagnostics channels.",
+          "Detection-only (records attempts after they begin); hard blocking enforcement is provided separately by installNodeGuard() in Node and Content-Security-Policy in browsers."
+        ]
+      }
+    }
+  }
+}

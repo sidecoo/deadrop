@@ -68,7 +68,7 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
               Dual-Context Network Isolation (Read Context ≠ Broadcast Context)
             </h2>
             <p className="panel-subtitle">
-              Routing all traffic through a single Nym exit still allows an exit node or DoH resolver to link balance/nonce reads to a subsequent signed transaction broadcast. Deadrop enforces two completely isolated OS-process contexts with distinct clientIds, distinct non-Cloudflare DoH operators, distinct entry gateways, distinct exit <code>/24</code> subnets, distinct Nym <code>node_id</code>s, and a bounded Poisson broadcast delay.
+              Deadrop isolates account reads from transaction broadcasts across <strong>five independent dimensions</strong>: distinct OS processes / browser iframes, distinct DoH operators (<code>9.9.9.10</code> vs <code>94.140.14.140</code>), <strong>distinct BNB RPC operators</strong> (PublicNode vs BNB Chain Official), distinct Nym exit <code>/24</code> subnets &amp; <code>node_id</code>s, and a bounded Poisson broadcast delay (reducing exact timing correlation). Orchestrator clearnet RPC calls: <strong>0</strong>.
             </p>
           </div>
           <div className="btn-row">
@@ -93,11 +93,15 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
           <div className={`ctx-card ctx-card--deposit ${activeRole === 'read' ? 'ctx-card--active' : ''}`}>
             <div className="btn-row" style={{ justifyContent: 'space-between' }}>
               <strong>Context A · Read / Sync Process</strong>
-              <span className="badge badge--deposit">eth_sendRawTransaction REFUSED</span>
+              <span className="badge badge--deposit">eth_sendRawTransaction REFUSED (dapp)</span>
             </div>
             <dl className="kv-list">
               <dt>DoH Resolver</dt>
               <dd className="mono">{DEPLOYMENT_PROOF.readDoh}</dd>
+              <dt>RPC Operators</dt>
+              <dd className="mono">
+                97: {DEPLOYMENT_PROOF.readRpcOperators['97']} · 5611: {DEPLOYMENT_PROOF.readRpcOperators['5611']}
+              </dd>
               <dt>Exit IP &amp; /24</dt>
               <dd className="mono">
                 {readExit.ip} ({readExit.subnet24})
@@ -112,19 +116,21 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
               <dd>
                 <span className="badge badge--deposit">{DEPLOYMENT_PROOF.readBypassVerdict}</span> (0 clearnet bypass hosts)
               </dd>
-              <dt>Permitted RPCs</dt>
-              <dd>Nonce, balance, gasPrice, blockNumber, eth_call, newHeads</dd>
             </dl>
           </div>
 
           <div className={`ctx-card ctx-card--spend ${activeRole === 'broadcast' ? 'ctx-card--active' : ''}`}>
             <div className="btn-row" style={{ justifyContent: 'space-between' }}>
               <strong>Context B · Broadcast Process</strong>
-              <span className="badge badge--spend">Read/Nonce Queries REFUSED</span>
+              <span className="badge badge--spend">Balance / Nonce / Call REFUSED (dapp)</span>
             </div>
             <dl className="kv-list">
               <dt>DoH Resolver</dt>
               <dd className="mono">{DEPLOYMENT_PROOF.broadcastDoh}</dd>
+              <dt>RPC Operators</dt>
+              <dd className="mono">
+                97: {DEPLOYMENT_PROOF.broadcastRpcOperators['97']} · 5611: {DEPLOYMENT_PROOF.broadcastRpcOperators['5611']}
+              </dd>
               <dt>Exit IP &amp; /24</dt>
               <dd className="mono">
                 {bcastExit.ip} ({bcastExit.subnet24})
@@ -134,9 +140,9 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
                 nym-node #{bcastExit.nodeId} ({bcastExit.location ?? '?'}) · {bcastExit.hostname ?? 'verified'}
               </dd>
               <dt>mixDNS Proof</dt>
-              <dd className="mono">opbnb-testnet-rpc.bnbchain.org → {DEPLOYMENT_PROOF.broadcastDnsIp}</dd>
+              <dd className="mono">data-seed-prebsc-1-s1.bnbchain.org → {DEPLOYMENT_PROOF.broadcastDnsIp}</dd>
               <dt>Broadcast Jitter</dt>
-              <dd className="mono">Poisson delay {DEPLOYMENT_PROOF.broadcastDelayMs} ms before eth_sendRawTransaction</dd>
+              <dd className="mono">Poisson delay {DEPLOYMENT_PROOF.broadcastDelayMs} ms (reduces exact timing correlation)</dd>
               <dt>3-Phase Bypass</dt>
               <dd>
                 <span className="badge badge--deposit">{DEPLOYMENT_PROOF.broadcastDeployBypassVerdict}</span> (0 clearnet bypass hosts)
@@ -164,18 +170,18 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
         )}
       </section>
 
-      {/* Live On-Chain Deployments & Transactions */}
+      {/* Live 100%-Nym On-Chain Deployments & Salted Commitment Anchor */}
       <section className="panel" aria-labelledby="onchain-proof-heading">
         <div className="panel-header">
           <div>
             <h2 id="onchain-proof-heading" className="panel-title">
-              Live Dual-Chain On-Chain Proof — <code>DeadropEnvelope.sol</code>
+              100% Nym-Routed Dual-Chain Proof — <code>DeadropEnvelope.sol</code> (Zero Clearnet RPCs)
             </h2>
             <p className="panel-subtitle">
-              Deployed and exercised over live Nym mixnet on BNB Chain testnets using Read Context (nonce/gas) → Offline Signing → Broadcast Context (distinct exit node &amp; DoH operator). Commit hashes bind the salted exit identities on-chain without exposing raw client IPs.
+              Balance checks, nonce/gas reads, contract deployment, <code>recordAttestation</code>, <code>dispatch</code>, and <strong>every transaction receipt poll</strong> ran strictly inside Nym mixnet tunnels (orchestrator sealed with <code>installNodeGuard()</code>). On-chain attestations store only salted <code>keccak256</code> exit commitments and a reproducible <code>reportHash</code> (no plaintext exit <code>node_id</code>s on-chain); salt &amp; canonical preimages are published in <code>live-dual-chain-deploy.json</code>.
             </p>
           </div>
-          <span className="badge badge--spend">Deployer: {DEPLOYMENT_PROOF.deployer.slice(0, 10)}…</span>
+          <span className="badge badge--spend">Orchestrator Clearnet RPCs: 0</span>
         </div>
 
         <div className="table-wrapper" tabIndex={0}>
@@ -187,9 +193,10 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
               <tr>
                 <th>Chain</th>
                 <th>Action</th>
+                <th>RPC Operator</th>
                 <th>Contract / Tx Hash</th>
                 <th>Block</th>
-                <th>Gas Used</th>
+                <th>Gas</th>
                 <th>Verification</th>
               </tr>
             </thead>
@@ -202,9 +209,10 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
                     </span>
                   </td>
                   <td className="mono">{row.action}</td>
+                  <td className="mono">{row.rpcOperator}</td>
                   <td className="mono">
                     <a href={row.explorerUrl} target="_blank" rel="noopener noreferrer">
-                      {row.txHash.slice(0, 18)}…{row.txHash.slice(-8)} ↗
+                      {row.txHash.slice(0, 16)}…{row.txHash.slice(-6)} ↗
                     </a>
                     {row.contractAddress && (
                       <div style={{ fontSize: '0.75rem', color: 'var(--fg-secondary)' }}>

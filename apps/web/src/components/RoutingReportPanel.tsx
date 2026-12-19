@@ -5,6 +5,7 @@ import {
   CONSIDERED_NOT_DONE,
   DEPLOYMENT_PROOF,
   DIRECT_BASELINES,
+  LIVE_WORKFLOWS,
   OUTBOUND_FLOWS,
   SOURCE_IP_PROOF,
 } from '../data/captures.ts';
@@ -13,9 +14,9 @@ type ReportTab = 'part1' | 'part2' | 'part3' | 'part4' | 'tradeoffs';
 
 const TABS: ReadonlyArray<{ id: ReportTab; label: string }> = [
   { id: 'part1', label: 'Part 1 · Outbound Flows' },
-  { id: 'part2', label: 'Part 2 · Source IP & Node Attribution' },
+  { id: 'part2', label: 'Part 2 · Source IP & Echo Proof' },
   { id: 'part3', label: 'Part 3 · 3-Layer Bypass Checks' },
-  { id: 'part4', label: 'Part 4 · 20-Run Dual-DoH Latency' },
+  { id: 'part4', label: 'Part 4 · 4 Workflows & 20-Run Bench' },
   { id: 'tradeoffs', label: 'Considered & Intentionally Not Done' },
 ];
 
@@ -42,10 +43,12 @@ export function RoutingReportPanel() {
               Nym Routing Report — 4-Part Verification Checklist (<code>docs/ROUTING-REPORT.md</code>)
             </h2>
             <p className="panel-subtitle">
-              Structured 1:1 against Nym&apos;s official hackathon Routing Report checklist: outbound inventory, redacted RFC 5737 client IP vs validator-attributed Nym exits, 3-layer bypass verification (including negative control &amp; official limits), and 20-run Dual-DoH benchmark with post-app direct baselines.
+              Structured 1:1 against Nym&apos;s official Routing Report checklist using live measured artifacts (<code>@nymproject/mix-fetch@3.1.2</code>, <code>mix-tunnel@0.3.7</code>, <code>mix-websocket@0.3.7</code>): outbound inventory, live direct vs mixnet echo IP comparison, 3-layer bypass verification with live remote negative control, and 4 real BNB workflows + 20-run dual-DoH benchmark.
             </p>
           </div>
-          <span className="badge badge--deposit">Client IP Redacted: 203.0.113.7 (RFC 5737)</span>
+          <span className="badge badge--deposit">
+            Direct Echo Masked: {SOURCE_IP_PROOF.directMasked16}
+          </span>
         </div>
 
         <div className="tablist" role="tablist" aria-label="Routing report parts" onKeyDown={handleKeyDown}>
@@ -66,7 +69,7 @@ export function RoutingReportPanel() {
         {tab === 'part1' && (
           <div className="table-wrapper" tabIndex={0}>
             <table className="data-table">
-              <caption>Part 1 — Complete Inventory of Outbound Network Flows (App Traffic + Declared Clearnet Bootstrap)</caption>
+              <caption>Part 1 — Complete Inventory of Outbound Network Flows (App Traffic + Declared Clearnet Bootstrap + Post-App Measurement Baselines)</caption>
               <thead>
                 <tr>
                   <th>Flow</th>
@@ -98,7 +101,7 @@ export function RoutingReportPanel() {
         {tab === 'part2' && (
           <div className="tabpanel-inner">
             <div className="callout callout--deposit">
-              <strong>Real Client Origin IP Redaction:</strong> Per RFC 5737 privacy hygiene, the real operator ISP IP is redacted everywhere in code, logs, and docs to <code>{SOURCE_IP_PROOF.redactedClientIp}</code>. Every BNB Chain RPC, DoH resolver, and IP echo observed an authenticated Nym IPR exit IP below, strictly distinct from the client IP and isolated by both <code>/24</code> subnet and Nym <code>node_id</code> across Read vs Broadcast contexts.
+              <strong>Live Measured Direct vs Mixnet Echo Comparison:</strong> Executed directly by <code>scripts/routing-report.ts</code> (direct clearnet echo strictly in post-app <code>baseline</code> phase). Real client IP is masked to <code>{SOURCE_IP_PROOF.directMasked16}</code> with salted SHA-256 commitment <code>{SOURCE_IP_PROOF.directSaltedSha256.slice(0, 24)}…</code> (and documented as RFC 5737 <code>203.0.113.7</code> in narrative prose). Verified <code>directDiffersFromMixnetExit = true</code>.
             </div>
             <div className="table-wrapper" tabIndex={0}>
               <table className="data-table">
@@ -109,25 +112,27 @@ export function RoutingReportPanel() {
                     <th>Observed IP</th>
                     <th>/24 Subnet</th>
                     <th>Nym Validator Node</th>
-                    <th>DoH Operator</th>
+                    <th>DoH / RPC Operator</th>
                   </tr>
                 </thead>
                 <tbody>
                   <tr>
-                    <th>Direct Baseline (Redacted)</th>
-                    <td className="mono">{SOURCE_IP_PROOF.redactedClientIp}</td>
-                    <td className="mono">203.0.113.0/24</td>
-                    <td>None (Clearnet Baseline — run strictly AFTER app phase)</td>
+                    <th>Direct Baseline Echo (Measured Post-App)</th>
+                    <td className="mono">{SOURCE_IP_PROOF.directMasked16} (redacted)</td>
+                    <td className="mono">salted SHA-256 committed</td>
+                    <td>None (Clearnet Baseline — strictly post-app)</td>
                     <td className="mono">OS Resolver</td>
                   </tr>
                   <tr>
-                    <th>Read Context (Live Deploy)</th>
+                    <th>Read Context (100%-Nym Deploy)</th>
                     <td className="mono">{DEPLOYMENT_PROOF.readExit.ip}</td>
                     <td className="mono">{DEPLOYMENT_PROOF.readExit.subnet24}</td>
                     <td className="mono">
                       nym-node #{DEPLOYMENT_PROOF.readExit.nodeId} ({DEPLOYMENT_PROOF.readExit.location ?? '?'})
                     </td>
-                    <td className="mono">{DEPLOYMENT_PROOF.readDoh}</td>
+                    <td className="mono">
+                      {DEPLOYMENT_PROOF.readDoh} · {DEPLOYMENT_PROOF.readRpcOperators['97']}
+                    </td>
                   </tr>
                   <tr>
                     <th>Broadcast Deploy Context</th>
@@ -136,16 +141,20 @@ export function RoutingReportPanel() {
                     <td className="mono">
                       nym-node #{DEPLOYMENT_PROOF.broadcastDeployExit.nodeId} ({DEPLOYMENT_PROOF.broadcastDeployExit.location ?? '?'})
                     </td>
-                    <td className="mono">{DEPLOYMENT_PROOF.broadcastDoh}</td>
+                    <td className="mono">
+                      {DEPLOYMENT_PROOF.broadcastDoh} · {DEPLOYMENT_PROOF.broadcastRpcOperators['97']}
+                    </td>
                   </tr>
                   <tr>
-                    <th>Broadcast Follow-Up Context</th>
+                    <th>Broadcast Attest &amp; Dispatch Context</th>
                     <td className="mono">{DEPLOYMENT_PROOF.broadcastTxExit.ip}</td>
                     <td className="mono">{DEPLOYMENT_PROOF.broadcastTxExit.subnet24}</td>
                     <td className="mono">
                       nym-node #{DEPLOYMENT_PROOF.broadcastTxExit.nodeId} ({DEPLOYMENT_PROOF.broadcastTxExit.location ?? '?'})
                     </td>
-                    <td className="mono">{DEPLOYMENT_PROOF.broadcastDoh}</td>
+                    <td className="mono">
+                      {DEPLOYMENT_PROOF.broadcastDoh} · {DEPLOYMENT_PROOF.broadcastRpcOperators['5611']}
+                    </td>
                   </tr>
                 </tbody>
               </table>
@@ -159,26 +168,28 @@ export function RoutingReportPanel() {
               <div className="ctx-card ctx-card--deposit">
                 <strong>Layer 1 · Node 3-Phase Diagnostics Channel</strong>
                 <p className="panel-subtitle">
-                  Official Nym <code>net.client.socket</code> + <code>udp.socket</code> hook on Node {BYPASS_3PHASE.nodeVersion}. Direct baselines run strictly AFTER app phase to defeat HTTP Keep-Alive masking.
+                  Official Nym <code>net.client.socket</code> + <code>udp.socket</code> on Node {BYPASS_3PHASE.nodeVersion}. Real non-empty <code>baseline</code> phase runs strictly AFTER <code>app</code> phase.
                 </p>
                 <dl className="kv-list">
                   <dt>Positive Control</dt>
                   <dd>
-                    <span className="badge badge--deposit">{BYPASS_3PHASE.positiveVerdict}</span> (0 bypass hosts, 0 UDP)
+                    <span className="badge badge--deposit">{BYPASS_3PHASE.positiveVerdict}</span> (0 bypass · baseline: {BYPASS_3PHASE.baselineHosts.join(', ')})
                   </dd>
-                  <dt>Negative Control</dt>
+                  <dt>Negative-Live Control</dt>
                   <dd>
-                    <span className="badge badge--spend">{BYPASS_3PHASE.negativeResult}</span> (planted TCP + UDP caught)
+                    <span className="badge badge--spend">{BYPASS_3PHASE.negativeLiveResult}</span> (guard off → caught {BYPASS_3PHASE.negativeLiveBypassHosts.join(', ')})
                   </dd>
-                  <dt>Tunnel Hosts Learned</dt>
-                  <dd className="mono">{BYPASS_3PHASE.tunnelHosts.join(', ')}</dd>
+                  <dt>Negative-Offline CI</dt>
+                  <dd>
+                    <span className="badge badge--neutral">{BYPASS_3PHASE.negativeResult}</span> (TCP + UDP caught)
+                  </dd>
                 </dl>
               </div>
 
               <div className="ctx-card ctx-card--spend">
                 <strong>Layer 2 · Browser CSP + 7-Vector Guard</strong>
                 <p className="panel-subtitle">
-                  CSP <code>connect-src</code> pinned to <code>&apos;self&apos; https://validator.nymtech.net wss://*:9001</code> (empirically verified: 580/580 WSS-enabled Nym entry gateways use port 9001). Closes port-443 clearnet WebSocket leaks even inside <code>blob:</code> Web Workers.
+                  CSP pinned to <code>wss://*:9001</code> (empirically verified against live Nym directory: 100% of WSS-enabled entry gateways bind port 9001). Closes port-443 WebSocket exfiltration even inside <code>blob:</code> Workers. Residual risk: an unguarded Worker could still target an arbitrary host on port 9001 (documented in THREAT-MODEL.md).
                 </p>
                 <dl className="kv-list">
                   <dt>Vectors Blocked</dt>
@@ -189,15 +200,15 @@ export function RoutingReportPanel() {
               </div>
 
               <div className="ctx-card ctx-card--deposit">
-                <strong>Layer 3 · Egress Policy &amp; Fail-Closed Guard</strong>
+                <strong>Layer 3 · Fail-Closed Guards &amp; Role Separation</strong>
                 <p className="panel-subtitle">
-                  <code>installNodeGuard()</code> pins allowed tunnel endpoints against live <code>validator.nymtech.net</code> gateway inventory; <code>EgressPolicy</code> enforces strict role separation (Read cannot broadcast; Broadcast cannot read balances/nonces).
+                  <code>installNodeGuard()</code> seals both orchestrator and child processes against arbitrary port-9001 hosts; <code>EgressPolicy</code> blocks Read→broadcast AND Broadcast→read in BOTH <code>dapp</code> and <code>strict</code> modes.
                 </p>
                 <dl className="kv-list">
-                  <dt>Planted Direct Fetch</dt>
-                  <dd className="mono">EgressRefused (0 packets sent)</dd>
-                  <dt>DoH Operator Split</dt>
-                  <dd>Quad9 Unfiltered vs AdGuard Unfiltered</dd>
+                  <dt>Orchestrator Guard</dt>
+                  <dd className="mono">0 clearnet RPCs · 0 violations</dd>
+                  <dt>Dual-Operator Split</dt>
+                  <dd>Distinct DoH + distinct RPC operators</dd>
                 </dl>
               </div>
             </div>
@@ -218,12 +229,36 @@ export function RoutingReportPanel() {
         {tab === 'part4' && (
           <div className="tabpanel-inner">
             <div className="callout callout--spend">
-              <strong>Empirical DNS Finding (Quad9 9.9.9.9 vs 9.9.9.10):</strong> Live HTTP/2 RFC 8484 testing revealed that Quad9&apos;s default threat-filtered resolver (<code>9.9.9.9</code>) returns <code>RCODE 3 (NXDOMAIN, ANCOUNT 0)</code> for <code>bsc-testnet-rpc.publicnode.com</code>. Switching Read/Read-Only contexts to <strong>Quad9 Unfiltered (<code>9.9.9.10</code>)</strong> — still Swiss non-profit, non-Cloudflare, non-ECS — and Broadcast contexts to <strong>AdGuard Unfiltered (<code>94.140.14.140</code>)</strong> eliminated false-positive NXDOMAIN failures while keeping both DNS operators completely independent.
+              <strong>Empirical DNS Finding (Quad9 9.9.9.9 vs 9.9.9.10):</strong> Live HTTP/2 RFC 8484 testing showed Quad9&apos;s default threat-filtered resolver (<code>9.9.9.9</code>) returns <code>RCODE 3 (NXDOMAIN, ANCOUNT 0)</code> for <code>bsc-testnet-rpc.publicnode.com</code>. Pairing <strong>Quad9 Unfiltered (<code>9.9.9.10</code>)</strong> for Read with <strong>AdGuard Unfiltered (<code>94.140.14.140</code>)</strong> for Broadcast achieved 20/20 (100%) reliability across two independent non-Cloudflare operators.
             </div>
 
-            <div className="grid-2">
+            <div className="table-wrapper" tabIndex={0}>
+              <table className="data-table">
+                <caption>Part 4A — Real BNB Workflow Latency Comparison (Direct Clearnet vs Nym Mixnet)</caption>
+                <thead>
+                  <tr>
+                    <th>Real Workflow</th>
+                    <th>Direct (min / med / max)</th>
+                    <th>Nym Mixnet (min / med / max)</th>
+                    <th>Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {LIVE_WORKFLOWS.map((w) => (
+                    <tr key={w.workflow}>
+                      <th>{w.workflow}</th>
+                      <td className="mono">{w.directSummary}</td>
+                      <td className="mono">{w.nymSummary}</td>
+                      <td>{w.notes}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="grid-2" style={{ marginTop: '1rem' }}>
               <div className="ctx-card ctx-card--deposit">
-                <strong>Nym Mixnet — 20 Isolated Child-Process Runs</strong>
+                <strong>Part 4B · 20 Isolated Child-Process Runs (Dual-DoH Reliability)</strong>
                 <dl className="kv-list">
                   <dt>Overall Success</dt>
                   <dd className="mono">
@@ -244,14 +279,14 @@ export function RoutingReportPanel() {
                   <dt>Bypass Verdict</dt>
                   <dd>
                     <span className="badge badge--deposit">
-                      {BENCHMARK_SUMMARY.allBypassPassed ? '100% PASS (0 Bypass Hosts)' : 'CHECK'}
+                      {BENCHMARK_SUMMARY.allBypassPassed ? '20/20 PASS (0 Bypass Hosts)' : 'CHECK'}
                     </span>
                   </dd>
                 </dl>
               </div>
 
               <div className="ctx-card ctx-card--spend">
-                <strong>Direct Clearnet Baselines (Run Strictly Post-App)</strong>
+                <strong>Direct RPC Baselines (Measured Strictly Post-App)</strong>
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -280,7 +315,7 @@ export function RoutingReportPanel() {
         {tab === 'tradeoffs' && (
           <div className="table-wrapper" tabIndex={0}>
             <table className="data-table">
-              <caption>Engineering Decisions — Features Explicitly Evaluated and Intentionally Not Implemented</caption>
+              <caption>Engineering Decisions — Patterns Evaluated &amp; Intentionally Not Implemented</caption>
               <thead>
                 <tr>
                   <th>Pattern Considered</th>

@@ -14,14 +14,12 @@ export function loadDefaultManifest(): EgressManifest {
 }
 
 /**
- * Privacy-sensitive getters that take a user-specific key (e.g. shielded pool commitments/nullifiers/keys).
- * Refused even in `dapp` mode so wallets integrating Deadrop cannot accidentally leak note state.
+ * Default address-bearing ERC-20 selectors refused in `strict` mode (can be extended per wallet via `deniedSelectors`).
+ * Refusing per-account state probes in strict mode prevents inadvertent linkage of account holdings to a single RPC.
  */
 export const DENIED_SELECTORS: ReadonlySet<string> = new Set([
-  '0x49ce8997', // PoolVault.commitments(uint256)
-  '0x811608fd', // PoolVault.spentNullifiers(uint256)
-  '0x696f0061', // Keystore.nullifyingKeys(address)
-  '0x03bb850a', // Keystore.viewingKeys(address)
+  '0x70a08231', // ERC20.balanceOf(address)
+  '0xdd62ed3e', // ERC20.allowance(address,address)
 ]);
 
 /** JSON-RPC methods with no user-specific argument. */
@@ -37,6 +35,18 @@ const GLOBAL_METHODS = new Set([
   'web3_clientVersion',
 ]);
 
+/** Read-side account/state queries that a `broadcast` context MUST NOT emit. */
+const BROADCAST_FORBIDDEN_READ_METHODS = new Set([
+  'eth_getBalance',
+  'eth_getTransactionCount',
+  'eth_call',
+  'eth_getCode',
+  'eth_getStorageAt',
+  'eth_estimateGas',
+  'eth_getLogs',
+  'eth_subscribe',
+]);
+
 /** Transaction lifecycle methods. */
 const TX_METHODS = new Set([
   'eth_sendRawTransaction',
@@ -48,14 +58,20 @@ const TX_METHODS = new Set([
 ]);
 
 export interface EgressPolicyOptions {
-  /** `strict` blocks user-specific reads & unaligned logs; `dapp` allows general EVM reads for EIP-1193 dApps while still blocking DENIED_SELECTORS & key-bearing methods. */
+  /**
+   * `strict`: blocks address-specific reads, `DENIED_SELECTORS`, and unaligned `eth_getLogs`.
+   * `dapp`: allows general EVM reads in `read`/`readonly` contexts while strictly enforcing role separation
+   *         (Read cannot broadcast; Broadcast cannot perform account/state reads) and any caller-supplied `deniedSelectors`.
+   */
   mode?: 'strict' | 'dapp';
-  /** Context role: `read` cannot broadcast raw txs; `readonly` cannot submit or probe txs; `broadcast` submits signed txs and checks receipts. */
+  /** Context role: `read` cannot broadcast; `readonly` cannot submit or probe txs; `broadcast` submits signed txs and checks receipts only. */
   role?: ContextRole;
   /** Extra allowed hosts (exact or `*.suffix`). */
   extraHosts?: string[];
   /** Hosts removed from allowlist (deny wins). */
   denyHosts?: string[];
+  /** Additional 4-byte selectors (`0x........`) refused in BOTH `strict` and `dapp` modes. */
+  deniedSelectors?: string[];
   manifest?: EgressManifest;
   /** Public epoch size for `eth_getLogs` alignment in strict mode (fail closed if omitted). */
   epochBlocks?: bigint;
@@ -84,7 +100,12 @@ export function createEgressPolicy(opts: EgressPolicyOptions = {}): EgressPolicy
   const allowHosts = [...manifest.hosts.map((h) => h.host), ...(opts.extraHosts ?? [])];
   const denyHosts = opts.denyHosts ?? [];
   const allowedSelectors = new Set(manifest.rpcCalls.map((c) => c.selector.toLowerCase()));
-  const denied = new Set([...DENIED_SELECTORS, ...manifest.denyCalls.map((c) => c.selector.toLowerCase())]);
+  const strictDenied = new Set([
+    ...DENIED_SELECTORS,
+    ...manifest.denyCalls.map((c) => c.selector.toLowerCase()),
+    ...(opts.deniedSelectors ?? []).map((s) => s.toLowerCase()),
+  ]);
+  const alwaysDenied = new Set((opts.deniedSelectors ?? []).map((s) => s.toLowerCase()));
   const isRead = opts.role === 'read';
   const isReadonly = opts.role === 'readonly';
   const isBroadcast = opts.role === 'broadcast';
@@ -95,25 +116,40 @@ export function createEgressPolicy(opts: EgressPolicyOptions = {}): EgressPolicy
   };
 
   return {
-    checkHttp(host, pathClass) {
+    checkHttp(host, _pathClass) {
       if (denyHosts.some((p) => hostMatches(host, p))) refuse(host, 'host is on the deny list');
       if (!allowHosts.some((p) => hostMatches(host, p))) refuse(host, 'host is not on the allow list');
-      if (mode === 'strict' && /\/labels\/[^/]+\/status(?:\/|$)/i.test(pathClass)) {
-        refuse(`${host}${pathClass}`, 'targeted per-label lookup is forbidden');
-      }
     },
 
     checkRpc(method, params) {
       if (typeof method !== 'string' || method.length === 0) refuse('rpc', 'method is not a string');
       if (!Array.isArray(params)) refuse(method, 'params is not an array');
 
+      // Universal role-isolation invariants (enforced in BOTH `dapp` and `strict` modes):
+      if (/^(personal_|eth_sign|eth_accounts|eth_requestAccounts|eth_sendTransaction|wallet_)/.test(method)) {
+        refuse(method, 'method needs keys the transport does not hold');
+      }
+      if ((isRead || isReadonly) && method === 'eth_sendRawTransaction') {
+        refuse(method, `a ${opts.role} context cannot broadcast signed transactions (use an isolated broadcast context)`);
+      }
+      if (isReadonly && TX_METHODS.has(method)) {
+        refuse(method, 'a readonly context cannot submit or probe transactions');
+      }
+      if (isBroadcast && BROADCAST_FORBIDDEN_READ_METHODS.has(method)) {
+        refuse(
+          method,
+          `a broadcast context cannot execute read/state query "${method}" (prepare account state in the isolated read context)`,
+        );
+      }
+
       if (method === 'eth_call') {
         const call = params[0] as { data?: string; input?: string; from?: unknown } | undefined;
         const data = (call?.data ?? call?.input ?? '0x').toLowerCase();
         if (!/^0x([0-9a-f]{2})*$/.test(data) || data.length < 10) refuse(method, 'call data has no selector');
         const selector = data.slice(0, 10);
-        if (denied.has(selector)) refuse(method, `selector ${selector} is a user-specific shielded state read`);
+        if (alwaysDenied.has(selector)) refuse(method, `selector ${selector} is on the caller deny list`);
         if (mode === 'dapp') return;
+        if (strictDenied.has(selector)) refuse(method, `selector ${selector} is an address-bearing state read forbidden in strict mode`);
         if (call?.from !== undefined && call.from !== null) {
           refuse(method, 'eth_call with from address is forbidden in strict mode');
         }
@@ -150,23 +186,10 @@ export function createEgressPolicy(opts: EgressPolicyOptions = {}): EgressPolicy
       }
 
       if (mode === 'dapp') {
-        if (/^(personal_|eth_sign|eth_accounts|eth_requestAccounts|eth_sendTransaction|wallet_)/.test(method)) {
-          refuse(method, 'method needs keys the transport does not hold');
-        }
-        if ((isRead || isReadonly) && method === 'eth_sendRawTransaction') {
-          refuse(method, `a ${opts.role} context cannot broadcast signed transactions`);
-        }
         return;
       }
 
       if (TX_METHODS.has(method)) {
-        if (isReadonly) refuse(method, 'a readonly context cannot submit or probe transactions');
-        if (isRead && method === 'eth_sendRawTransaction') {
-          refuse(method, 'a read context cannot broadcast signed transactions (use the isolated broadcast context)');
-        }
-        if (isBroadcast && (method === 'eth_getTransactionCount' || method === 'eth_estimateGas')) {
-          refuse(method, 'a broadcast context does not query account nonces or gas (prepare offline from the read context)');
-        }
         return;
       }
 
@@ -186,11 +209,14 @@ export function createEgressPolicy(opts: EgressPolicyOptions = {}): EgressPolicy
   };
 }
 
-export const refuseAllPolicy: EgressPolicy = {
-  checkHttp(host) {
-    throw new EgressRefused(host, 'no egress policy configured');
-  },
-  checkRpc(method) {
-    throw new EgressRefused(String(method), 'no egress policy configured');
-  },
-};
+/** Fail-closed placeholder policy for tests or sealed contexts that forbid all egress. */
+export function refuseAllPolicy(): EgressPolicy {
+  return {
+    checkHttp(host) {
+      throw new EgressRefused(host, 'all egress refused');
+    },
+    checkRpc(method) {
+      throw new EgressRefused(method, 'all egress refused');
+    },
+  };
+}

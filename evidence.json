@@ -2,108 +2,115 @@
   {
     "kind": "tx",
     "chain": "bsc-testnet",
-    "ref": "0x668e65c2d185a29e52942ad38779d6238fd87e2975b1c80f5bf632ffaf666fbd",
-    "what": "Deploy DeadropEnvelope (0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B) on BSC Testnet (97) via isolated Nym Broadcast exit #2694 (85.120.229.173, AdGuard Unfiltered 94.140.14.140)",
-    "at": "2026-12-19T11:27:14Z"
+    "ref": "0x3365a228c74c072e0eef89e4ede34a30353bc8e10b561bb3c9b5a2bbbdec2538",
+    "what": "100%-Nym deploy DeadropEnvelope (0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21) on BSC Testnet (97) via isolated Broadcast exit #2894 (185.100.86.106, AdGuard 94.140.14.140, data-seed-prebsc-1-s1.bnbchain.org)",
+    "at": "2026-12-19T14:48:24Z"
+  },
+  {
+    "kind": "tx",
+    "chain": "opbnb-testnet",
+    "ref": "0x1feb1b705fa42b022b374826186ae645a4159e1ab2be95b985b3ec3031a7f2aa",
+    "what": "100%-Nym deploy DeadropEnvelope (0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B) on opBNB Testnet (5611) via isolated Broadcast exit #2894 (185.100.86.106, AdGuard 94.140.14.140, opbnb-testnet-rpc.publicnode.com)",
+    "at": "2026-12-19T14:48:37Z"
   },
   {
     "kind": "tx",
     "chain": "bsc-testnet",
-    "ref": "0x63b1b3e59f198e2963f1d908d1557e3cfd87a330030e2fb74ad8e874c387d499",
-    "what": "DeadropEnvelope.recordAttestation on BSC Testnet (97) binding Read exit #3243 vs Broadcast exit #2694 via isolated Nym Broadcast exit #3411 (138.226.252.61)",
-    "at": "2026-12-19T11:27:14Z"
+    "ref": "0xdbc179ffe4be8d4522fa303e4cdff9576e8de0592c5dc7e2ba0e1a85fb2c71a0",
+    "what": "DeadropEnvelope.recordAttestation (salted commitments only, measured flowCount=22, bypass=0) on BSC Testnet (97) via isolated Broadcast exit #37 (152.53.106.179)",
+    "at": "2026-12-19T14:52:32Z"
   },
   {
     "kind": "tx",
     "chain": "bsc-testnet",
-    "ref": "0xcb92365a54956b3e5a1c50f63f9411ace7f4f79da4f66a017e3f34fda58cab0f",
-    "what": "DeadropEnvelope.dispatch (0.0001 tBNB) on BSC Testnet (97) via isolated Nym Broadcast exit #3411 (138.226.252.61)",
-    "at": "2026-12-19T11:27:14Z"
+    "ref": "0xce0d62c3ff1f084ab0efae67f1d60afcc7cb4ad463b44a248885f455a424401e",
+    "what": "DeadropEnvelope.dispatch (0.00005 tBNB) on BSC Testnet (97) via isolated Broadcast exit #37 (152.53.106.179)",
+    "at": "2026-12-19T14:52:42Z"
   },
   {
     "kind": "tx",
     "chain": "opbnb-testnet",
-    "ref": "0xa6ec8d7636c9b09473968e4967164294820e2e09766e3bf4bbe197efa6279cdd",
-    "what": "Deploy DeadropEnvelope (0x54Fba8Fb84841a1b7bE0E6F478AB1B44249f54Cf) on opBNB Testnet (5611) via isolated Nym Broadcast exit #2694 (85.120.229.173, AdGuard Unfiltered 94.140.14.140)",
-    "at": "2026-12-19T11:27:14Z"
+    "ref": "0x892f5b86b1c4b741f40fd838fc96a642cbbae85b29da2cdc21135788313ab01b",
+    "what": "DeadropEnvelope.recordAttestation (salted commitments only, measured flowCount=22, bypass=0) on opBNB Testnet (5611) via isolated Broadcast exit #37 (152.53.106.179)",
+    "at": "2026-12-19T14:52:56Z"
   },
   {
     "kind": "tx",
     "chain": "opbnb-testnet",
-    "ref": "0x0db63e828508eaf788d3ee17e1cdc305ace3baf3e60602426ec2cbdad40f1fe0",
-    "what": "DeadropEnvelope.recordAttestation on opBNB Testnet (5611) binding Read exit #3243 vs Broadcast exit #2694 via isolated Nym Broadcast exit #3411 (138.226.252.61)",
-    "at": "2026-12-19T11:27:14Z"
-  },
-  {
-    "kind": "tx",
-    "chain": "opbnb-testnet",
-    "ref": "0x9db8bd3806b3493e2c522a348510dc6c24490a57cc224d94bc8ca2b1de0d1879",
-    "what": "DeadropEnvelope.dispatch (0.0001 tBNB) on opBNB Testnet (5611) via isolated Nym Broadcast exit #3411 (138.226.252.61)",
-    "at": "2026-12-19T11:27:14Z"
+    "ref": "0x04753aa3a4b5ba454a9866e652b3e338208d2918ee05ef1270d670517566fd71",
+    "what": "DeadropEnvelope.dispatch (0.00005 tBNB) on opBNB Testnet (5611) via isolated Broadcast exit #37 (152.53.106.179)",
+    "at": "2026-12-19T14:53:02Z"
   },
   {
     "kind": "proof",
     "chain": "bsc-testnet",
-    "ref": "https://repo.sourcify.dev/contracts/full_match/97/0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B/",
-    "what": "Sourcify exact_match (creationMatch + runtimeMatch, matchId 62625889) for DeadropEnvelope on BSC Testnet (97)",
-    "at": "2026-12-19T11:28:13Z"
+    "ref": "https://repo.sourcify.dev/contracts/full_match/97/0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21/",
+    "what": "Sourcify exact_match (creationMatch + runtimeMatch, matchId 62634280) for salted-commitment DeadropEnvelope on BSC Testnet (97)",
+    "at": "2026-12-19T14:53:35Z"
   },
   {
     "kind": "proof",
     "chain": "opbnb-testnet",
-    "ref": "https://repo.sourcify.dev/contracts/full_match/5611/0x54Fba8Fb84841a1b7bE0E6F478AB1B44249f54Cf/",
-    "what": "Sourcify exact_match (creationMatch + runtimeMatch, matchId 62625892) for DeadropEnvelope on opBNB Testnet (5611)",
-    "at": "2026-12-19T11:28:21Z"
+    "ref": "https://repo.sourcify.dev/contracts/full_match/5611/0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B/",
+    "what": "Sourcify exact_match (creationMatch + runtimeMatch, matchId 62634281) for salted-commitment DeadropEnvelope on opBNB Testnet (5611)",
+    "at": "2026-12-19T14:53:40Z"
   },
   {
     "kind": "route",
     "chain": "bsc-testnet + opbnb-testnet",
     "ref": "packages/nym-transport/results/live-dual-chain-deploy.json",
-    "what": "Live dual-chain deployment isolation proof: 3 distinct Nym exit nodes (#3243 / #2694 / #3411), 3 distinct /24 subnets, 2 distinct DoH operators (9.9.9.10 vs 94.140.14.140), 933 ms Poisson broadcast delay, 3/3 PASS bypass verdicts",
-    "at": "2026-12-19T11:27:14Z"
+    "what": "100%-Nym dual-chain deployment proof: 0 orchestrator clearnet RPCs, 3 distinct exits (#2950 CA / #2894 FI / #37 NL), distinct RPC & DoH operators, saved salt & canonical preimage for commitment recomputation",
+    "at": "2026-12-19T14:53:07Z"
+  },
+  {
+    "kind": "audit",
+    "chain": "bsc-testnet + bsc-mainnet-readonly",
+    "ref": "packages/nym-transport/results/routing-report-live.json",
+    "what": "Live 4-part Routing Report measurements: installed SDK versions (3.1.2/0.3.7/0.3.7), live direct vs mixnet echo IP comparison, 4 real workflows Direct vs Nym, positive control PASS with real baselineHosts, and negative-live remote CAUGHT_FAIL",
+    "at": "2026-12-19T15:00:19Z"
   },
   {
     "kind": "benchmark",
     "chain": "bsc-testnet + opbnb-testnet + bsc-mainnet-readonly",
     "ref": "packages/nym-transport/results/benchmark-20.json",
-    "what": "20-run isolated child-process Nym benchmark: 20/20 (100%) success (15 first-attempt, 5 subprocess IPR failover), 20 distinct exit IPs across 18 distinct /24 subnets, 20/20 PASS bypass verdicts, plus post-app direct baselines",
+    "what": "20-run isolated child-process Dual-DoH benchmark: 20/20 (100%) success (15 first-attempt, 5 subprocess IPR failover), 20 distinct exit IPs across 18 distinct /24 subnets, 20/20 PASS bypass verdicts",
     "at": "2026-12-19T11:32:50Z"
   },
   {
     "kind": "audit",
     "chain": "node-24.22.1",
     "ref": "packages/nym-transport/results/bypass-3phase.json",
-    "what": "Official 3-phase Node diagnostics_channel (net.client.socket + udp.socket) verification: positive control PASS (0 bypass hosts, 0 UDP) and planted-leak negative control CAUGHT_FAIL",
-    "at": "2026-12-19T11:24:43Z"
+    "what": "Official 3-phase Node diagnostics_channel (net.client.socket + udp.socket) verification: positive control PASS (baselineHosts non-empty), negative-live remote CAUGHT_FAIL (api.ipify.org + publicnode.com), and offline CI CAUGHT_FAIL",
+    "at": "2026-12-19T15:00:19Z"
   },
   {
     "kind": "audit",
     "ref": "docs/ROUTING-REPORT.md",
-    "what": "Complete 4-part Nym Routing Report Checklist with RFC 5737 client IP redaction (203.0.113.7), 5 official limits, Quad9 9.9.9.9 vs 9.9.9.10 empirical DNS finding, and Considered & Intentionally Not Done rationale",
-    "at": "2026-12-19T11:35:00Z"
+    "what": "Complete 4-part Nym Routing Report Checklist with live echo comparison, 4 real workflows, 5 official limits, and Considered & Intentionally Not Done rationale",
+    "at": "2026-12-19T15:05:00Z"
   },
   {
     "kind": "audit",
     "ref": "docs/JUDGING-MAP.md",
     "what": "Nym track judging map linking 30% Coverage / 25% Routing Report / 25% E2E BNB Execution / 20% BNB Stack Fit criteria to source files and outputs",
-    "at": "2026-12-19T11:35:00Z"
+    "at": "2026-12-19T15:05:00Z"
   },
   {
     "kind": "test",
     "ref": "packages/nym-transport/test/v2-upgrades.test.ts",
-    "what": "@deadrop/nym-transport unit suite (64 tests across 7 files, incl. ethers v6 BrowserProvider(createNymProvider()), 7-vector browser guard, /24 + node_id isolation, and 3-phase bypass monitor)",
-    "at": "2026-12-19T11:23:19Z"
+    "what": "@deadrop/nym-transport unit suite (65 tests across 7 files, incl. ethers v6 BrowserProvider, README zero-boilerplate snippet, dapp broadcast read-block, and dual-RPC split)",
+    "at": "2026-12-19T14:44:59Z"
   },
   {
     "kind": "test",
     "ref": "contracts/test/DeadropEnvelope.t.sol",
-    "what": "Foundry contract suite for DeadropEnvelope.sol (6/6 tests passing on Solc 0.8.24 / paris EVM)",
-    "at": "2026-12-19T11:10:00Z"
+    "what": "Foundry contract suite for salted-commitment DeadropEnvelope.sol (7/7 tests passing on Solc 0.8.24 / paris EVM)",
+    "at": "2026-12-19T14:46:49Z"
   },
   {
     "kind": "test",
     "ref": "apps/web/test/zero-external.test.ts",
-    "what": "Web static dist audit verifying strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 forbidden remnants, and Cloudflare Pages <25 MiB chunk cap",
-    "at": "2026-12-19T11:35:00Z"
+    "what": "Web static dist audit verifying strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 legacy UI or local-path remnants, and Cloudflare Pages <25 MiB chunk cap",
+    "at": "2026-12-19T15:05:00Z"
   }
 ]

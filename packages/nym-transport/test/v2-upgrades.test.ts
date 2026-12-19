@@ -222,4 +222,38 @@ describe('ethers v6 interoperability via BrowserProvider(createNymProvider())', 
     expect(await ethersProvider.getBalance('0x1111111111111111111111111111111111111111')).toBe(10_000_000_000_000_000n);
     expect(routeLog.entries.every((e) => e.kind === 'rpc' && e.host === 'bsc-testnet-rpc.publicnode.com')).toBe(true);
   });
+
+  it('README zero-boilerplate createTunnelContext({ role }) works with default egress & routeLog and splits Read vs Broadcast RPC operators', async () => {
+    const readBackend = new FakeBackend();
+    readBackend.handler = (_u, init) => {
+      const m = JSON.parse(String(init.body)) as { id: number; method: string };
+      if (m.method === 'eth_chainId') return json({ jsonrpc: '2.0', id: m.id, result: '0x61' });
+      return json({ jsonrpc: '2.0', id: m.id, result: '0x123' });
+    };
+    // Exact README pattern: omit egress and routeLog!
+    const readCtx = createTunnelContext({ role: 'read', backend: readBackend });
+    opened.push(readCtx);
+    await readCtx.ready();
+    const readProv = createNymProvider({ chainId: 97, context: readCtx });
+    expect(await readProv.request({ method: 'eth_blockNumber' })).toBe('0x123');
+    expect(readBackend.calls[0]?.url).toContain('bsc-testnet-rpc.publicnode.com');
+    await readCtx.close(false);
+
+    const bcastBackend = new FakeBackend();
+    bcastBackend.handler = (_u, init) => {
+      const m = JSON.parse(String(init.body)) as { id: number; method: string };
+      if (m.method === 'eth_chainId') return json({ jsonrpc: '2.0', id: m.id, result: '0x61' });
+      return json({ jsonrpc: '2.0', id: m.id, result: '0x' + 'aa'.repeat(32) });
+    };
+    const bcastCtx = createTunnelContext({ role: 'broadcast', backend: bcastBackend });
+    opened.push(bcastCtx);
+    await bcastCtx.ready();
+    const bcastProv = createNymProvider({ chainId: 97, context: bcastCtx });
+    // Broadcast MUST hit a distinct RPC operator (data-seed-prebsc-1-s1.bnbchain.org) and refuse eth_getBalance
+    await expect(
+      bcastProv.request({ method: 'eth_getBalance', params: ['0x1111111111111111111111111111111111111111', 'latest'] } as never),
+    ).rejects.toThrow(/broadcast context cannot execute read/);
+    expect(await bcastProv.request({ method: 'eth_sendRawTransaction', params: ['0x01'] } as never)).toBe('0x' + 'aa'.repeat(32));
+    expect(bcastBackend.calls[0]?.url).toContain('data-seed-prebsc-1-s1.bnbchain.org');
+  });
 });

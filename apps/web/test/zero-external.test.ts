@@ -26,7 +26,7 @@ const FORBIDDEN_EXTERNAL_PATTERNS: ReadonlyArray<{ name: string; regex: RegExp }
 const FORBIDDEN_REMNANTS: ReadonlyArray<{ name: string; regex: RegExp }> = [
   { name: 'Legacy GitHub handle', regex: /boowenchen/i },
   { name: 'Legacy Twofold UI brand', regex: /twofold/i },
-  { name: 'Legacy Privacy Pools UI', regex: /PrivacyPoolsPanel|0xbow/i },
+  { name: 'Legacy Privacy Pools UI/selectors', regex: /PrivacyPoolsPanel|0xbow|PoolVault|Keystore|nullif|\/labels\//i },
   { name: 'Local filesystem path', regex: /file:\/\/\/|(?:^|[^a-zA-Z0-9+.-])[CD]:[\\/]|C:[\\/]Users|D:[\\/]AI|CryptoH/i },
   { name: 'AI co-author attribution', regex: /Co-Authored-By:/i },
 ];

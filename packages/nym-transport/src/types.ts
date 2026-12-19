@@ -71,8 +71,10 @@ export interface TunnelContextOptions {
   iprMaxAttempts?: number;
   /** Default 300_000. */
   connectTimeoutMs?: number;
-  routeLog: RouteLogSink;
-  egress: EgressPolicy;
+  /** Optional route log sink (defaults to an internal `MemoryRouteLog`). */
+  routeLog?: RouteLogSink;
+  /** Optional egress policy (defaults to `createEgressPolicy({ mode: 'dapp', role })`). */
+  egress?: EgressPolicy;
   /** Test seam: the mixnet. Default: the real Nym tunnel (one per process / page). */
   backend?: MixBackend;
   /**

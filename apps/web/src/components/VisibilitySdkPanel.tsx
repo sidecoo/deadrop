@@ -3,7 +3,8 @@ import { EVIDENCE, VISIBILITY, type EvidenceEntry, type VisibilityFact } from '.
 
 const ACTOR_LABELS: Record<string, string> = {
   public: 'Public Chain',
-  rpc_provider: 'BNB RPC',
+  rpc_read: 'Read RPC',
+  rpc_broadcast: 'Broadcast RPC',
   nym_exit_read: 'Nym Exit (Read)',
   nym_exit_broadcast: 'Nym Exit (Bcast)',
   doh_quad9: 'Quad9 9.9.9.10',
@@ -14,9 +15,9 @@ const ACTOR_LABELS: Record<string, string> = {
 
 const VIEM_SNIPPET = `import { createPublicClient, custom } from 'viem';
 import { bscTestnet } from 'viem/chains';
-import { createTunnelContext, createNymProvider } from '@deadrop/nym-transport';
+import { createTunnelContext, createNymProvider } from './packages/nym-transport/src/index.ts';
 
-const readCtx = createTunnelContext({ role: 'read' }); // Quad9 Unfiltered 9.9.9.10
+const readCtx = createTunnelContext({ role: 'read' }); // Quad9 9.9.9.10 + PublicNode RPC
 await readCtx.ready();
 
 const client = createPublicClient({
@@ -27,7 +28,7 @@ const blockNumber = await client.getBlockNumber();
 await readCtx.close(true);`;
 
 const ETHERS_SNIPPET = `import { BrowserProvider } from 'ethers';
-import { createTunnelContext, createNymProvider } from '@deadrop/nym-transport';
+import { createTunnelContext, createNymProvider } from './packages/nym-transport/src/index.ts';
 
 const readCtx = createTunnelContext({ role: 'read' });
 await readCtx.ready();
@@ -63,7 +64,7 @@ export function VisibilitySdkPanel() {
               <code>@deadrop/nym-transport</code> exposes a standard EIP-1193 <code>request(&#123; method, params &#125;)</code> provider supporting BSC Testnet (97), opBNB Testnet (5611), and BSC Mainnet (56 read-only) with zero direct clearnet fallback.
             </p>
           </div>
-          <span className="badge badge--deposit">64 Unit Tests + Ethers v6 Verified</span>
+          <span className="badge badge--deposit">65 Unit Tests + Ethers v6 Verified</span>
         </div>
 
         <div className="grid-2">

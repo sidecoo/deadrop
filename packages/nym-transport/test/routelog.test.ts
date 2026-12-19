@@ -9,7 +9,7 @@ describe('pathClass', () => {
     expect(pathClass('/56/public/note-events')).toBe('/56/public/note-events');
   });
   it('replaces identifier-like segments', () => {
-    expect(pathClass('/labels/123456789012/status')).toBe('/labels/:id/status');
+    expect(pathClass('/accounts/123456789012/status')).toBe('/accounts/:id/status');
     expect(pathClass('/v2/' + 'a'.repeat(32))).toBe('/v2/:id');
     expect(pathClass('/tx/0x' + 'ab'.repeat(32))).toBe('/tx/:id');
     expect(pathClass('/acct/0x' + '11'.repeat(20))).toBe('/acct/:id');
@@ -19,8 +19,8 @@ describe('pathClass', () => {
 
 describe('describeUrl', () => {
   it('returns host and route class only', () => {
-    const d = describeUrl('https://User:pw@Api.Example.com:8443/labels/99999999/status?addr=0xabc#frag');
-    expect(d).toEqual({ host: 'api.example.com', pathClass: '/labels/:id/status', protocol: 'https:' });
+    const d = describeUrl('https://User:pw@Api.Example.com:8443/accounts/99999999/status?addr=0xabc#frag');
+    expect(d).toEqual({ host: 'api.example.com', pathClass: '/accounts/:id/status', protocol: 'https:' });
     expect(JSON.stringify(d)).not.toMatch(/abc|User|pw|8443|frag/);
   });
 });

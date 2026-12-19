@@ -1,22 +1,44 @@
 import type { EIP1193Provider } from 'viem';
-import type { TunnelContext } from './types.ts';
+import type { ContextRole, TunnelContext } from './types.ts';
 
 export const CHAIN_BSC = 56;
 export const CHAIN_BSC_TESTNET = 97;
 export const CHAIN_OPBNB_TESTNET = 5611;
 
-/** Public endpoints that accepted Nym exits (day 1, 2026-12-18; opBNB: see docs/verify/L1-TRANSPORT.md). */
-export const DEFAULT_RPC_URLS: Record<number, string[]> = {
-  [CHAIN_BSC_TESTNET]: ['https://bsc-testnet-rpc.publicnode.com', 'https://97.rpc.thirdweb.com'],
-  [CHAIN_OPBNB_TESTNET]: ['https://opbnb-testnet-rpc.bnbchain.org'],
-  [CHAIN_BSC]: ['https://bsc-rpc.publicnode.com'],
+/**
+ * Role-separated public BNB Chain RPC endpoints verified over Nym mixnet (see docs/ROUTING-REPORT.md).
+ *
+ * Read and Broadcast contexts default to DISTINCT RPC operators so no single RPC provider observes
+ * both account balance/nonce preparation and the subsequent signed `eth_sendRawTransaction`:
+ * - Chain 97: Read = PublicNode (`bsc-testnet-rpc.publicnode.com`), Broadcast = BNB Chain Official (`data-seed-prebsc-1-s1.bnbchain.org:8545`)
+ * - Chain 5611: Read = BNB Chain Official (`opbnb-testnet-rpc.bnbchain.org`), Broadcast = PublicNode (`opbnb-testnet-rpc.publicnode.com`)
+ */
+export const ROLE_RPC_URLS: Record<'read' | 'broadcast', Record<number, string[]>> = {
+  read: {
+    [CHAIN_BSC_TESTNET]: ['https://bsc-testnet-rpc.publicnode.com', 'https://97.rpc.thirdweb.com'],
+    [CHAIN_OPBNB_TESTNET]: ['https://opbnb-testnet-rpc.bnbchain.org'],
+    [CHAIN_BSC]: ['https://bsc-rpc.publicnode.com'],
+  },
+  broadcast: {
+    [CHAIN_BSC_TESTNET]: ['https://data-seed-prebsc-1-s1.bnbchain.org:8545', 'https://97.rpc.thirdweb.com'],
+    [CHAIN_OPBNB_TESTNET]: ['https://opbnb-testnet-rpc.publicnode.com', 'https://opbnb-testnet.drpc.org'],
+    [CHAIN_BSC]: ['https://bsc-rpc.publicnode.com'],
+  },
 };
+
+/** Backwards-compatible default RPC list (read-side endpoints). */
+export const DEFAULT_RPC_URLS: Record<number, string[]> = ROLE_RPC_URLS.read;
+
+export function defaultRpcUrlsForRole(chainId: number, role: ContextRole): string[] {
+  const bucket = role === 'broadcast' ? ROLE_RPC_URLS.broadcast : ROLE_RPC_URLS.read;
+  return [...(bucket[chainId] ?? [])];
+}
 
 export interface NymProviderOptions {
   chainId: number;
-  /** One URL or an ordered list (failover on transport errors only). Default: DEFAULT_RPC_URLS[chainId]. */
+  /** One URL or an ordered list (failover on transport errors only). Default: role-separated operator list for `chainId`. */
   rpcUrl?: string | string[];
-  /** Use a context whose egress policy is `createEgressPolicy({ mode: 'dapp' })`. */
+  /** Tunnel context whose role (`read` | `broadcast` | `readonly`) selects distinct RPC & DoH operators. */
   context: TunnelContext;
 }
 
@@ -40,11 +62,10 @@ const NO_KEYS = /^(personal_|eth_sign|eth_sendTransaction$|wallet_|eth_signTyped
  * relays a transaction the dApp signed, `eth_accounts` is empty, signing methods answer 4200.
  */
 export function createNymProvider(opts: NymProviderOptions): EIP1193Provider {
-  const urls = ([] as string[]).concat(opts.rpcUrl ?? DEFAULT_RPC_URLS[opts.chainId] ?? []);
+  const urls = ([] as string[]).concat(opts.rpcUrl ?? defaultRpcUrlsForRole(opts.chainId, opts.context.role));
   if (urls.length === 0) throw new Error(`no RPC URL for chain ${opts.chainId}`);
   const expectedHex = '0x' + opts.chainId.toString(16);
   const transports = urls.map((u) => opts.context.viemTransport(u)({ retryCount: 0 } as never) as { request: (a: { method: string; params?: unknown }) => Promise<unknown> });
-  // Track eth_chainId verification independently per transport so a failover RPC cannot serve the wrong chain.
   const checked = urls.map(() => false);
 
   const classifyError = (e: unknown): ProviderRpcError | null => {
@@ -75,8 +96,6 @@ export function createNymProvider(opts: NymProviderOptions): EIP1193Provider {
         return await t.request({ method, params });
       } catch (e) {
         if (e instanceof ProviderRpcError) {
-          // Wrong chain on primary should not silently succeed on a broken endpoint unless another valid endpoint exists;
-          // if only one endpoint is configured, surface the exact mismatch error.
           if (transports.length === 1 || !/endpoint is chain /.test(e.message)) throw e;
           last = e;
           continue;

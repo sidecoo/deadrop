@@ -1,30 +1,32 @@
 {
-  "version": 2,
+  "version": 3,
   "project": "deadrop",
-  "note": "Deadrop transport-level egress allowlist. Every host below is reached strictly through the Nym mixnet; only the two declared clearnet bootstrap flows leave directly.",
+  "note": "Deadrop transport-level egress allowlist. Every application host below is reached strictly through the Nym mixnet; Read and Broadcast contexts use distinct RPC operators and distinct DoH operators.",
   "hosts": [
     { "host": "api.ipify.org", "purpose": "exit-IP echo through the Nym mixnet for isolation verification", "flow": "context-check" },
-    { "host": "bsc-testnet-rpc.publicnode.com", "purpose": "BSC Testnet (chain 97) primary JSON-RPC & WSS newHeads", "flow": "bsc-testnet" },
-    { "host": "97.rpc.thirdweb.com", "purpose": "BSC Testnet (chain 97) fallback JSON-RPC", "flow": "bsc-testnet" },
-    { "host": "opbnb-testnet-rpc.bnbchain.org", "purpose": "opBNB Testnet (chain 5611) JSON-RPC", "flow": "opbnb-testnet" },
+    { "host": "bsc-testnet-rpc.publicnode.com", "purpose": "BSC Testnet (chain 97) Read context primary JSON-RPC & WSS newHeads (PublicNode)", "flow": "bsc-testnet-read" },
+    { "host": "data-seed-prebsc-1-s1.bnbchain.org", "purpose": "BSC Testnet (chain 97) Broadcast context primary JSON-RPC (BNB Chain Official — distinct operator from Read)", "flow": "bsc-testnet-broadcast" },
+    { "host": "97.rpc.thirdweb.com", "purpose": "BSC Testnet (chain 97) fallback JSON-RPC", "flow": "bsc-testnet-fallback" },
+    { "host": "opbnb-testnet-rpc.bnbchain.org", "purpose": "opBNB Testnet (chain 5611) Read context primary JSON-RPC (BNB Chain Official)", "flow": "opbnb-testnet-read" },
+    { "host": "opbnb-testnet-rpc.publicnode.com", "purpose": "opBNB Testnet (chain 5611) Broadcast context primary JSON-RPC (PublicNode — distinct operator from Read)", "flow": "opbnb-testnet-broadcast" },
+    { "host": "opbnb-testnet.drpc.org", "purpose": "opBNB Testnet (chain 5611) Broadcast fallback JSON-RPC", "flow": "opbnb-testnet-fallback" },
     { "host": "bsc-rpc.publicnode.com", "purpose": "BNB Smart Chain Mainnet (chain 56) read-only JSON-RPC", "flow": "bsc-mainnet-readonly" },
-    { "host": "9.9.9.10", "purpose": "Quad9 Unfiltered DoH IP-literal resolver inside tunnel (read / readonly contexts; non-Cloudflare, non-ECS, avoids 9.9.9.9 NXDOMAIN false-positive on publicnode.com)", "flow": "dns-read" },
-    { "host": "94.140.14.140", "purpose": "AdGuard Unfiltered DoH IP-literal resolver inside tunnel (broadcast context; separate operator from Quad9 and Cloudflare)", "flow": "dns-broadcast" }
+    { "host": "9.9.9.10", "purpose": "Quad9 Unfiltered DoH IP-literal resolver inside tunnel (read / readonly contexts; non-Cloudflare, non-ECS)", "flow": "dns-read" },
+    { "host": "94.140.14.140", "purpose": "AdGuard Unfiltered DoH IP-literal resolver inside tunnel (broadcast context; distinct operator from Quad9 and Cloudflare)", "flow": "dns-broadcast" }
   ],
   "clearnet": [
     { "host": "validator.nymtech.net", "port": 443, "reason": "nym-api: mixnet topology and IPR exit node discovery during tunnel setup" },
-    { "host": "*", "port": 9001, "reason": "Nym entry gateway WSS outer socket carrying Sphinx-encrypted packets (100% of WSS-enabled entry gateways use port 9001)" }
+    { "host": "*", "port": 9001, "reason": "Nym entry gateway WSS outer socket carrying 3-hop Sphinx-encrypted packets (100% of WSS-enabled entry gateways bind port 9001)" }
   ],
   "rpcCalls": [
-    { "selector": "0xa6232a93", "signature": "isKnownRoot(uint256)", "why": "public global root check" },
-    { "selector": "0xc2b40ae4", "signature": "roots(uint256)", "why": "public global root ring slot" },
-    { "selector": "0xf11b8188", "signature": "assets(address)", "why": "public asset configuration" },
+    { "selector": "0x06fdde03", "signature": "name()", "why": "public parameterless token metadata" },
+    { "selector": "0x95d89b41", "signature": "symbol()", "why": "public parameterless token metadata" },
+    { "selector": "0x313ce567", "signature": "decimals()", "why": "public parameterless token metadata" },
+    { "selector": "0x18160ddd", "signature": "totalSupply()", "why": "public global token supply" },
     { "selector": "0x52d1902d", "signature": "proxiableUUID()", "why": "public contract metadata" }
   ],
   "denyCalls": [
-    { "selector": "0x49ce8997", "signature": "PoolVault.commitments(uint256)" },
-    { "selector": "0x811608fd", "signature": "PoolVault.spentNullifiers(uint256)" },
-    { "selector": "0x696f0061", "signature": "Keystore.nullifyingKeys(address)" },
-    { "selector": "0x03bb850a", "signature": "Keystore.viewingKeys(address)" }
+    { "selector": "0x70a08231", "signature": "ERC20.balanceOf(address)" },
+    { "selector": "0xdd62ed3e", "signature": "ERC20.allowance(address,address)" }
   ]
 }
