@@ -1,0 +1,11 @@
+FROM node:24-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends curl python3 iproute2 dnsutils netcat-openbsd ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+COPY docker/airlock/verify-escape.sh /usr/local/bin/verify-escape.sh
+RUN chmod +x /usr/local/bin/verify-escape.sh
+
+CMD ["sleep", "infinity"]

@@ -6,6 +6,7 @@ import { ContextBusy, EgressRefused, TunnelNotReady, TunnelSetupFailed } from '.
 import { assertExitIsolated, ipv4Subnet24, type ExitIdentity } from './exit-isolation.ts';
 import { isLoopback } from './guard-common.ts';
 import { MixHttpClient } from './http-client.ts';
+import { padJsonRpcBody } from './privacy-hardening.ts';
 import { MemoryRouteLog, describeUrl } from './routelog.ts';
 import type {
   ContextRole,
@@ -285,11 +286,12 @@ export class NymTunnelContext implements TunnelContext {
     if (Array.isArray(msg)) throw new EgressRefused('rpc', 'JSON-RPC batches are not allowed');
     const { method, params } = msg as { method?: string; params?: unknown[] };
     this.#egress.checkRpc(String(method), params ?? []);
+    const outboundBody = this.#o.padBytes && this.#o.padBytes >= 64 ? padJsonRpcBody(rawBody, this.#o.padBytes) : rawBody;
     const retries = method === 'eth_sendRawTransaction' ? 0 : 1;
     let last: unknown;
     for (let i = 0; i <= retries; i++) {
       try {
-        return await this.#send(url, { ...init, body: rawBody }, { kind: 'rpc', rpcMethod: method });
+        return await this.#send(url, { ...init, body: outboundBody }, { kind: 'rpc', rpcMethod: method });
       } catch (e) {
         if (e instanceof EgressRefused || e instanceof TunnelNotReady) throw e;
         last = e;

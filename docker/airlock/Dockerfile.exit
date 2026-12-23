@@ -1,0 +1,24 @@
+FROM node:24-slim
+
+WORKDIR /app
+
+COPY package.json ./
+COPY packages/nym-transport/package.json packages/nym-transport/package-lock.json ./packages/nym-transport/
+COPY apps/cli/package.json apps/cli/package-lock.json ./apps/cli/
+COPY apps/mcp/package.json apps/mcp/package-lock.json ./apps/mcp/
+
+RUN cd packages/nym-transport && npm ci \
+ && cd /app/apps/cli && npm ci \
+ && cd /app/apps/mcp && npm ci
+
+COPY packages/nym-transport/src ./packages/nym-transport/src
+COPY packages/nym-transport/egress-manifest.json ./packages/nym-transport/egress-manifest.json
+COPY apps/cli/src ./apps/cli/src
+COPY apps/mcp/src ./apps/mcp/src
+
+RUN chown -R node:node /app
+USER node
+
+EXPOSE 8545
+
+CMD ["node", "apps/cli/src/main.ts", "proxy", "--host", "0.0.0.0", "--port", "8545", "--chain", "97", "--strict", "--k-anon", "8", "--pad-bytes", "2048", "--allow-lan"]

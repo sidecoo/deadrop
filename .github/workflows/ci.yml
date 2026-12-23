@@ -28,6 +28,13 @@ jobs:
           npm run typecheck
           npm test
 
+      - name: Install & test @deadrop/mcp
+        working-directory: apps/mcp
+        run: |
+          npm ci || npm install
+          npm run typecheck
+          npm test
+
       - name: Install, build & audit @deadrop/web
         working-directory: apps/web
         run: |

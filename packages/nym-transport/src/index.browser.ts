@@ -37,3 +37,26 @@ export {
   CHAIN_OPBNB_TESTNET,
 } from './provider.ts';
 export type { NymProviderOptions } from './provider.ts';
+export {
+  DEFAULT_PAD_BYTES,
+  DEFAULT_EPOCH_DURATION_MS,
+  MULTICALL3_ADDRESS,
+  MULTICALL_SELECTORS,
+  generateLocalRingSalt,
+  padJsonRpcBody,
+  unpadJsonRpcBody,
+  getEpochIndex,
+  deriveEpochDecoyAddresses,
+  cryptoShuffle,
+  executeDecoyRead,
+  inspectRpcAccountLinkage,
+  evaluateStrictLinkagePolicy,
+  assertStrictLinkagePolicy,
+} from './privacy-hardening.ts';
+export type {
+  DecoyRingOptions,
+  ExecuteDecoyReadOptions,
+  DecoyReadOutcome,
+  RpcLinkageInspection,
+  StrictPolicyCheckResult,
+} from './privacy-hardening.ts';

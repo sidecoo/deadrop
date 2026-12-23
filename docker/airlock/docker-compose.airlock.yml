@@ -1,0 +1,96 @@
+# Deadrop Optional OS-Level Container Airlock
+# Threat-Model Tier 3: Zero default-route / no-internet container isolation around untrusted agents
+# or native subprocesses (curl / Python / Go / UDP) that could otherwise bypass a Node.js in-process guard.
+#
+# Architecture:
+#   [ deadrop-agent (internal-only bridge, NO default route) ]
+#                     │  HTTP JSON-RPC only -> http://deadrop-exit:8545
+#                     ▼
+#   [ deadrop-exit (dual-homed: airlock_internal + internet) ]
+#     └── runs `deadrop proxy --host 0.0.0.0 --allow-lan --strict --k-anon 8 --pad-bytes 2048`
+#         ├── Isolated Read child process (Quad9 9.9.9.10 + PublicNode RPC + Nym Exit A)
+#         └── Isolated Broadcast child process (AdGuard 94.140.14.140 + BNB Official RPC + Nym Exit B)
+#
+# Also includes `deadrop-agent-offline` (`network_mode: none`) for pure offline signing & zero-NIC verification.
+
+services:
+  deadrop-exit:
+    build:
+      context: ../..
+      dockerfile: docker/airlock/Dockerfile.exit
+    container_name: deadrop-airlock-exit
+    command:
+      [
+        "node",
+        "apps/cli/src/main.ts",
+        "proxy",
+        "--host",
+        "0.0.0.0",
+        "--port",
+        "8545",
+        "--chain",
+        "${DEADROP_CHAIN_ID:-97}",
+        "--strict",
+        "--k-anon",
+        "${DEADROP_K_ANON:-8}",
+        "--pad-bytes",
+        "${DEADROP_PAD_BYTES:-2048}",
+        "--allow-lan"
+      ]
+    networks:
+      - airlock_internal
+      - airlock_external
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8545/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  deadrop-agent:
+    build:
+      context: ../..
+      dockerfile: docker/airlock/Dockerfile.agent
+    container_name: deadrop-airlock-agent
+    depends_on:
+      deadrop-exit:
+        condition: service_healthy
+    environment:
+      - DEADROP_RPC_URL=http://deadrop-exit:8545
+      - HTTP_PROXY=
+      - HTTPS_PROXY=
+    # Connected ONLY to the internal bridge (no default gateway, no clearnet DNS, no internet egress)
+    networks:
+      - airlock_internal
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    command: ["sleep", "infinity"]
+
+  deadrop-agent-offline:
+    build:
+      context: ../..
+      dockerfile: docker/airlock/Dockerfile.agent
+    container_name: deadrop-airlock-offline-signer
+    profiles: ["offline-signer"]
+    # Zero network interfaces other than loopback (127.0.0.1) — physically impossible to emit any packet
+    network_mode: none
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    tmpfs:
+      - /tmp
+    command: ["sleep", "infinity"]
+
+networks:
+  airlock_internal:
+    driver: bridge
+    internal: true
+  airlock_external:
+    driver: bridge

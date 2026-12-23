@@ -2,7 +2,14 @@
 import { installNodeGuard } from '../../../packages/nym-transport/src/index.ts';
 
 const argv = process.argv.slice(2);
-const isOrchestrator = argv[0] === 'dual-check' || argv[0] === 'benchmark' || argv[0] === 'verify-bypass' || argv[0] === 'help' || argv.length === 0;
+const isOrchestrator =
+  argv[0] === 'dual-check' ||
+  argv[0] === 'benchmark' ||
+  argv[0] === 'verify-bypass' ||
+  argv[0] === 'proxy' ||
+  argv[0] === 'send' ||
+  argv[0] === 'help' ||
+  argv.length === 0;
 
 // Single-context commands install the Node guard at process startup; multi-process orchestrators spawn guarded child processes.
 const guard = isOrchestrator

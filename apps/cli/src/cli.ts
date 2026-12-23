@@ -28,8 +28,10 @@ import {
   type TunnelPrivacyConfig,
 } from '../../../packages/nym-transport/src/index.ts';
 
+import { startDeadropProxy } from './proxy.ts';
+
 export interface ParsedCliArgs {
-  command: 'probe' | 'dual-check' | 'verify-bypass' | 'benchmark' | 'send' | 'help';
+  command: 'probe' | 'dual-check' | 'verify-bypass' | 'benchmark' | 'send' | 'proxy' | 'help';
   role: ContextRole;
   chainId: number;
   preferredIpr?: string;
@@ -43,6 +45,12 @@ export interface ParsedCliArgs {
   to?: string;
   valueBnb?: string;
   keyEnv: string;
+  proxyHost: string;
+  proxyPort: number;
+  strict: boolean;
+  kAnon: number;
+  padBytes: number;
+  allowLan: boolean;
 }
 
 export function parseCliArgs(argv: string[]): ParsedCliArgs {
@@ -53,14 +61,21 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
   };
   const roleRaw = get('--role') ?? 'read';
   const role: ContextRole = roleRaw === 'broadcast' || roleRaw === 'readonly' ? roleRaw : 'read';
+  const strict = argv.includes('--no-strict') ? false : true;
+  const parseNonNegInt = (raw: string | undefined, fallback: number, flag: string): number => {
+    if (raw === undefined) return fallback;
+    const n = Number(raw);
+    if (!Number.isInteger(n) || n < 0) throw new RangeError(`Invalid integer for ${flag}: ${raw}`);
+    return n;
+  };
   return {
-    command: ['probe', 'dual-check', 'verify-bypass', 'benchmark', 'send', 'help'].includes(cmd) ? cmd : 'help',
+    command: ['probe', 'dual-check', 'verify-bypass', 'benchmark', 'send', 'proxy', 'help'].includes(cmd) ? cmd : 'help',
     role,
-    chainId: Number(get('--chain') ?? (role === 'broadcast' ? 5611 : 97)),
+    chainId: parseNonNegInt(get('--chain'), role === 'broadcast' ? 5611 : 97, '--chain'),
     preferredIpr: get('--preferred-ipr'),
     outPath: get('--out'),
-    runs: Math.max(1, Number(get('--runs') ?? 20)),
-    maxRetries: Math.max(1, Number(get('--retries') ?? 3)),
+    runs: Math.max(1, parseNonNegInt(get('--runs'), 20, '--runs')),
+    maxRetries: Math.max(1, parseNonNegInt(get('--retries'), 3, '--retries')),
     negativeControl: argv.includes('--negative'),
     negativeLive: argv.includes('--negative-live'),
     includeWs: !argv.includes('--no-ws'),
@@ -68,6 +83,12 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     to: get('--to'),
     valueBnb: get('--value'),
     keyEnv: get('--key-env') ?? 'DEADROP_TESTNET_PK',
+    proxyHost: get('--host') ?? '127.0.0.1',
+    proxyPort: parseNonNegInt(get('--port'), 8545, '--port'),
+    strict,
+    kAnon: parseNonNegInt(get('--k-anon'), 8, '--k-anon'),
+    padBytes: parseNonNegInt(get('--pad-bytes'), 2048, '--pad-bytes'),
+    allowLan: argv.includes('--allow-lan'),
   };
 }
 
@@ -381,6 +402,12 @@ async function runVerifyBypass(negative: boolean, negativeLive: boolean, guard?:
         includeWs: false,
         skipBaseline: true,
         keyEnv: 'DEADROP_TESTNET_PK',
+        proxyHost: '127.0.0.1',
+        proxyPort: 8545,
+        strict: true,
+        kAnon: 0,
+        padBytes: 0,
+        allowLan: false,
       },
       guard,
       true,
@@ -616,6 +643,9 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
         '  verify-bypass  [--negative | --negative-live] Official 3-phase net.client.socket check (+ offline & live remote CAUGHT_FAIL controls)',
         '  send           --chain <97|5611> --to <0xAddr> --value <tBNB> [--key-env DEADROP_TESTNET_PK]',
         '                 Agent one-liner: Read (Nym) -> Offline Sign -> Broadcast + Receipt (isolated Nym exit)',
+        '  proxy          [--host 127.0.0.1] [--port 8545] [--chain 97|5611|56] [--strict|--no-strict]',
+        '                 [--k-anon 8] [--pad-bytes 2048] [--allow-lan]',
+        '                 Zero-modification local JSON-RPC proxy (MetaMask / Noir Wallet 2.3.0 / cast)',
         '  benchmark      [--runs 20] [--out <file>]     Multi-run subprocess reliability & latency benchmark',
       ].join('\n'),
     );
@@ -633,6 +663,40 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
 
   if (args.command === 'send') {
     return runAgentSend(args);
+  }
+
+  if (args.command === 'proxy') {
+    const running = await startDeadropProxy({
+      host: args.proxyHost,
+      port: args.proxyPort,
+      chainId: args.chainId,
+      strict: args.strict,
+      kAnon: args.kAnon,
+      padBytes: args.padBytes,
+      allowLan: args.allowLan,
+    });
+    console.log(
+      JSON.stringify(
+        {
+          status: 'listening',
+          url: running.url,
+          chainId: running.chainId,
+          strict: running.strict,
+          kAnon: running.kAnon,
+          padBytes: running.padBytes,
+        },
+        null,
+        2,
+      ),
+    );
+    await new Promise<void>((resolveStop) => {
+      const stop = () => {
+        void running.close().finally(() => resolveStop());
+      };
+      process.once('SIGINT', stop);
+      process.once('SIGTERM', stop);
+    });
+    return 0;
   }
 
   if (args.command === 'dual-check') {

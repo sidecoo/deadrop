@@ -1,0 +1,153 @@
+// Isolated OS-process Nym worker for `deadrop proxy` (one WASM mixnet tunnel per process).
+// Communicates with the parent proxy orchestrator via newline-delimited JSON on stdin/stdout.
+import { createInterface } from 'node:readline';
+import {
+  MemoryRouteLog,
+  NodeBypassMonitor,
+  assertExitIsolated,
+  attributeExitNode,
+  createEgressPolicy,
+  createNymProvider,
+  createTunnelContext,
+  defaultRpcUrlsForRole,
+  extractVerifiedEntryGateways,
+  installNodeGuard,
+  waitBroadcastDelay,
+  type ContextRole,
+  type ExitIdentity,
+  type NymDescribedNodeRaw,
+} from '../../../packages/nym-transport/src/index.ts';
+
+interface WorkerInit {
+  role: ContextRole;
+  chainId: number;
+  padBytes: number;
+  preferredIpr?: string;
+  peerExits?: ExitIdentity[];
+  broadcastDelayMeanMs?: number;
+}
+
+const init = JSON.parse(process.argv[2] ?? '{}') as WorkerInit;
+const role: ContextRole = init.role === 'broadcast' || init.role === 'readonly' ? init.role : 'read';
+const chainId = Number(init.chainId ?? 97);
+const padBytes = Number(init.padBytes ?? 2048);
+
+const send = (msg: Record<string, unknown>) => {
+  process.stdout.write(JSON.stringify(msg) + '\n');
+};
+
+const guard = installNodeGuard({ setupHosts: ['validator.nymtech.net'], tunnelPorts: [9001] });
+const monitor = new NodeBypassMonitor();
+monitor.start();
+
+let nodes: NymDescribedNodeRaw[] = [];
+try {
+  const res = await fetch('https://validator.nymtech.net/api/v1/nym-nodes/described', {
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (res.ok) {
+    const j = (await res.json()) as { data?: NymDescribedNodeRaw[] };
+    nodes = j.data ?? [];
+    guard.syncVerifiedGateways(extractVerifiedEntryGateways(nodes));
+  }
+} catch {
+  // Non-fatal; guard learns entry gateway on setup socket
+}
+
+const routeLog = new MemoryRouteLog();
+const ctx = createTunnelContext({
+  role,
+  preferredIpr: init.preferredIpr,
+  padBytes,
+  routeLog,
+  egress: createEgressPolicy({ mode: 'dapp', role }),
+});
+
+try {
+  const t0 = Date.now();
+  await ctx.ready();
+  guard.seal();
+  monitor.setPhase('app');
+  const setupMs = Date.now() - t0;
+  const ip = await ctx.exitIp();
+  const exit = attributeExitNode(ip, nodes);
+  if (init.peerExits && init.peerExits.length > 0) {
+    assertExitIsolated(exit, init.peerExits);
+  }
+  const rpcUrl = defaultRpcUrlsForRole(chainId, role)[0] ?? '';
+  const provider = createNymProvider({ chainId, context: ctx });
+
+  send({
+    type: 'ready',
+    role,
+    chainId,
+    clientId: ctx.clientId,
+    tunnelId: ctx.id,
+    exit,
+    setupMs,
+    dohOperator: ctx.privacyConfig.dohOperator,
+    rpcOperator: rpcUrl ? new URL(rpcUrl).hostname : '',
+    padBytes,
+  });
+
+  const rl = createInterface({ input: process.stdin, crlfDelay: Infinity });
+  for await (const line of rl) {
+    if (!line.trim()) continue;
+    let cmd: { id?: string; type: string; method?: string; params?: unknown[] };
+    try {
+      cmd = JSON.parse(line);
+    } catch {
+      continue;
+    }
+
+    if (cmd.type === 'shutdown') {
+      break;
+    }
+
+    if (cmd.type === 'status') {
+      send({
+        type: 'status',
+        id: cmd.id,
+        role,
+        exit,
+        dohOperator: ctx.privacyConfig.dohOperator,
+        rpcOperator: rpcUrl ? new URL(rpcUrl).hostname : '',
+        routeEntries: routeLog.entries.length,
+        guardViolations: guard.violations.length,
+        bypass: monitor.summarize(),
+      });
+      continue;
+    }
+
+    if (cmd.type === 'rpc' && cmd.method) {
+      try {
+        if (role === 'broadcast' && cmd.method === 'eth_sendRawTransaction') {
+          const mean = init.broadcastDelayMeanMs ?? 450;
+          if (mean > 0) await waitBroadcastDelay({ meanMs: mean, minMs: Math.min(150, mean), maxMs: mean * 3 });
+        }
+        const result = await provider.request({
+          method: cmd.method,
+          params: cmd.params ?? [],
+        } as never);
+        send({ type: 'rpc_result', id: cmd.id, ok: true, result });
+      } catch (e) {
+        const err = e as { code?: number; message?: string; data?: unknown };
+        send({
+          type: 'rpc_result',
+          id: cmd.id,
+          ok: false,
+          code: typeof err.code === 'number' ? err.code : -32603,
+          message: String(err?.message ?? e),
+          data: err.data,
+        });
+      }
+    }
+  }
+} catch (e) {
+  send({ type: 'fatal', error: String((e as Error)?.message ?? e) });
+} finally {
+  monitor.stop();
+  await ctx.close(true).catch(() => {});
+  guard.uninstall();
+  process.exit(0);
+}

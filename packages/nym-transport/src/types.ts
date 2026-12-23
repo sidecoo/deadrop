@@ -78,6 +78,12 @@ export interface TunnelContextOptions {
   /** Test seam: the mixnet. Default: the real Nym tunnel (one per process / page). */
   backend?: MixBackend;
   /**
+   * Optional fixed-size JSON-RPC request padding bucket in UTF-8 bytes (e.g. `2048`).
+   * Default: `0` (disabled). When set >= 64, outgoing JSON-RPC payloads are padded with
+   * RFC 8259 trailing spaces to an exact multiple of `padBytes`.
+   */
+  padBytes?: number;
+  /**
    * TEST-ONLY: permit plain `http:` / `ws:` to loopback hosts (`127.0.0.1`, `localhost`, `::1`).
    * Non-loopback hosts always require `https:`/`wss:`. Default: false.
    */

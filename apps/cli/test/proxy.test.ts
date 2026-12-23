@@ -1,0 +1,254 @@
+import { describe, expect, it } from 'vitest';
+import { privateKeyToAccount } from 'viem/accounts';
+import { MULTICALL3_ADDRESS } from '../../../packages/nym-transport/src/index.ts';
+import { parseCliArgs } from '../src/cli.ts';
+import { startDeadropProxy, type LaneSnapshot, type ProxyRouterBackend } from '../src/proxy.ts';
+
+const ALICE_KEY = '0x0000000000000000000000000000000000000000000000000000000000000001' as const;
+const BOB_KEY = '0x0000000000000000000000000000000000000000000000000000000000000002' as const;
+const ALICE_ACC = privateKeyToAccount(ALICE_KEY);
+const BOB_ACC = privateKeyToAccount(BOB_KEY);
+const ALICE = ALICE_ACC.address.toLowerCase();
+const BOB = BOB_ACC.address.toLowerCase();
+
+interface RecordedDispatch {
+  role: 'read' | 'broadcast';
+  laneId: string;
+  pinnedAccount?: string;
+  chainId: number;
+  method: string;
+  params: unknown[];
+  paddedBytes: number;
+}
+
+function createMockRouter(): { router: ProxyRouterBackend; calls: RecordedDispatch[] } {
+  const calls: RecordedDispatch[] = [];
+  const laneCounts = new Map<string, LaneSnapshot>();
+  let txSeq = 1;
+
+  const router: ProxyRouterBackend = {
+    async dispatch(opts) {
+      calls.push({
+        role: opts.role,
+        laneId: opts.laneId,
+        pinnedAccount: opts.pinnedAccount,
+        chainId: opts.chainId,
+        method: opts.method,
+        params: opts.params,
+        paddedBytes: new TextEncoder().encode(opts.paddedBody).byteLength,
+      });
+      const prev = laneCounts.get(opts.laneId);
+      laneCounts.set(opts.laneId, {
+        laneId: opts.laneId,
+        chainId: opts.chainId,
+        role: opts.role,
+        pinnedAccount: opts.pinnedAccount,
+        dohOperator: opts.role === 'broadcast' ? 'AdGuard Unfiltered (94.140.14.140)' : 'Quad9 Unfiltered (9.9.9.10)',
+        rpcOperator: opts.role === 'broadcast' ? 'data-seed-prebsc-1-s1.bnbchain.org' : 'bsc-testnet-rpc.publicnode.com',
+        requestsServed: (prev?.requestsServed ?? 0) + 1,
+      });
+
+      if (opts.method === 'eth_chainId') return '0x61';
+      if (opts.method === 'eth_blockNumber') return '0x8e7c100';
+      if (opts.method === 'eth_getBalance') {
+        const addr = String(opts.params[0] ?? '').toLowerCase();
+        if (addr === ALICE) return '0x2386f26fc10000';
+        if (addr === BOB) return '0x470de4df820000';
+        return '0x0';
+      }
+      if (opts.method === 'eth_sendRawTransaction') {
+        return `0x${String(txSeq++).padStart(64, '9')}`;
+      }
+      if (opts.method === 'eth_getTransactionReceipt') {
+        return { blockNumber: '0x8e7c105', status: '0x1', gasUsed: '0x5208' };
+      }
+      return '0x1';
+    },
+    listLanes() {
+      return [...laneCounts.values()];
+    },
+    async close() {},
+  };
+
+  return { router, calls };
+}
+
+async function postRpc(url: string, body: unknown, headers: Record<string, string> = {}): Promise<Response> {
+  return fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...headers },
+    body: JSON.stringify(body),
+  });
+}
+
+describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
+  it('parses proxy CLI flags cleanly and rejects invalid integer flags fail-closed', () => {
+    expect(parseCliArgs(['proxy', '--port', '9545', '--chain', '97', '--strict', '--k-anon', '8', '--pad-bytes', '2048'])).toMatchObject({
+      command: 'proxy',
+      proxyHost: '127.0.0.1',
+      proxyPort: 9545,
+      chainId: 97,
+      strict: true,
+      kAnon: 8,
+      padBytes: 2048,
+    });
+    expect(parseCliArgs(['proxy', '--no-strict', '--k-anon', '0', '--allow-lan'])).toMatchObject({
+      command: 'proxy',
+      strict: false,
+      kAnon: 0,
+      allowLan: true,
+    });
+    expect(() => parseCliArgs(['proxy', '--k-anon', 'abc'])).toThrow(/Invalid integer/);
+  });
+
+  it('refuses non-loopback bind without --allow-lan', async () => {
+    await expect(startDeadropProxy({ host: '0.0.0.0', port: 0 })).rejects.toThrow(/non-loopback/);
+  });
+
+  it('separates Read vs Broadcast lanes per account, keeps receipt polling on the same Broadcast lane, and pads 2048B', async () => {
+    const { router, calls } = createMockRouter();
+    const proxy = await startDeadropProxy({
+      host: '127.0.0.1',
+      port: 0,
+      chainId: 97,
+      strict: true,
+      kAnon: 8,
+      padBytes: 2048,
+      epoch: 2972,
+      router,
+    });
+
+    try {
+      // 1. Alice & Bob reads get separate Read lanes + 8-member decoy rings
+      const balAlice = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 1, method: 'eth_getBalance', params: [ALICE, 'latest'] })).json();
+      expect(balAlice.result).toBe('0x2386f26fc10000');
+
+      const balBob = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 2, method: 'eth_getBalance', params: [BOB, 'latest'] })).json();
+      expect(balBob.result).toBe('0x470de4df820000');
+
+      // 2. Real signed transactions from Alice & Bob get SEPARATE Broadcast lanes (H3 fix)
+      const aliceRawTx = await ALICE_ACC.signTransaction({
+        chainId: 97,
+        to: '0x000000000000000000000000000000000000dEaD',
+        value: 1n,
+        nonce: 0,
+        gas: 21_000n,
+        gasPrice: 1_000_000_000n,
+        type: 'legacy',
+      });
+      const bobRawTx = await BOB_ACC.signTransaction({
+        chainId: 97,
+        to: '0x000000000000000000000000000000000000dEaD',
+        value: 2n,
+        nonce: 0,
+        gas: 21_000n,
+        gasPrice: 1_000_000_000n,
+        type: 'legacy',
+      });
+
+      const txAlice = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 3, method: 'eth_sendRawTransaction', params: [aliceRawTx] })).json();
+      const txBob = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 4, method: 'eth_sendRawTransaction', params: [bobRawTx] })).json();
+
+      // 3. Receipt polling for Alice's tx stays strictly on Alice's Broadcast lane (H1 fix — never hits read:global!)
+      const rcptAlice = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 5, method: 'eth_getTransactionReceipt', params: [txAlice.result] })).json();
+      expect(rcptAlice.result.status).toBe('0x1');
+
+      const aliceReadCalls = calls.filter((c) => c.role === 'read' && c.pinnedAccount === ALICE);
+      const bobReadCalls = calls.filter((c) => c.role === 'read' && c.pinnedAccount === BOB);
+      const aliceBcastCalls = calls.filter((c) => c.role === 'broadcast' && c.pinnedAccount === ALICE);
+      const bobBcastCalls = calls.filter((c) => c.role === 'broadcast' && c.pinnedAccount === BOB);
+
+      expect(aliceReadCalls).toHaveLength(8);
+      expect(bobReadCalls).toHaveLength(8);
+      expect(aliceBcastCalls).toHaveLength(2); // sendRawTransaction + getTransactionReceipt
+      expect(bobBcastCalls).toHaveLength(1);
+      expect(aliceReadCalls[0]!.laneId).not.toBe(bobReadCalls[0]!.laneId);
+      expect(aliceBcastCalls[0]!.laneId).not.toBe(bobBcastCalls[0]!.laneId);
+      expect(aliceBcastCalls[1]!.method).toBe('eth_getTransactionReceipt');
+      expect(aliceBcastCalls[1]!.laneId).toBe(aliceBcastCalls[0]!.laneId);
+
+      // Every single outgoing RPC payload was padded to an exact 2048B bucket
+      for (const c of calls) {
+        expect(c.paddedBytes).toBe(2048);
+      }
+
+      // Redacted /health NEVER exposes user wallet addresses or raw exit IPs (C2 fix)
+      const healthRaw = await fetch(`${proxy.url}/health`).then((r) => r.text());
+      expect(healthRaw.toLowerCase()).not.toContain(ALICE);
+      expect(healthRaw.toLowerCase()).not.toContain(BOB);
+      const health = JSON.parse(healthRaw);
+      expect(health.status).toBe('ok');
+      expect(health.laneSummary.readLanes).toBe(2);
+      expect(health.laneSummary.broadcastLanes).toBe(2);
+      expect(health.stats.decoyQueriesEmitted).toBe(14);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  it('blocks malicious cross-origin browser requests (C2), blocks mainnet (56) broadcast (M4), and enforces --strict Multicall3/cross-account checks', async () => {
+    const { router, calls } = createMockRouter();
+    const proxy = await startDeadropProxy({
+      host: '127.0.0.1',
+      port: 0,
+      chainId: 56, // BSC Mainnet read-only
+      strict: true,
+      kAnon: 4,
+      padBytes: 2048,
+      router,
+    });
+
+    try {
+      // 1. Arbitrary web origin blocked with 403 (no wildcard CORS)
+      const evilCors = await fetch(`${proxy.url}/health`, { headers: { Origin: 'https://evil-site.example' } });
+      expect(evilCors.status).toBe(403);
+
+      // 2. Chrome extension origin allowed cleanly
+      const extCors = await fetch(`${proxy.url}/health`, { headers: { Origin: 'chrome-extension://abcdefghijklmnop' } });
+      expect(extCors.status).toBe(200);
+      expect(extCors.headers.get('access-control-allow-origin')).toBe('chrome-extension://abcdefghijklmnop');
+
+      // 3. Mainnet (56) eth_sendRawTransaction hard-refused (read-only)
+      const mainTx = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 9, method: 'eth_sendRawTransaction', params: ['0x01'] })).json();
+      expect(mainTx.error?.code).toBe(4200);
+
+      // 4. Multicall3 blocked in --strict mode
+      const mcRes = await (
+        await postRpc(proxy.url, {
+          jsonrpc: '2.0',
+          id: 10,
+          method: 'eth_call',
+          params: [{ to: MULTICALL3_ADDRESS, data: '0x82ad56cb' + '0'.repeat(128) }, 'latest'],
+        })
+      ).json();
+      expect(mcRes.error?.code).toBe(-32010);
+      expect(mcRes.error?.data?.code).toBe('strict_multicall_blocked');
+
+      // 5. Cross-account batch blocked
+      const batchRes = await (
+        await postRpc(proxy.url, [
+          { jsonrpc: '2.0', id: 11, method: 'eth_getBalance', params: [ALICE, 'latest'] },
+          { jsonrpc: '2.0', id: 12, method: 'eth_getBalance', params: [BOB, 'latest'] },
+        ])
+      ).json();
+      expect(batchRes[0].error?.data?.code).toBe('cross_account_batch');
+
+      // 6. Mixed read + broadcast batch blocked
+      const mixedRes = await (
+        await postRpc(proxy.url, [
+          { jsonrpc: '2.0', id: 13, method: 'eth_blockNumber', params: [] },
+          { jsonrpc: '2.0', id: 14, method: 'eth_sendRawTransaction', params: ['0x01'] },
+        ])
+      ).json();
+      expect(mixedRes[0].error?.data?.code).toBe('mixed_read_broadcast');
+
+      // 7. Key-bearing eth_accounts refused
+      const acctRes = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 15, method: 'eth_accounts', params: [] })).json();
+      expect(acctRes.error?.code).toBe(4200);
+
+      expect(calls).toHaveLength(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+});

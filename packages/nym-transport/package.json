@@ -24,6 +24,7 @@
     "test:live": "vitest run --config vitest.live.config.ts"
   },
   "dependencies": {
+    "@noble/post-quantum": "^0.8.1",
     "@nymproject/mix-fetch": "3.1.2",
     "@nymproject/mix-tunnel": "0.3.7",
     "@nymproject/mix-websocket": "0.3.7",

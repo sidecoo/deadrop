@@ -1,9 +1,19 @@
 # Deadrop — Nym Mixnet Routing Report
 
-**Project**: Deadrop (`@deadrop/nym-transport`, `@deadrop/cli`, `@deadrop/web`, `DeadropEnvelope.sol`)  
+**Project**: Deadrop (`@deadrop/nym-transport`, `@deadrop/cli`, `@deadrop/mcp`, `@deadrop/web`, `DeadropEnvelope.sol`, `DeadropPQAttestor.sol`, `docker/airlock`)  
 **Target Track**: Nym — Network Privacy for Wallets, Apps and Agents ($10,000)  
-**Measurement Date**: 2026-12-19 (UTC) · **Runtime**: Node.js `v24.22.1`  
+**Measurement Dates**: 2026-12-19 & 2026-12-23 (UTC) · **Runtime**: Node.js `v24.22.1`  
 **Installed Nym SDK Versions** *(auto-read from `node_modules/@nymproject/*/package.json`)*: `@nymproject/mix-fetch@3.1.2`, `@nymproject/mix-tunnel@0.3.7`, `@nymproject/mix-websocket@0.3.7`
+
+---
+
+## Peer-Reviewed Research Motivation
+
+Deadrop's five-dimension Read/Broadcast architecture, dual-DoH operator separation, optional 2048B fixed-size JSON-RPC padding, and epoch-pinned `k`-anonymous decoy rings are grounded in peer-reviewed traffic-analysis literature:
+
+1. **TRAP Passive RPC Timing Deanonymization — ACM CCS 2025 / [`arXiv:2508.21440`](https://arxiv.org/abs/2508.21440)** *(Shan Wang, Ming Yang, Yu Liu, Yue Zhang, Shuaiqing Zhang, Zhen Ling, Jiannong Cao, Xinwen Fu — *Time Tells All: Deanonymization of Blockchain RPC Users with Zero Transaction Fee*, extending IEEE INFOCOM 2024)*: demonstrates that a passive network adversary observing encrypted RPC traffic and correlating confirmation timestamps against receipt-polling packets achieves **>95% deanonymization accuracy at zero transaction fee**. TLS alone or a single-RPC/single-tunnel path cannot defeat passive timing correlation; Deadrop splits Read and Broadcast across distinct Nym exits, distinct RPC operators, bounded Poisson broadcast delays, and fixed 2048B RPC padding.
+2. **Encrypted DNS (DoH) Traffic Fingerprinting — NDSS 2020** *(Sandra Siby, Marc Juarez, Claudia Diaz, Narseo Vallina-Rodriguez, Carmela Troncoso — *Encrypted DNS ⇒ Privacy? A Traffic Analysis Perspective*)* & **USENIX FOCI 2020** *(Jonas Bushart & Christian Rossow — *Padding Ain't Enough: Assessing the Privacy Guarantees of Encrypted DNS*)*: establishes that DoH traffic fingerprinting requires **124× less data** than standard HTTPS fingerprinting and that RFC 7830/8467 padding alone does not defeat sequential timing analysis. Deadrop therefore encapsulates DoH (`mixDNS`) inside Nym Sphinx mixnet packets AND assigns distinct non-Cloudflare DoH operators to Read (**Quad9 Unfiltered `9.9.9.10`**) vs Broadcast (**AdGuard Unfiltered `94.140.14.140`**).
+3. **Mixnet Foundations — USENIX Security 2017** *(Ania M. Piotrowska et al., *The Loopix Anonymity System*)* & **Nym Whitepaper (2021)** *(Claudia Díaz, Harry Halpin, Aggelos Kiayias)*: motivates Deadrop's hardcoded `forceTls: true`, `disableCoverTraffic: false`, and `disablePoissonTraffic: false` invariants.
 
 ---
 
@@ -13,12 +23,13 @@ Every outbound network flow in Deadrop is inventoried below. **Zero** applicatio
 
 | Flow | Destination Host / Port | Transport | Route | Context / Enforcement |
 |---|---|---|---|---|
-| BSC Testnet Read Context RPC (Chain 97) | `https://bsc-testnet-rpc.publicnode.com:443` (fallback `97.rpc.thirdweb.com`) | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Read context (PublicNode); `eth_sendRawTransaction` refused in `dapp` & `strict` |
-| BSC Testnet Broadcast Context RPC (Chain 97) | `https://data-seed-prebsc-1-s1.bnbchain.org:8545` (fallback `97.rpc.thirdweb.com`) | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Broadcast context (**BNB Chain Official — distinct operator from Read**); balance/nonce/`eth_call` refused in `dapp` & `strict` |
+| BSC Testnet Read Context RPC (Chain 97) | `https://bsc-testnet-rpc.publicnode.com:443` (fallback `97.rpc.thirdweb.com`) | `mixFetch` (HTTP/TLS over Nym; optional 2048B pad) | **NYM_MIXNET** | Read context (PublicNode); `eth_sendRawTransaction` refused in `dapp` & `strict`; optional Epoch-Pinned `k`-anon decoy ring |
+| BSC Testnet Broadcast Context RPC (Chain 97) | `https://data-seed-prebsc-1-s1.bnbchain.org:8545` (fallback `97.rpc.thirdweb.com`) | `mixFetch` (HTTP/TLS over Nym; optional 2048B pad) | **NYM_MIXNET** | Broadcast context (**BNB Chain Official — distinct operator from Read**); balance/nonce/`eth_call` refused in `dapp` & `strict` |
 | BSC Testnet Live Block Stream | `wss://bsc-testnet-rpc.publicnode.com:443` | `MixWebSocket` (`eth_subscribe("newHeads")`) | **NYM_MIXNET** | Read context only |
 | opBNB Testnet Read Context RPC (Chain 5611) | `https://opbnb-testnet-rpc.bnbchain.org:443` | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Read context (BNB Chain Official) |
 | opBNB Testnet Broadcast Context RPC (Chain 5611) | `https://opbnb-testnet-rpc.publicnode.com:443` (fallback `opbnb-testnet.drpc.org`) | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Broadcast context (**PublicNode — distinct operator from Read**); deploy, attest, dispatch & receipt polling |
 | BSC Mainnet Read-Only RPC (Chain 56) | `https://bsc-rpc.publicnode.com:443` | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Read-only context (`0` keys, `0` funds) |
+| Local Wallet Proxy / MCP Loopback (`deadrop proxy`) | `http://127.0.0.1:8545` (or `http://deadrop-exit:8545` inside `docker/airlock`) | Local HTTP JSON-RPC → OS-process Nym workers | **LOCAL_LOOPBACK → NYM_MIXNET** | Zero-modification wallet/agent ingress; enforces `--strict` Multicall3 & cross-account blocking before mixnet dispatch |
 | Read / Read-Only Tunnelled DNS | `https://9.9.9.10/dns-query` (**Quad9 Unfiltered**) | RFC 8484 DoH + native `mixDNS` over Nym | **NYM_MIXNET** | Non-Cloudflare, non-ECS, IP-literal TLS SAN verified |
 | Broadcast Tunnelled DNS | `https://94.140.14.140/dns-query` (**AdGuard Unfiltered**) | RFC 8484 DoH + native `mixDNS` over Nym | **NYM_MIXNET** | Independent DNS operator from Quad9 and Cloudflare Pages |
 | Exit Identity Echo | `https://api.ipify.org:443/?format=json` | `mixFetch` over Nym | **NYM_MIXNET** | Verifies exit IP, `/24` subnet, and validator `node_id` isolation |
@@ -51,16 +62,25 @@ Orchestrator installed and sealed `installNodeGuard()` immediately after fetchin
 | **Context B1 — Broadcast Deploy** (deploys + receipt polls + 561 ms Poisson delay + `mixDNS → 15.197.152.159`) | `185.100.86.106` | `185.100.86.0/24` | `nym-node #2894` (`exit-node.finland-1.nym.cat`, FI) | **AdGuard Unfiltered (`94.140.14.140`)** | `data-seed-prebsc-1-s1.bnbchain.org` / `opbnb-testnet-rpc.publicnode.com` | **PASS** (0 bypass) |
 | **Context B2 — Broadcast Attest & Dispatch** (`recordAttestation` + `dispatch` + receipt polls) | `152.53.106.179` | `152.53.106.0/24` | `nym-node #37` (`nym-exit-nl01.hermes-stakepool.de`, NL) | **AdGuard Unfiltered (`94.140.14.140`)** | `data-seed-prebsc-1-s1.bnbchain.org` / `opbnb-testnet-rpc.publicnode.com` | **PASS** (0 bypass) |
 
-*Note on deployer nonces*: Deployer `0x1996DF38B51d2976e6D10Eb0cB92b6C6a6426C45` started this v3 run at nonce 6 on BSC Testnet 97 and nonce 3 on opBNB Testnet 5611 because earlier nonces were used for opBNB L1StandardBridge tBNB bridging and the initial v2 prototype deploy prior to removing plaintext `nodeId` from `DeadropEnvelope.sol`.
+### 100%-Nym BEP-736 (`0x71` ML-DSA-65) Post-Quantum Routing Attestation Proof (`evidence/live-pq-attest-bsc97.json`)
 
-### Verified On-Chain Execution & Reproducible Commitments (`DeadropEnvelope.sol`)
+Executed on 2026-12-23 UTC on **BSC Testnet (97 · Hooke hard fork)** with `orchestratorGuardViolations: 0` across 3 additional distinct Nym exit countries (**DE → CH → AT**):
 
-On-chain attestations store ONLY salted `keccak256` commitments (`readExitCommit = 0x1d42573a...5ff53`, `bcastExitCommit = 0x78b0b67c...34a49`, `reportHash = 0x0c375daa...d94957`, measured `flowCount = 22`, `bypassCount = 0`) — **zero plaintext exit `node_id`s or IPs on-chain**. The salt (`0x316d82fe...72de7`) and canonical JSON preimage are saved in `packages/nym-transport/results/live-dual-chain-deploy.json` so any auditor can recompute and match `attestations(1)` verbatim.
+| Context & Role | Observed Exit IP | `/24` Subnet | Nym Validator Attribution | DoH / RPC Operator | 3-Phase Bypass |
+|---|---|---|---|---|---|
+| **PQ Read & `0x71` Preflight** (balance, nonce, gas, `eth_call(0x71) → 0x...0001`) | `185.55.241.210` | `185.55.241.0/24` | `nym-node #2734` (`de.pierrot-nym.net`, DE) | Quad9 `9.9.9.10` / `bsc-testnet-rpc.publicnode.com` | **PASS** (0 bypass) |
+| **PQ Broadcast #1 — Deploy `DeadropPQAttestor`** (`0x6Eea3a2a...46De`, Sourcify `#63232025`, `963,186` gas) | `217.118.194.67` | `217.118.194.0/24` | `nym-node #3347` (`ch2.oceanus-nym-vpn-exit.ch`, CH) | AdGuard `94.140.14.140` / `data-seed-prebsc-1-s1.bnbchain.org` | **PASS** (0 bypass) |
+| **PQ Broadcast #2 — `attestPostQuantum` (ML-DSA-65)** (tx `0xdf0588...b847d916`, block `150177754`, `554,820` gas, 3 logs) | `152.53.95.239` | `152.53.95.0/24` | `nym-node #2680` (`at1.oceanus-nym-vpn-exit.ch`, AT) | AdGuard `94.140.14.140` / `data-seed-prebsc-1-s1.bnbchain.org` | **PASS** (0 bypass) |
 
-| Chain | Contract Address (Sourcify `exact_match`) | Deploy Tx (Block Time UTC) | `recordAttestation` Tx | `dispatch` Tx |
+### Verified On-Chain Execution & Reproducible Commitments (`DeadropEnvelope.sol` & `DeadropPQAttestor.sol`)
+
+On-chain attestations store ONLY salted `keccak256` commitments and reproducible `reportHash` — **zero plaintext exit `node_id`s or IPs on-chain**. All salts, canonical JSON preimages, and FIPS 204 ML-DSA-65 public keys/signatures are saved in `packages/nym-transport/results/live-dual-chain-deploy.json` and `evidence/live-pq-attest-bsc97.json`.
+
+| Chain | Contract Address (Sourcify `exact_match`) | Deploy Tx (Block Time UTC) | Attest / PQ Attest Tx | Follow-Up Tx |
 |---|---|---|---|---|
-| **BSC Testnet (97)** | [`0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21`](https://repo.sourcify.dev/contracts/full_match/97/0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21/) (matchId `62634280`) | `0x3365a228...dec2538` (block `149403869`, `14:48:24Z`) | `0xdbc179ff...c71a0` (block `149404418`, `14:52:32Z`) | `0xce0d62c3...4401e` (block `149404439`, `14:52:42Z`) |
-| **opBNB Testnet (5611)** | [`0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B`](https://repo.sourcify.dev/contracts/full_match/5611/0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B/) (matchId `62634281`) | `0x1feb1b70...1a7f2aa` (block `235529563`, `14:48:37Z`) | `0x892f5b86...ab01b` (block `235530598`, `14:52:56Z`) | `0x04753aa3...6fd71` (block `235530623`, `14:53:02Z`) |
+| **BSC Testnet (97 · Hooke)** | **`DeadropPQAttestor`** [`0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De`](https://repo.sourcify.dev/contracts/full_match/97/0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De/) (matchId `63232025`) | `0x68e7e558...70b6326` (block `150177614`, `2026-12-23T15:42:17Z`) | **`attestPostQuantum` (BEP-736 `0x71`)** `0xdf0588a3...b847d916` (block `150177754`, `2026-12-23T15:43:21Z`, `554,820` gas) | Forwarded to `DeadropEnvelope.recordAttestation` in same tx |
+| **BSC Testnet (97)** | **`DeadropEnvelope`** [`0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21`](https://repo.sourcify.dev/contracts/full_match/97/0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21/) (matchId `62634280`) | `0x3365a228...dec2538` (block `149403869`, `2026-12-19T14:48:24Z`) | `0xdbc179ff...c71a0` (block `149404418`, `14:52:32Z`) | `dispatch` `0xce0d62c3...4401e` (block `149404439`, `14:52:42Z`) |
+| **opBNB Testnet (5611)** | **`DeadropEnvelope`** [`0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B`](https://repo.sourcify.dev/contracts/full_match/5611/0xD67Efa74d1e3713230c37b77A4AaC78E9be3836B/) (matchId `62634281`) | `0x1feb1b70...1a7f2aa` (block `235529563`, `2026-12-19T14:48:37Z`) | `0x892f5b86...ab01b` (block `235530598`, `14:52:56Z`) | `dispatch` `0x04753aa3...6fd71` (block `235530623`, `14:53:02Z`) |
 
 ---
 
@@ -86,7 +106,7 @@ Implemented in `packages/nym-transport/src/bypass-monitor.ts` (`net.client.socke
 2. Does not capture OS-level DNS lookups or QUIC/UDP outside `node:dgram` (`udp.socket` is additionally subscribed for `node:dgram` sockets; bootstrap OS DNS is explicitly listed in Part 1).
 3. Allows tunnel hosts learned during setup (`validator.nymtech.net` and the active entry gateway); any app request directly to those hosts is disclosed by hand in Part 1.
 4. Observes a single Node.js thread; worker threads or child processes maintain separate diagnostics channels.
-5. Detection-only (records attempts after they begin); hard blocking enforcement is provided separately by `installNodeGuard()` in Node and `Content-Security-Policy` in browsers.
+5. Detection-only (records attempts after they begin); hard blocking enforcement is provided separately by `installNodeGuard()` in Node, `Content-Security-Policy` in browsers, and `docker/airlock/` at the OS/container boundary.
 
 ### Layer 2: Browser CSP (`wss://*:9001`) + 7-Vector Guard + Dual-Iframe Isolation
 
@@ -96,9 +116,11 @@ Implemented in `packages/nym-transport/src/bypass-monitor.ts` (`net.client.socke
   - Live Nym WASM audit (`16,020 ms` setup, exit `91.226.227.195` `nym-node #3281`, NL) queried BSC 97 `#149379134`, opBNB 5611 `#235484958`, BSC 56 RO `#140251011`, `mixDNS → 104.20.24.117`, `MixWebSocket newHeads [149379194, 149379195]`, and wiped IndexedDB.
   - Unguarded `blob:` Worker CSP probe captured real violations: `connect-src -> https://csp-probe.invalid/rpc | connect-src -> wss://csp-probe.invalid/ws`.
 
-### Layer 3: Fail-Closed Role Separation (`EgressPolicy` + `installNodeGuard`)
+### Layer 3: Fail-Closed Role Separation + Optional OS Container Airlock (`docker/airlock/`)
 
 - Enforced in **both** `dapp` and `strict` modes: `read`/`readonly` hard-refuse `eth_sendRawTransaction`; `broadcast` hard-refuses `eth_getBalance`, `eth_getTransactionCount`, `eth_call`, `eth_getCode`, `eth_getStorageAt`, `eth_estimateGas`, and `eth_getLogs`.
+- `deadrop proxy --strict` and `@deadrop/mcp` additionally block Multicall3 (`0xcA11...CA11` & aggregation selectors), cross-account batches, and mixed read+broadcast batches.
+- For untrusted multi-language agents spawning native subprocesses (`curl`, Python, Go, raw UDP), `docker/airlock/` provides an OS-level zero-default-route container network (`internal: true` + `network_mode: none` offline signer) with `verify-escape.sh` (10 vectors + host `tcpdump` audit).
 
 ---
 
@@ -108,14 +130,15 @@ Implemented in `packages/nym-transport/src/bypass-monitor.ts` (`net.client.socke
 
 Direct HTTP/2 RFC 8484 testing against `bsc-testnet-rpc.publicnode.com` showed `9.9.9.9` returns `HTTP 200 · RCODE 3 (NXDOMAIN) · ANCOUNT 0`, whereas **Quad9 Unfiltered (`9.9.9.10`)** and **AdGuard Unfiltered (`94.140.14.140`)** both return `HTTP 200 · RCODE 0 (NOERROR) · ANCOUNT 2`.
 
-### Part 4A — 4 Real BNB Chain Workflows: Direct Clearnet vs Nym Mixnet (`routing-report-live.json` & `live-dual-chain-deploy.json`)
+### Part 4A — Real BNB Chain Workflows: Direct Clearnet vs Nym Mixnet (`routing-report-live.json`, `live-dual-chain-deploy.json`, `live-pq-attest-bsc97.json`)
 
 | Real Workflow | Direct Clearnet (min / med / max) | Nym Mixnet (min / med / max) | Notes |
 |---|---|---|---|
 | **1. Account State Read** (`eth_getBalance` + `eth_getTransactionCount`, BSC 97, 3 samples) | `649 / 863 / 1,020 ms` | `1,705 / 1,822 / 9,233 ms` | First call includes warm-up; steady-state `~1.8 s` (`~2.1×` direct) |
-| **2. Signed Tx Broadcast + Receipt Poll** (BSC 97 & opBNB 5611, 6 live txs) | `45–340 ms` single RPC baseline | **BSC 97**: tx `3,368 / 5,701 / 8,268 ms`, receipt `939 / 4,083 / 4,758 ms`<br>**opBNB 5611**: tx `1,733 / 7,853 / 10,581 ms`, receipt `971 / 3,630 / 4,296 ms` | Includes 561 ms Poisson delay + distinct RPC operator; 0 clearnet RPCs |
-| **3. Live Block Stream** (`eth_subscribe("newHeads")` WSS, BSC 97) | connect `587 ms` · 1st head `1,221 ms` | connect `3,278 ms` · 1st head `4,218 ms` | Nym heads `[149405167, 149405168]` vs direct `[149405183, 149405184]` |
-| **4. BSC Mainnet (56) Read-Only Block Query** (3 samples) | `272 / 578 / 581 ms` | `573 / 914 / 8,614 ms` | Live block `#140277017` verified over Nym (`~1.6×` steady-state) |
+| **2. Signed Tx Broadcast + Receipt Poll** (BSC 97 & opBNB 5611, 6 live `DeadropEnvelope` txs) | `45–340 ms` single RPC baseline | **BSC 97**: tx `3,368 / 5,701 / 8,268 ms`, receipt `939 / 4,083 / 4,758 ms`<br>**opBNB 5611**: tx `1,733 / 7,853 / 10,581 ms`, receipt `971 / 3,630 / 4,296 ms` | Includes 561 ms Poisson delay + distinct RPC operator; 0 clearnet RPCs |
+| **3. BEP-736 `0x71` ML-DSA-65 PQ Deploy + Attest** (BSC 97 Hooke, 2 live txs, ~5.6 KB calldata) | `~120 ms` clearnet baseline | Deploy: `14,610 ms` tx / `1,163 ms` receipt (`963,186` gas)<br>ML-DSA-65 Attest: `9,456 ms` tx / `3,278 ms` receipt (`554,820` gas; `9,000` gas precompile) | 3 distinct Nym exits (DE/CH/AT), 0 clearnet RPCs, 3/3 PASS bypass verdicts |
+| **4. Live Block Stream** (`eth_subscribe("newHeads")` WSS, BSC 97) | connect `587 ms` · 1st head `1,221 ms` | connect `3,278 ms` · 1st head `4,218 ms` | Nym heads `[149405167, 149405168]` vs direct `[149405183, 149405184]` |
+| **5. BSC Mainnet (56) Read-Only Block Query** (3 samples) | `272 / 578 / 581 ms` | `573 / 914 / 8,614 ms` | Live block `#140277017` verified over Nym (`~1.6×` steady-state) |
 
 ### Part 4B — 20-Run Dual-DoH Isolated Subprocess Reliability Benchmark (`benchmark-20.json`)
 
@@ -129,10 +152,10 @@ Direct HTTP/2 RFC 8484 testing against `bsc-testnet-rpc.publicnode.com` showed `
 
 ---
 
-## Considered & Intentionally Not Done
+## Considered & Intentionally Not Done (and Opt-In Hardening Tradeoffs)
 
-1. **2048-Byte JSON-RPC Whitespace Padding**: Nym Sphinx packets are already uniform fixed-size on the wire. Padding JSON to 2048 bytes can split one Sphinx packet into two while RPC servers still read plaintext JSON and responses remain unpadded.
-2. **k-Anonymity Decoy RPC Reads**: Decoy reads multiply RPC traffic and remain vulnerable to statistical fingerprinting without careful uniform sampling. Deadrop instead splits Read vs Broadcast across distinct RPC operators, distinct DoH operators, and distinct Nym exits, and explicitly documents that on-chain address privacy is orthogonal.
-3. **In-Process ESM Query-String WASM Reloads**: `@nymproject/mix-fetch` binds to a bare-specifier `@nymproject/mix-tunnel` singleton and leaves long-lived `wasmtimer` handles on disconnect. Subprocess isolation (Node) and same-origin `/tunnel-frame.html` iframes (browser) guarantee clean state.
+1. **Opt-In 2048-Byte JSON-RPC Padding (`--pad-bytes 2048` / `padBytes: 2048`)**: Nym Sphinx packets are already uniform fixed-size on the mixnet wire. Deadrop makes 2048B RFC 8259 whitespace padding **configurable (default on in `deadrop proxy` and `@deadrop/mcp`, opt-in in `createTunnelContext`)** to normalize HTTP request sizes against exit-node / network-path payload-size analysis (large payloads such as 5.6 KB ML-DSA-65 calldata bucket up to the next 2048B multiple). Honest tradeoff: RPC servers still read plaintext JSON content, responses remain unpadded by public RPCs, and padding can split one Sphinx packet into two.
+2. **Opt-In Secret-Salted Epoch-Pinned Decoy Rings (`--k-anon 8`)**: Unsalted decoy derivation is trivially invertible by testing each ring member as the target, and unpinned random decoys leak under cross-batch intersection (`Batch_1 ∩ Batch_2`). Deadrop derives decoys with a per-instance 256-bit CSPRNG secret salt pinned per `(chainId, UTC week epoch, targetAddress)` and shuffles execution order via CSPRNG; callers can additionally supply an active-EOA `decoyPool` (without an active pool, synthetic addresses have zero balance/nonce on-chain, so stateful RPC balance heuristics remain an explicitly disclosed limit and on-chain address privacy is orthogonal).
+3. **In-Process ESM Query-String WASM Reloads**: `@nymproject/mix-fetch` binds to a bare-specifier `@nymproject/mix-tunnel` singleton and leaves long-lived `wasmtimer` handles on disconnect. Subprocess isolation (Node CLI/Proxy/MCP) and same-origin `/tunnel-frame.html` iframes (browser) guarantee clean state.
 4. **Service Worker Caching (`sw.js`)**: Browsers still perform background update checks on navigation while risking stale builds for judges.
-5. **Running Live Nym in GitHub Actions CI**: Public mixnet latency and transient IPR churn add flakiness to PR checks; CI runs deterministic unit, contract, build, CSP, and remnant audits, while live Nym verification is reproducible on demand via CLI & scripts.
+5. **Running Live Nym in GitHub Actions CI**: Public mixnet latency and transient IPR churn add flakiness to PR checks; CI runs deterministic unit, proxy, MCP, contract, build, CSP, and remnant audits, while live Nym verification is reproducible on demand via CLI & scripts.

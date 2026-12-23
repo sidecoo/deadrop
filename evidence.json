@@ -42,6 +42,20 @@
     "at": "2026-12-19T14:53:02Z"
   },
   {
+    "kind": "tx",
+    "chain": "bsc-testnet",
+    "ref": "0x68e7e558d53cdf44f62595cbff1e789651c1198540f28c0be81fe0dd170b6326",
+    "what": "100%-Nym deploy DeadropPQAttestor (0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De, BEP-736 0x71 ML-DSA-65 verifier linked to DeadropEnvelope) on BSC Testnet (97) via isolated Broadcast exit #3347 (217.118.194.67 CH, AdGuard 94.140.14.140, data-seed-prebsc-1-s1.bnbchain.org), block 150177614, gasUsed 963186",
+    "at": "2026-12-23T15:42:17Z"
+  },
+  {
+    "kind": "tx",
+    "chain": "bsc-testnet",
+    "ref": "0xdf0588a34c99b5fae7f81b79d4de0e37d2616c5973280b0282741c16b847d916",
+    "what": "100%-Nym live BEP-736 0x71 ML-DSA-65 (NIST FIPS 204, 9k gas precompile) DeadropPQAttestor.attestPostQuantum on BSC Testnet (97) via 3rd isolated Broadcast exit #2680 (152.53.95.239 AT), forwarding verified attestation to DeadropEnvelope (3 logs, block 150177754, gasUsed 554820, 0 clearnet RPCs)",
+    "at": "2026-12-23T15:43:21Z"
+  },
+  {
     "kind": "proof",
     "chain": "bsc-testnet",
     "ref": "https://repo.sourcify.dev/contracts/full_match/97/0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21/",
@@ -56,11 +70,25 @@
     "at": "2026-12-19T14:53:40Z"
   },
   {
+    "kind": "proof",
+    "chain": "bsc-testnet",
+    "ref": "https://repo.sourcify.dev/contracts/full_match/97/0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De/",
+    "what": "Sourcify exact_match (creationMatch + runtimeMatch, matchId 63232025) for BEP-736 0x71 ML-DSA-65 DeadropPQAttestor on BSC Testnet (97)",
+    "at": "2026-12-23T15:43:53Z"
+  },
+  {
     "kind": "route",
     "chain": "bsc-testnet + opbnb-testnet",
     "ref": "packages/nym-transport/results/live-dual-chain-deploy.json",
     "what": "100%-Nym dual-chain deployment proof: 0 orchestrator clearnet RPCs, 3 distinct exits (#2950 CA / #2894 FI / #37 NL), distinct RPC & DoH operators, saved salt & canonical preimage for commitment recomputation",
     "at": "2026-12-19T14:53:07Z"
+  },
+  {
+    "kind": "route",
+    "chain": "bsc-testnet-hooke",
+    "ref": "evidence/live-pq-attest-bsc97.json",
+    "what": "100%-Nym BEP-736 0x71 ML-DSA-65 post-quantum routing attestation proof on BSC Testnet (97): 0 orchestrator clearnet RPCs, 3 distinct exits (#2734 DE / #3347 CH / #2680 AT), 1,952B pubkey + 3,309B FIPS 204 sig verified on-chain at 0x71, 3/3 PASS bypass verdicts",
+    "at": "2026-12-23T15:43:25Z"
   },
   {
     "kind": "audit",
@@ -86,31 +114,49 @@
   {
     "kind": "audit",
     "ref": "docs/ROUTING-REPORT.md",
-    "what": "Complete 4-part Nym Routing Report Checklist with live echo comparison, 4 real workflows, 5 official limits, and Considered & Intentionally Not Done rationale",
-    "at": "2026-12-19T15:05:00Z"
+    "what": "Complete 4-part Nym Routing Report Checklist with peer-reviewed citations (ACM CCS 2025 arXiv:2508.21440 TRAP & NDSS 2020 DoH fingerprinting), live BEP-736 0x71 proof, 4 real workflows, and 5 official limits",
+    "at": "2026-12-23T15:45:00Z"
   },
   {
     "kind": "audit",
     "ref": "docs/JUDGING-MAP.md",
-    "what": "Nym track judging map linking 30% Coverage / 25% Routing Report / 25% E2E BNB Execution / 20% BNB Stack Fit criteria to source files and outputs",
-    "at": "2026-12-19T15:05:00Z"
+    "what": "Nym track judging map linking 30% Coverage / 25% Routing Report / 25% E2E BNB Execution / 20% BNB Stack Fit criteria to source files, live contracts, proxy, MCP, airlock, and BEP-736 outputs",
+    "at": "2026-12-23T15:45:00Z"
+  },
+  {
+    "kind": "audit",
+    "ref": "docker/airlock/docker-compose.airlock.yml",
+    "what": "Optional Tier-3 OS-level container airlock (internal: true no-default-route bridge + network_mode: none offline signer + 10-vector verify-escape.sh + tcpdump audit recipe)",
+    "at": "2026-12-23T15:45:00Z"
   },
   {
     "kind": "test",
-    "ref": "packages/nym-transport/test/v2-upgrades.test.ts",
-    "what": "@deadrop/nym-transport unit suite (65 tests across 7 files, incl. ethers v6 BrowserProvider, README zero-boilerplate snippet, dapp broadcast read-block, and dual-RPC split)",
-    "at": "2026-12-19T14:44:59Z"
+    "ref": "packages/nym-transport/test/privacy-hardening.test.ts",
+    "what": "@deadrop/nym-transport unit suite (70 tests across 8 files, incl. 2048B fixed-size padding, epoch-pinned pure-EOA k-anonymous decoy ring, Multicall3 strict guard, ethers v6, and dual-RPC split)",
+    "at": "2026-12-23T15:45:00Z"
   },
   {
     "kind": "test",
-    "ref": "contracts/test/DeadropEnvelope.t.sol",
-    "what": "Foundry contract suite for salted-commitment DeadropEnvelope.sol (7/7 tests passing on Solc 0.8.24 / paris EVM)",
-    "at": "2026-12-19T14:46:49Z"
+    "ref": "apps/cli/test/proxy.test.ts",
+    "what": "@deadrop/cli suite (7 tests across 2 files, incl. deadrop proxy Read/Broadcast split, per-account Read lanes, --strict Multicall3/cross-account blocker, k-anon decoy ring, and 2048B padding)",
+    "at": "2026-12-23T15:45:00Z"
+  },
+  {
+    "kind": "test",
+    "ref": "apps/mcp/test/mcp.test.ts",
+    "what": "@deadrop/mcp zero-key dual-channel isolated MCP server suite (4 tests covering MCP handshake, 5 tools, zero-key privateKey refusal, Multicall3 block, and 5-dimension isolation verification)",
+    "at": "2026-12-23T15:45:00Z"
+  },
+  {
+    "kind": "test",
+    "ref": "contracts/test/DeadropPQAttestor.t.sol",
+    "what": "Foundry contract suite for DeadropEnvelope.sol (7 tests) + DeadropPQAttestor.sol BEP-736 0x71 ML-DSA-65 verifier (5 tests) — 12/12 PASS on Solc 0.8.24 / paris EVM",
+    "at": "2026-12-23T15:45:00Z"
   },
   {
     "kind": "test",
     "ref": "apps/web/test/zero-external.test.ts",
     "what": "Web static dist audit verifying strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 legacy UI or local-path remnants, and Cloudflare Pages <25 MiB chunk cap",
-    "at": "2026-12-19T15:05:00Z"
+    "at": "2026-12-23T15:45:00Z"
   }
 ]
