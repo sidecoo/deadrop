@@ -173,15 +173,16 @@ if (mode === 'child-broadcast') {
       const broadcastMs = Date.now() - tb;
 
       // Poll receipt strictly through the SAME Nym broadcast tunnel (zero clearnet RPC!)
-      const tw = Date.now();
-      let rcpt: {
+      type NymTxReceipt = {
         contractAddress?: string | null;
         blockNumber: string;
         gasUsed: string;
         status: string;
-      } | null = null;
+      };
+      const tw = Date.now();
+      let rcpt: NymTxReceipt | null = null;
       for (let attempt = 0; attempt < 35; attempt++) {
-        rcpt = (await p.request({ method: 'eth_getTransactionReceipt', params: [txHash] } as never)) as typeof rcpt;
+        rcpt = (await p.request({ method: 'eth_getTransactionReceipt', params: [txHash] } as never)) as NymTxReceipt | null;
         if (rcpt && rcpt.blockNumber) break;
         await new Promise((r) => setTimeout(r, 2000));
       }
