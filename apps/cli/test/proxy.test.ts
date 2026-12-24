@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
+import { encodeFunctionData, parseAbi } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
-import { MULTICALL3_ADDRESS } from '../../../packages/nym-transport/src/index.ts';
+import {
+  BNB_COMMON_SPENDERS,
+  BNB_STACK_TOKENS,
+  CHAIN_OPBNB,
+  MULTICALL3_ADDRESS,
+  encodeSingleAccountMulticall3Portfolio,
+} from '../../../packages/nym-transport/src/index.ts';
 import { parseCliArgs } from '../src/cli.ts';
 import { startDeadropProxy, type LaneSnapshot, type ProxyRouterBackend } from '../src/proxy.ts';
 
@@ -247,6 +254,85 @@ describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
       expect(acctRes.error?.code).toBe(4200);
 
       expect(calls).toHaveLength(0);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  it('allows single-account Multicall3 BEP-20 reads on opBNB Mainnet (204 RO) in --strict mode while blocking cross-account Multicall3 and broadcasts', async () => {
+    const { router, calls } = createMockRouter();
+    const proxy = await startDeadropProxy({
+      host: '127.0.0.1',
+      port: 0,
+      chainId: CHAIN_OPBNB, // opBNB Mainnet (204) Read-Only
+      strict: true,
+      kAnon: 4,
+      padBytes: 2048,
+      router,
+    });
+
+    try {
+      // 1. opBNB Mainnet (204) broadcast hard-refused (4200)
+      const txRes = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 20, method: 'eth_sendRawTransaction', params: ['0x01'] })).json();
+      expect(txRes.error?.code).toBe(4200);
+
+      // 2. Single-account Multicall3 (native + WBNB + USDT + allowances for ALICE) ALLOWED on ALICE's isolated Read lane in 1 RTT!
+      const singlePlan = encodeSingleAccountMulticall3Portfolio({
+        account: ALICE as `0x${string}`,
+        tokens: BNB_STACK_TOKENS[CHAIN_OPBNB]!,
+        spenders: BNB_COMMON_SPENDERS[CHAIN_OPBNB]!,
+      });
+      const okRes = await (
+        await postRpc(proxy.url, {
+          jsonrpc: '2.0',
+          id: 21,
+          method: 'eth_call',
+          params: [{ to: singlePlan.to, data: singlePlan.data }, 'latest'],
+        })
+      ).json();
+      expect(okRes.error).toBeUndefined();
+      expect(okRes.result).toBe('0x1');
+      expect(calls).toHaveLength(1);
+      expect(calls[0]?.chainId).toBe(204);
+      expect(calls[0]?.role).toBe('read');
+      expect(calls[0]?.pinnedAccount).toBe(ALICE);
+      expect(calls[0]!.paddedBytes % 2048).toBe(0);
+      expect(calls[0]!.paddedBytes).toBeGreaterThanOrEqual(2048);
+
+      // 3. Cross-account Multicall3 (ALICE + BOB) HARD-BLOCKED in --strict mode!
+      const mcAbi = parseAbi([
+        'function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[] returnData)',
+        'function balanceOf(address owner) view returns (uint256)',
+      ]);
+      const crossData = encodeFunctionData({
+        abi: mcAbi,
+        functionName: 'aggregate3',
+        args: [
+          [
+            {
+              target: BNB_STACK_TOKENS[CHAIN_OPBNB]![0]!.address,
+              allowFailure: true,
+              callData: encodeFunctionData({ abi: mcAbi, functionName: 'balanceOf', args: [ALICE as `0x${string}`] }),
+            },
+            {
+              target: BNB_STACK_TOKENS[CHAIN_OPBNB]![0]!.address,
+              allowFailure: true,
+              callData: encodeFunctionData({ abi: mcAbi, functionName: 'balanceOf', args: [BOB as `0x${string}`] }),
+            },
+          ],
+        ],
+      });
+      const crossRes = await (
+        await postRpc(proxy.url, {
+          jsonrpc: '2.0',
+          id: 22,
+          method: 'eth_call',
+          params: [{ to: MULTICALL3_ADDRESS, data: crossData }, 'latest'],
+        })
+      ).json();
+      expect(crossRes.error?.code).toBe(-32010);
+      expect(crossRes.error?.data?.code).toBe('strict_multicall_blocked');
+      expect(calls).toHaveLength(1); // zero upstream dispatches for blocked cross-account multicall
     } finally {
       await proxy.close();
     }

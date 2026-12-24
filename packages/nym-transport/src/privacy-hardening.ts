@@ -1,4 +1,4 @@
-import { keccak256, toHex } from 'viem';
+import { decodeFunctionData, keccak256, parseAbi, toHex } from 'viem';
 import { EgressRefused } from './errors.ts';
 
 export const DEFAULT_PAD_BYTES = 2048;
@@ -17,11 +17,31 @@ export const MULTICALL_SELECTORS: ReadonlySet<string> = new Set([
   '0xc3077fa9', // blockAndAggregate((address,bytes)[])
 ]);
 
-/** Single-address read selectors whose first ABI word carries an account address. */
+/** Single-address read selectors whose first ABI word carries the owner account address. */
 const SINGLE_ADDR_SELECTORS: ReadonlySet<string> = new Set([
   '0x70a08231', // ERC20.balanceOf(address)
-  '0xdd62ed3e', // ERC20.allowance(address,address)
+  '0xdd62ed3e', // ERC20.allowance(address owner, address spender) -> arg1 is owner
   '0x4d2301cc', // Multicall3.getEthBalance(address)
+]);
+
+/** Safe parameterless public metadata / block-info selectors permitted inside single-account Multicall3. */
+const SAFE_PUBLIC_SUBCALL_SELECTORS: ReadonlySet<string> = new Set([
+  '0x06fdde03', // ERC20.name()
+  '0x95d89b41', // ERC20.symbol()
+  '0x313ce567', // ERC20.decimals()
+  '0x18160ddd', // ERC20.totalSupply()
+  '0x42cbb15c', // Multicall3.getBlockNumber()
+  '0xb8c9d365', // Multicall3.getCurrentBlockTimestamp()
+  '0x3408e470', // Multicall3.getChainId()
+]);
+
+const MULTICALL3_DECODE_ABI = parseAbi([
+  'function aggregate((address target, bytes callData)[] calls) payable returns (uint256 blockNumber, bytes[] returnData)',
+  'function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[] returnData)',
+  'function aggregate3Value((address target, bool allowFailure, uint256 value, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[] returnData)',
+  'function tryAggregate(bool requireSuccess, (address target, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[] returnData)',
+  'function blockAndAggregate((address target, bytes callData)[] calls) payable returns (uint256 blockNumber, bytes32 blockHash, (bool success, bytes returnData)[] returnData)',
+  'function tryBlockAndAggregate(bool requireSuccess, (address target, bytes callData)[] calls) payable returns (uint256 blockNumber, bytes32 blockHash, (bool success, bytes returnData)[] returnData)',
 ]);
 
 const KEY_BEARING_RE = /^(personal_|eth_sign|eth_accounts|eth_requestAccounts|eth_sendTransaction$|wallet_)/;
@@ -250,6 +270,10 @@ export interface RpcLinkageInspection {
   method: string;
   accounts: string[];
   isMulticall: boolean;
+  /** True when a Multicall3 call could not be safely decoded or contains unverified/nested sub-calls. */
+  multicallUnverified: boolean;
+  /** Number of decoded sub-calls when `isMulticall` is true and decoding succeeded. */
+  multicallSubcallCount: number;
   isBroadcast: boolean;
   isKeyBearing: boolean;
 }
@@ -267,6 +291,59 @@ function extractAbiWordAddress(hexWord: string): string | null {
   return isReservedPrecompileOrZero(candidate) ? null : candidate;
 }
 
+function inspectMulticallSubcalls(
+  data: `0x${string}`,
+  accounts: Set<string>,
+): { unverified: boolean; subcallCount: number } {
+  try {
+    const decoded = decodeFunctionData({ abi: MULTICALL3_DECODE_ABI, data });
+    const rawCalls =
+      decoded.functionName === 'tryAggregate' || decoded.functionName === 'tryBlockAndAggregate'
+        ? (decoded.args[1] as ReadonlyArray<{ target: string; callData: `0x${string}` }>)
+        : (decoded.args[0] as ReadonlyArray<{ target: string; callData: `0x${string}` }>);
+
+    if (!Array.isArray(rawCalls) || rawCalls.length === 0) {
+      return { unverified: true, subcallCount: 0 };
+    }
+
+    for (const sub of rawCalls) {
+      const subTarget = sub.target.toLowerCase();
+      const subData = sub.callData.toLowerCase();
+      if (subData.length < 10) {
+        return { unverified: true, subcallCount: rawCalls.length };
+      }
+      const subSelector = subData.slice(0, 10);
+      // Nested multicall is always rejected fail-closed
+      if (MULTICALL_SELECTORS.has(subSelector)) {
+        return { unverified: true, subcallCount: rawCalls.length };
+      }
+      if (SINGLE_ADDR_SELECTORS.has(subSelector)) {
+        // Reject calling Multicall3.getEthBalance on non-Multicall3 or malformed word length
+        const expectedMinLen = subSelector === '0xdd62ed3e' ? 10 + 128 : 10 + 64;
+        if (subData.length !== expectedMinLen) {
+          return { unverified: true, subcallCount: rawCalls.length };
+        }
+        if (subSelector === '0x4d2301cc' && subTarget !== MULTICALL3_ADDRESS) {
+          return { unverified: true, subcallCount: rawCalls.length };
+        }
+        const owner = extractAbiWordAddress(subData.slice(10, 74));
+        if (!owner) {
+          return { unverified: true, subcallCount: rawCalls.length };
+        }
+        accounts.add(owner);
+      } else if (SAFE_PUBLIC_SUBCALL_SELECTORS.has(subSelector) && subData.length === 10) {
+        // Pure parameterless metadata / block getter — no wallet account attached
+      } else {
+        // Unknown or arbitrary sub-call selector: fail closed
+        return { unverified: true, subcallCount: rawCalls.length };
+      }
+    }
+    return { unverified: false, subcallCount: rawCalls.length };
+  } catch {
+    return { unverified: true, subcallCount: 0 };
+  }
+}
+
 /**
  * Inspects a single JSON-RPC call to identify account addresses, Multicall3 / batch aggregation,
  * broadcast requests, and key-bearing methods.
@@ -274,6 +351,8 @@ function extractAbiWordAddress(hexWord: string): string | null {
 export function inspectRpcAccountLinkage(method: string, params: unknown[] = []): RpcLinkageInspection {
   const accounts = new Set<string>();
   let isMulticall = false;
+  let multicallUnverified = false;
+  let multicallSubcallCount = 0;
   const isBroadcast = method === 'eth_sendRawTransaction';
   const isKeyBearing = KEY_BEARING_RE.test(method);
 
@@ -290,20 +369,24 @@ export function inspectRpcAccountLinkage(method: string, params: unknown[] = [])
     const selector = data.length >= 10 ? data.slice(0, 10) : '';
 
     if (toAddr === MULTICALL3_ADDRESS || MULTICALL_SELECTORS.has(selector)) {
-      isMulticall = true;
-      // Scan 32-byte words inside multicall calldata for embedded EOA addresses (best-effort linkage detection)
-      const body = data.slice(10);
-      for (let off = 0; off + 64 <= body.length; off += 64) {
-        const extracted = extractAbiWordAddress(body.slice(off, off + 64));
-        if (extracted && extracted !== MULTICALL3_ADDRESS) accounts.add(extracted);
+      if (selector === '0x4d2301cc' && toAddr === MULTICALL3_ADDRESS && data.length === 74) {
+        // Direct Multicall3.getEthBalance(address) is a single-account read, not an aggregation call
+        const arg1 = extractAbiWordAddress(data.slice(10, 74));
+        if (arg1) accounts.add(arg1);
+      } else {
+        isMulticall = true;
+        if (toAddr !== MULTICALL3_ADDRESS || !MULTICALL_SELECTORS.has(selector)) {
+          // Non-canonical target or unknown selector on Multicall3 -> fail closed
+          multicallUnverified = true;
+        } else {
+          const parsed = inspectMulticallSubcalls(data as `0x${string}`, accounts);
+          multicallUnverified = parsed.unverified;
+          multicallSubcallCount = parsed.subcallCount;
+        }
       }
     } else if (SINGLE_ADDR_SELECTORS.has(selector)) {
       const arg1 = extractAbiWordAddress(data.slice(10, 74));
       if (arg1) accounts.add(arg1);
-      if (selector === '0xdd62ed3e') {
-        const arg2 = extractAbiWordAddress(data.slice(74, 138));
-        if (arg2) accounts.add(arg2);
-      }
     }
   } else if (method === 'eth_getLogs') {
     const filter = params[0] as { topics?: unknown[] } | undefined;
@@ -321,6 +404,8 @@ export function inspectRpcAccountLinkage(method: string, params: unknown[] = [])
     method,
     accounts: [...accounts],
     isMulticall,
+    multicallUnverified,
+    multicallSubcallCount,
     isBroadcast,
     isKeyBearing,
   };
@@ -337,8 +422,10 @@ export interface StrictPolicyCheckResult {
  * Enforces Deadrop's `--strict` proxy anti-clustering policy across single calls and JSON-RPC batches:
  * - Hard-refuses key-bearing methods.
  * - Hard-refuses batches mixing read calls with `eth_sendRawTransaction`.
- * - Hard-refuses Multicall3 / multicall selectors (which silently cluster multiple wallet accounts in one RPC).
- * - Hard-refuses batches referencing > 1 distinct account.
+ * - ALLOWS verified single-account `Multicall3` (`0xcA11...CA11`) batches (e.g., native BNB + BEP-20
+ *   `balanceOf` + `allowance` for ONE owner, collapsing N sequential RPC requests into 1 RTT).
+ * - Hard-refuses cross-account `Multicall3` (referencing > 1 owner) and unverified/malformed/nested multicalls.
+ * - Hard-refuses JSON-RPC batches referencing > 1 distinct account.
  * - Hard-refuses queries for a different account when a lane is already pinned to `pinnedAccount`.
  */
 export function evaluateStrictLinkagePolicy(
@@ -363,12 +450,22 @@ export function evaluateStrictLinkagePolicy(
     else hasRead = true;
 
     if (info.isMulticall) {
-      return {
-        allowed: false,
-        code: 'strict_multicall_blocked',
-        reason: 'Multicall aggregation is blocked in --strict mode to prevent cross-account RPC clustering',
-        accounts: info.accounts,
-      };
+      if (info.multicallUnverified) {
+        return {
+          allowed: false,
+          code: 'strict_multicall_blocked',
+          reason: 'Unverified or malformed Multicall3 calldata is blocked in --strict mode (only verified single-account BEP-20/native reads are allowed)',
+          accounts: info.accounts,
+        };
+      }
+      if (info.accounts.length > 1) {
+        return {
+          allowed: false,
+          code: 'strict_multicall_blocked',
+          reason: `Cross-account Multicall3 (${info.accounts.length} distinct accounts) is blocked in --strict mode to prevent wallet clustering`,
+          accounts: info.accounts,
+        };
+      }
     }
     for (const a of info.accounts) allAccounts.add(a);
   }

@@ -6,11 +6,11 @@ Built for **BNB Chain Privacy Hackathon — Track: Nym (Network Privacy for Wall
 > **The read/write split layer for BNB wallets, dApps & autonomous agents: the session that queries your balance and nonce, and the session that broadcasts your signed transaction, appear on the network as two unrelated strangers — and on BSC Testnet Hooke, its routing commitments are attested with native BEP-736 (`0x71` ML-DSA-65) post-quantum signatures over 100% Nym.**
 
 Deadrop ships:
-- **`@deadrop/nym-transport`**: drop-in EIP-1193 / `viem` / `ethers v6` transport SDK with five-dimension Read vs Broadcast isolation, optional 2048B fixed-size JSON-RPC padding, Epoch-Pinned Pure-EOA `k`-Anonymous Decoy Rings, and strict Multicall3 / cross-account anti-clustering.
-- **`deadrop proxy` (`@deadrop/cli`)**: zero-modification local JSON-RPC proxy (`http://127.0.0.1:8545`) for **Noir Wallet 2.3.0**, **MetaMask**, **Rabby**, and Foundry `cast` — per-account isolated Read lanes, isolated Broadcast tunnel, `--strict` Multicall3 blocker, `k`-anon decoy rings, 2048B padding, plus single-command `deadrop send`.
-- **`@deadrop/mcp`**: zero-key, dual-channel isolated **Model Context Protocol (MCP)** server (5 tools) for autonomous AI agents, plus optional **`docker/airlock/`** OS-level no-route container airlock (`internal: true` + `network_mode: none` + 10-vector `tcpdump` escape suite).
-- **`DeadropEnvelope.sol` + `DeadropPQAttestor.sol`**: salted-commitment dual-chain anchor (`97` + `5611`) and **BSC Hooke BEP-736 (`0x71` ML-DSA-65, 9,000 gas)** post-quantum routing attestation verifier — deployed and executed 100% over Nym with zero clearnet RPCs.
-- **`@deadrop/web`**: zero-external-asset browser console with **two isolated same-origin Nym WASM iframes** (`/tunnel-frame.html`) and strict `wss://*:9001` CSP.
+- **Live Web Console (`https://deadrop.sidecoo.com`)**: zero-external-asset browser console with **two isolated same-origin Nym WASM iframes** (`/tunnel-frame.html`), strict `wss://*:9001` CSP, live 4-chain browser audit (`BSC 97/56 RO` + `opBNB 5611/204 RO`), and interactive 4-part Routing Report.
+- **`@deadrop/nym-transport`**: drop-in EIP-1193 / `viem` / `ethers v6` transport SDK covering **BSC 97/56 RO** & **opBNB 5611/204 RO**, five-dimension Read vs Broadcast isolation, single-RTT Single-Account `Multicall3` BEP-20 balance/allowance reads (`readAccountPortfolioOverNym`), optional 2048B fixed-size JSON-RPC padding, Epoch-Pinned Pure-EOA `k`-Anonymous Decoy Rings, and strict Cross-Account `Multicall3` anti-clustering.
+- **`deadrop proxy` (`@deadrop/cli`)**: zero-modification local JSON-RPC proxy (`http://127.0.0.1:8545`) for **Noir Wallet 2.3.0**, **MetaMask**, **Rabby**, and Foundry `cast` — per-account isolated Read lanes, isolated Broadcast tunnel, `--strict` Single-Account `Multicall3` allow vs Cross-Account `Multicall3` block, `k`-anon decoy rings, 2048B padding, plus single-command `deadrop send`.
+- **`@deadrop/mcp` + Verified `docker/airlock/`**: zero-key, dual-channel isolated **Model Context Protocol (MCP)** server (5 tools across BSC 97/56 + opBNB 5611/204 RO), plus live-audited **`docker/airlock/`** OS-level no-route container airlock (`11/11` agent + `11/11` offline signer PASS, dual-namespace `tcpdump`: `117` agent pkts / `0` clearnet egress, `10,515` exit pkts strictly `:9001` + `validator.nymtech.net:443` in [`evidence/airlock-escape-audit.json`](evidence/airlock-escape-audit.json)).
+- **`DeadropEnvelope.sol` + `DeadropPQAttestor.sol`**: salted-commitment dual-chain anchor (`97` + `5611`) and **BSC Hooke BEP-736 (`0x71` ML-DSA-65, 9,000 gas)** post-quantum routing attestation verifier — **8 live 100%-Nym on-chain txs** with zero clearnet RPCs and 3× Sourcify `exact_match`.
 
 ---
 
@@ -82,7 +82,7 @@ node apps/cli/src/main.ts proxy --port 8545 --chain 97 --strict --k-anon 8 --pad
 ```
 - Separate isolated Nym OS-process Read lanes per account (`Quad9 9.9.9.10` + Read RPC) + per-account Broadcast lanes (`AdGuard 94.140.14.140` + Broadcast RPC + Poisson delay; receipt polling for locally broadcast txs stays on that exact Broadcast lane).
 - Hardened local HTTP surface: anti-DNS-rebinding `Host` header check, extension/loopback-only CORS (no wildcard `*`), and redacted `/health` (never exposes wallet addresses or exit IPs).
-- `--strict` blocks Multicall3 (`0xcA11...CA11` & aggregation selectors), cross-account batches, mixed read+broadcast batches, mainnet (`56`) broadcast, and key-bearing methods (`eth_accounts`, `personal_sign`).
+- `--strict` allows verified **single-account `Multicall3`** (`0xcA11...CA11`) BEP-20/native reads (collapsing N reads into 1 RTT on that account's isolated Read lane) while hard-blocking **cross-account `Multicall3`**, unverified/nested multicalls, cross-account batches, mixed read+broadcast batches, mainnet (`56` / `204`) broadcasts, and key-bearing methods (`eth_accounts`, `personal_sign`).
 - `--k-anon 8` wraps `eth_getBalance`/`eth_getTransactionCount` in a **secret-salted** Epoch-Pinned Decoy Ring (resistant to ring inversion and within-epoch `Batch_1 ∩ Batch_2` intersection; supports caller-supplied active-EOA `decoyPool` for stateful indistinguishability).
 - `--pad-bytes 2048` normalizes outgoing JSON-RPC request payloads to exact 2048-byte buckets.
 
@@ -92,8 +92,8 @@ DEADROP_CHAIN_ID=97 DEADROP_PAD_BYTES=2048 node apps/mcp/src/main.ts
 ```
 Exposes 5 tools over stdio MCP (`deadrop_read_balance`, `deadrop_read_contract`, `deadrop_broadcast_raw_tx`, `deadrop_audit_routing`, `deadrop_verify_isolation`), hard-rejects any `privateKey`/`mnemonic` parameter, enforces Read vs Broadcast isolation, and enforces strict Multicall3 protection.
 
-### 3. Optional Tier-3 OS Container Airlock (`docker/airlock/`)
-For untrusted AI agents or multi-language subprocesses (`curl`, Python, Go, raw UDP) that could bypass an in-process Node guard, [`docker/airlock/`](docker/airlock/README.md) isolates the agent inside a zero-default-route Docker network (`internal: true`) — plus an offline signer profile (`network_mode: none`) — with a 10-vector escape & `tcpdump` audit script (`docker/airlock/verify-escape.sh`).
+### 3. Live-Audited Tier-3 OS Container Airlock (`docker/airlock/` + `evidence/airlock-escape-audit.json`)
+For untrusted AI agents or multi-language subprocesses (`curl`, Python, Go, raw UDP) that could bypass an in-process Node guard, [`docker/airlock/`](docker/airlock/README.md) isolates the agent inside a zero-default-route Docker network (`internal: true`) — plus an offline signer profile (`network_mode: none`) — verified live with dual-namespace `tcpdump 4.99.5`: **11/11 agent PASS** (`117` packets, `0` clearnet IPv4/IPv6 egress), **11/11 offline signer PASS**, live BSC 97 block `#150,385,223` returned over Nym, and **`10,515` exit packets strictly to Nym gateway `:9001` + `validator.nymtech.net:443`** (`0` non-Nym clearnet packets; full audit JSON in [`evidence/airlock-escape-audit.json`](evidence/airlock-escape-audit.json)).
 
 ### 4. Drop-In EIP-1193 SDK (`viem` & `ethers v6`) & Agent One-Liner
 ```ts
@@ -127,16 +127,16 @@ DEADROP_TESTNET_PK=0x... node apps/cli/src/main.ts send --chain 97 --to 0x000000
 Run all commands from the **repository root**:
 
 ```bash
-# 1. Install & test @deadrop/nym-transport (70 tests across 8 files)
+# 1. Install & test @deadrop/nym-transport (72 tests across 8 files)
 (cd packages/nym-transport && npm install && npm run typecheck && npm test)
 
-# 2. Install & test @deadrop/cli (7 tests incl. deadrop proxy + live 3-phase bypass controls)
+# 2. Install & test @deadrop/cli (8 tests incl. deadrop proxy, opBNB 204 RO, Single-Account Multicall3)
 (cd apps/cli && npm install && npm run typecheck && npm test)
 node apps/cli/src/main.ts verify-bypass                  # Positive control (live Nym + real baseline)
 node apps/cli/src/main.ts verify-bypass --negative-live  # Real remote negative control (guard off -> CAUGHT_FAIL)
 node apps/cli/src/main.ts dual-check                     # Isolated Read + Broadcast dual-context check
 
-# 3. Install & test @deadrop/mcp (4 tests covering 5 zero-key dual-isolated MCP tools)
+# 3. Install & test @deadrop/mcp (5 tests covering 5 zero-key dual-isolated MCP tools + opBNB 204 RO)
 (cd apps/mcp && npm install && npm run typecheck && npm test)
 
 # 4. Install, build & audit the zero-external-asset web console (8 tests incl. dual-iframe /tunnel-frame.html)

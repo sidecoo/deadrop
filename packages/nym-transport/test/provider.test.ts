@@ -1,5 +1,13 @@
+import { encodeAbiParameters } from 'viem';
 import { afterEach, describe, expect, it } from 'vitest';
-import { MemoryRouteLog, createEgressPolicy, createNymProvider, createTunnelContext } from '../src/index.ts';
+import {
+  CHAIN_OPBNB,
+  MemoryRouteLog,
+  createEgressPolicy,
+  createNymProvider,
+  createTunnelContext,
+  readAccountPortfolioOverNym,
+} from '../src/index.ts';
 import type { NymTunnelContext } from '../src/index.ts';
 import { FakeBackend, json } from './helpers.ts';
 
@@ -35,6 +43,33 @@ describe('createNymProvider', () => {
     const { ctx, routeLog } = await setup('0x15eb');
     expect(await createNymProvider({ chainId: 5611, context: ctx }).request({ method: 'eth_chainId' })).toBe('0x15eb');
     expect(routeLog.entries[0]!.host).toBe('opbnb-testnet-rpc.bnbchain.org');
+  });
+  it('opBNB mainnet (204) is read-only over Nym and supports single-RTT BEP-20 Multicall3 portfolio reads', async () => {
+    const word = (v: bigint) => (`0x${v.toString(16).padStart(64, '0')}`) as `0x${string}`;
+    const mcResult = encodeAbiParameters(
+      [{ type: 'tuple[]', components: [{ name: 'success', type: 'bool' }, { name: 'returnData', type: 'bytes' }] }],
+      [[
+        { success: true, returnData: word(500_000_000_000_000_000n) },
+        { success: true, returnData: word(1_000_000_000_000_000_000n) },
+        { success: true, returnData: word(42_000_000_000_000_000_000n) },
+      ]],
+    );
+    const { ctx, backend, routeLog } = await setup('0xcc', { eth_blockNumber: '0x1234', eth_call: mcResult });
+    const p = createNymProvider({ chainId: CHAIN_OPBNB, context: ctx });
+    // Read-only enforcement: eth_sendRawTransaction refused with 4200 before touching network
+    await expect(p.request({ method: 'eth_sendRawTransaction', params: ['0x00'] })).rejects.toMatchObject({ code: 4200 });
+    expect(backend.calls).toHaveLength(0);
+
+    // Single-RTT Multicall3 read of native BNB + WBNB + USDT on opBNB Mainnet (204)
+    const portfolio = await readAccountPortfolioOverNym(p, {
+      chainId: CHAIN_OPBNB,
+      account: '0x1111111111111111111111111111111111111111',
+    });
+    expect(portfolio.chainId).toBe(204);
+    expect(portfolio.nativeBalanceFormatted).toBe('0.5');
+    expect(portfolio.tokens.map((t) => `${t.symbol}:${t.formatted}`)).toEqual(['WBNB:1', 'USDT:42']);
+    expect(portfolio.rpcRequestsUsed).toBe(1);
+    expect(routeLog.entries[0]!.host).toBe('opbnb-mainnet-rpc.bnbchain.org');
   });
   it('rejects an endpoint on the wrong chain', async () => {
     const { ctx } = await setup('0x38');

@@ -130,22 +130,29 @@
     "at": "2026-12-23T15:45:00Z"
   },
   {
+    "kind": "audit",
+    "chain": "docker-airlock-tcpdump",
+    "ref": "evidence/airlock-escape-audit.json",
+    "what": "Live OS-level container airlock & dual-namespace tcpdump 4.99.5 packet capture: 11/11 agent escape PASS (117 pkts, 0 clearnet IPv4/IPv6), 11/11 offline-signer PASS, live BSC 97 block #150385223 over Nym, and 10,515 exit pkts strictly to Nym gateway :9001 (4,758 pkts) + validator.nymtech.net:443 (346 pkts), 0 non-Nym clearnet packets",
+    "at": "2026-12-24T17:42:07Z"
+  },
+  {
     "kind": "test",
     "ref": "packages/nym-transport/test/privacy-hardening.test.ts",
-    "what": "@deadrop/nym-transport unit suite (70 tests across 8 files, incl. 2048B fixed-size padding, epoch-pinned pure-EOA k-anonymous decoy ring, Multicall3 strict guard, ethers v6, and dual-RPC split)",
-    "at": "2026-12-23T15:45:00Z"
+    "what": "@deadrop/nym-transport unit suite (72 tests across 8 files, incl. 2048B fixed-size padding, epoch-pinned pure-EOA k-anonymous decoy ring, Single-Account vs Cross-Account Multicall3 strict guard, opBNB Mainnet 204 RO + BEP-20 portfolio reads, ethers v6, and dual-RPC split)",
+    "at": "2026-12-24T17:43:00Z"
   },
   {
     "kind": "test",
     "ref": "apps/cli/test/proxy.test.ts",
-    "what": "@deadrop/cli suite (7 tests across 2 files, incl. deadrop proxy Read/Broadcast split, per-account Read lanes, --strict Multicall3/cross-account blocker, k-anon decoy ring, and 2048B padding)",
-    "at": "2026-12-23T15:45:00Z"
+    "what": "@deadrop/cli suite (8 tests across 2 files, incl. deadrop proxy Read/Broadcast split, per-account Read lanes, --strict Single-Account Multicall3 allow vs Cross-Account Multicall3 block, opBNB Mainnet 204 RO, k-anon decoy ring, and 2048B padding)",
+    "at": "2026-12-24T17:43:00Z"
   },
   {
     "kind": "test",
     "ref": "apps/mcp/test/mcp.test.ts",
-    "what": "@deadrop/mcp zero-key dual-channel isolated MCP server suite (4 tests covering MCP handshake, 5 tools, zero-key privateKey refusal, Multicall3 block, and 5-dimension isolation verification)",
-    "at": "2026-12-23T15:45:00Z"
+    "what": "@deadrop/mcp zero-key dual-channel isolated MCP server suite (5 tests covering MCP handshake, 5 tools, opBNB Mainnet 204 RO, Single-Account vs Cross-Account Multicall3, zero-key privateKey refusal, and 5-dimension isolation verification)",
+    "at": "2026-12-24T17:43:00Z"
   },
   {
     "kind": "test",

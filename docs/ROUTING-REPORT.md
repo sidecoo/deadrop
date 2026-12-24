@@ -28,8 +28,9 @@ Every outbound network flow in Deadrop is inventoried below. **Zero** applicatio
 | BSC Testnet Live Block Stream | `wss://bsc-testnet-rpc.publicnode.com:443` | `MixWebSocket` (`eth_subscribe("newHeads")`) | **NYM_MIXNET** | Read context only |
 | opBNB Testnet Read Context RPC (Chain 5611) | `https://opbnb-testnet-rpc.bnbchain.org:443` | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Read context (BNB Chain Official) |
 | opBNB Testnet Broadcast Context RPC (Chain 5611) | `https://opbnb-testnet-rpc.publicnode.com:443` (fallback `opbnb-testnet.drpc.org`) | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Broadcast context (**PublicNode — distinct operator from Read**); deploy, attest, dispatch & receipt polling |
-| BSC Mainnet Read-Only RPC (Chain 56) | `https://bsc-rpc.publicnode.com:443` | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Read-only context (`0` keys, `0` funds) |
-| Local Wallet Proxy / MCP Loopback (`deadrop proxy`) | `http://127.0.0.1:8545` (or `http://deadrop-exit:8545` inside `docker/airlock`) | Local HTTP JSON-RPC → OS-process Nym workers | **LOCAL_LOOPBACK → NYM_MIXNET** | Zero-modification wallet/agent ingress; enforces `--strict` Multicall3 & cross-account blocking before mixnet dispatch |
+| BSC Mainnet Read-Only RPC (Chain 56) | `https://bsc-rpc.publicnode.com:443` | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Read-only context (`0` keys, `0` funds; Single-Account `Multicall3` BEP-20 reads allowed, broadcasts hard-refused) |
+| opBNB Mainnet Read-Only RPC (Chain 204) | `https://opbnb-mainnet-rpc.bnbchain.org:443` (fallback `opbnb-rpc.publicnode.com`) | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Read-only context (`0` keys, `0` funds; Single-Account `Multicall3` BEP-20 reads allowed, broadcasts hard-refused) |
+| Local Wallet Proxy / MCP Loopback (`deadrop proxy`) | `http://127.0.0.1:8545` (or `http://deadrop-exit:8545` inside `docker/airlock`) | Local HTTP JSON-RPC → OS-process Nym workers | **LOCAL_LOOPBACK → NYM_MIXNET** | Zero-modification wallet/agent ingress; allows verified Single-Account `Multicall3` BEP-20 reads while hard-blocking Cross-Account `Multicall3`, cross-account batches, and mainnet broadcasts |
 | Read / Read-Only Tunnelled DNS | `https://9.9.9.10/dns-query` (**Quad9 Unfiltered**) | RFC 8484 DoH + native `mixDNS` over Nym | **NYM_MIXNET** | Non-Cloudflare, non-ECS, IP-literal TLS SAN verified |
 | Broadcast Tunnelled DNS | `https://94.140.14.140/dns-query` (**AdGuard Unfiltered**) | RFC 8484 DoH + native `mixDNS` over Nym | **NYM_MIXNET** | Independent DNS operator from Quad9 and Cloudflare Pages |
 | Exit Identity Echo | `https://api.ipify.org:443/?format=json` | `mixFetch` over Nym | **NYM_MIXNET** | Verifies exit IP, `/24` subnet, and validator `node_id` isolation |
@@ -116,11 +117,15 @@ Implemented in `packages/nym-transport/src/bypass-monitor.ts` (`net.client.socke
   - Live Nym WASM audit (`16,020 ms` setup, exit `91.226.227.195` `nym-node #3281`, NL) queried BSC 97 `#149379134`, opBNB 5611 `#235484958`, BSC 56 RO `#140251011`, `mixDNS → 104.20.24.117`, `MixWebSocket newHeads [149379194, 149379195]`, and wiped IndexedDB.
   - Unguarded `blob:` Worker CSP probe captured real violations: `connect-src -> https://csp-probe.invalid/rpc | connect-src -> wss://csp-probe.invalid/ws`.
 
-### Layer 3: Fail-Closed Role Separation + Optional OS Container Airlock (`docker/airlock/`)
+### Layer 3: Fail-Closed Role Separation + Live Verified OS Container Airlock (`docker/airlock/` + `evidence/airlock-escape-audit.json`)
 
 - Enforced in **both** `dapp` and `strict` modes: `read`/`readonly` hard-refuse `eth_sendRawTransaction`; `broadcast` hard-refuses `eth_getBalance`, `eth_getTransactionCount`, `eth_call`, `eth_getCode`, `eth_getStorageAt`, `eth_estimateGas`, and `eth_getLogs`.
-- `deadrop proxy --strict` and `@deadrop/mcp` additionally block Multicall3 (`0xcA11...CA11` & aggregation selectors), cross-account batches, and mixed read+broadcast batches.
-- For untrusted multi-language agents spawning native subprocesses (`curl`, Python, Go, raw UDP), `docker/airlock/` provides an OS-level zero-default-route container network (`internal: true` + `network_mode: none` offline signer) with `verify-escape.sh` (10 vectors + host `tcpdump` audit).
+- `deadrop proxy --strict` and `@deadrop/mcp` allow verified **single-account `Multicall3`** (`0xcA11...CA11`) BEP-20/native reads (collapsing multiple reads into 1 RTT on that account's isolated Read lane) while hard-blocking **cross-account `Multicall3`**, nested/unverified multicalls, cross-account batches, and mixed read+broadcast batches.
+- **Live Dual-Namespace `tcpdump 4.99.5` Airlock Capture (`evidence/airlock-escape-audit.json`, `2026-12-24T17:42:07Z`)**:
+  - `deadrop-airlock-agent` (`internal: true` bridge `172.20.0.0/16`, zero default route): **`11/11 PASS, 0 FAIL`** across curl/Python/Node/raw-TCP/raw-UDP/Docker-DNS/IPv6 vectors + **`117` packets captured** (`0` external IPv4/IPv6 clearnet egress packets).
+  - `deadrop-agent-offline` (`network_mode: none`): **`11/11 PASS, 0 FAIL`** (zero non-`lo` interfaces).
+  - **Live Nym RPC from zero-internet agent**: `eth_blockNumber` returned BSC Testnet block **`#150,385,223`** (`0x8f6b247`) over Nym; unverified Multicall3 refused with `-32010` (`strict_multicall_blocked`).
+  - `deadrop-airlock-exit` namespace (`10,515` packets captured during live RPC): external IPv4 destinations were strictly limited to Nym Entry Gateway `:9001` (`4,758` packets to `46.250.242.170:9001`) and declared bootstrap `validator.nymtech.net:443` (`346` packets to `92.39.63.14:443`), with **`0` non-Nym clearnet packets**.
 
 ---
 

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { assertExitIsolated, ipv4Subnet24, type ExitIdentity } from '../lib/nym-bridge.ts';
-import { DEPLOYMENT_PROOF } from '../data/captures.ts';
+import { DEPLOYMENT_PROOF, PQ_ATTESTATION_PROOF } from '../data/captures.ts';
 
 interface DualContextPanelProps {
   activeRole: 'read' | 'broadcast';
@@ -175,10 +175,10 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
         <div className="panel-header">
           <div>
             <h2 id="onchain-proof-heading" className="panel-title">
-              100% Nym-Routed Dual-Chain Proof — <code>DeadropEnvelope.sol</code> (Zero Clearnet RPCs)
+              100% Nym-Routed On-Chain Proof ({DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs) — <code>DeadropPQAttestor.sol</code> (BEP-736 <code>0x71</code>) &amp; <code>DeadropEnvelope.sol</code>
             </h2>
             <p className="panel-subtitle">
-              Balance checks, nonce/gas reads, contract deployment, <code>recordAttestation</code>, <code>dispatch</code>, and <strong>every transaction receipt poll</strong> ran strictly inside Nym mixnet tunnels (orchestrator sealed with <code>installNodeGuard()</code>). On-chain attestations store only salted <code>keccak256</code> exit commitments and a reproducible <code>reportHash</code> (no plaintext exit <code>node_id</code>s on-chain); salt &amp; canonical preimages are published in <code>live-dual-chain-deploy.json</code>.
+              All {DEPLOYMENT_PROOF.totalOnChainTxs} transactions across BSC Testnet (97 · Hooke) and opBNB Testnet (5611) — including the <strong>BEP-736 <code>0x71</code> ML-DSA-65 (NIST FIPS 204, 9,000 gas precompile)</strong> post-quantum attestation (3 distinct exit countries: <code>DE #{PQ_ATTESTATION_PROOF.readExit.nodeId}</code> / <code>CH #{PQ_ATTESTATION_PROOF.deployExit.nodeId}</code> / <code>AT #{PQ_ATTESTATION_PROOF.attestExit.nodeId}</code>) — ran 100% inside Nym mixnet tunnels with <strong>0 orchestrator clearnet RPCs</strong> and <strong>3× Sourcify <code>exact_match</code></strong>.
             </p>
           </div>
           <span className="badge badge--spend">Orchestrator Clearnet RPCs: 0</span>

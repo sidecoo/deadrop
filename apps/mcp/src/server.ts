@@ -1,6 +1,7 @@
 import { recoverTransactionAddress, type TransactionSerialized } from 'viem';
 import {
   CHAIN_BSC,
+  CHAIN_OPBNB,
   DEFAULT_PAD_BYTES,
   assertExitIsolated,
   defaultDohForRole,
@@ -21,7 +22,7 @@ export const MCP_SERVER_INFO = {
   version: '0.2.0',
 };
 
-const ALLOWED_READ_CHAINS = new Set([97, 5611, 56]);
+const ALLOWED_READ_CHAINS = new Set([97, 5611, 56, 204]);
 const ALLOWED_BROADCAST_CHAINS = new Set([97, 5611]);
 const ETH_ADDR_RE = /^0x[0-9a-fA-F]{40}$/;
 const HEX_DATA_RE = /^0x([0-9a-fA-F]{2})*$/;
@@ -52,7 +53,7 @@ export const DEADROP_MCP_TOOLS: readonly McpToolDefinition[] = [
       type: 'object',
       properties: {
         address: { type: 'string', description: '0x-prefixed 20-byte EVM address to query' },
-        chainId: { type: 'number', enum: [97, 5611, 56], default: 97 },
+        chainId: { type: 'number', enum: [97, 5611, 56, 204], default: 97 },
         includeNonce: { type: 'boolean', default: false },
         kAnon: { type: 'number', minimum: 0, maximum: 32, default: 8 },
       },
@@ -63,13 +64,13 @@ export const DEADROP_MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'deadrop_read_contract',
     description:
-      'Executes a read-only eth_call strictly through an account-partitioned Read Nym context. Refuses Multicall3 cross-account aggregation in strict mode and never accepts private keys.',
+      'Executes a read-only eth_call strictly through an account-partitioned Read Nym context. Allows verified single-account Multicall3 BEP-20 reads while hard-refusing cross-account Multicall3 aggregation in strict mode; never accepts private keys.',
     inputSchema: {
       type: 'object',
       properties: {
         to: { type: 'string', description: 'Target contract 0x address' },
         data: { type: 'string', description: '0x-prefixed ABI-encoded calldata (minimum 4-byte selector)' },
-        chainId: { type: 'number', enum: [97, 5611, 56], default: 97 },
+        chainId: { type: 'number', enum: [97, 5611, 56, 204], default: 97 },
         blockTag: { type: 'string', enum: ['latest', 'safe', 'finalized'], default: 'latest' },
       },
       required: ['to', 'data'],
@@ -98,7 +99,7 @@ export const DEADROP_MCP_TOOLS: readonly McpToolDefinition[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        chainId: { type: 'number', enum: [97, 5611, 56], default: 97 },
+        chainId: { type: 'number', enum: [97, 5611, 56, 204], default: 97 },
       },
       additionalProperties: false,
     },
@@ -413,10 +414,10 @@ export class DeadropMcpServer {
       const rawTx = String(rawArgs.rawTx ?? '');
       const chainId = Number(rawArgs.chainId ?? this.#defaultChainId);
       const waitForReceipt = Boolean(rawArgs.waitForReceipt ?? false);
-      if (chainId === CHAIN_BSC || !ALLOWED_BROADCAST_CHAINS.has(chainId)) {
+      if (chainId === CHAIN_BSC || chainId === CHAIN_OPBNB || !ALLOWED_BROADCAST_CHAINS.has(chainId)) {
         this.#counts.blockedCalls += 1;
         return formatToolResult(
-          { ok: false, error: `Broadcast refused on chainId ${chainId} (BSC Mainnet 56 is read-only; allowed: 97, 5611)` },
+          { ok: false, error: `Broadcast refused on chainId ${chainId} (BSC Mainnet 56 & opBNB Mainnet 204 are read-only; allowed: 97, 5611)` },
           true,
         );
       }

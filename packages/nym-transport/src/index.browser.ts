@@ -34,9 +34,25 @@ export {
   defaultRpcUrlsForRole,
   CHAIN_BSC,
   CHAIN_BSC_TESTNET,
+  CHAIN_OPBNB,
   CHAIN_OPBNB_TESTNET,
 } from './provider.ts';
 export type { NymProviderOptions } from './provider.ts';
+export {
+  BNB_STACK_TOKENS,
+  BNB_COMMON_SPENDERS,
+  encodeSingleAccountMulticall3Portfolio,
+  decodeSingleAccountMulticall3Portfolio,
+  readAccountPortfolioOverNym,
+} from './bnb-stack.ts';
+export type {
+  Bep20TokenInfo,
+  SpenderInfo,
+  PortfolioMulticallPlan,
+  TokenBalanceEntry,
+  TokenAllowanceEntry,
+  AccountPortfolioResult,
+} from './bnb-stack.ts';
 export {
   DEFAULT_PAD_BYTES,
   DEFAULT_EPOCH_DURATION_MS,

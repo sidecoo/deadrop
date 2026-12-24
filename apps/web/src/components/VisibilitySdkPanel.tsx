@@ -28,14 +28,32 @@ const blockNumber = await client.getBlockNumber();
 await readCtx.close(true);`;
 
 const ETHERS_SNIPPET = `import { BrowserProvider } from 'ethers';
-import { createTunnelContext, createNymProvider } from './packages/nym-transport/src/index.ts';
+import { createTunnelContext, createNymProvider, readAccountPortfolioOverNym } from './packages/nym-transport/src/index.ts';
 
-const readCtx = createTunnelContext({ role: 'read' });
+const readCtx = createTunnelContext({ role: 'read', padBytes: 2048 });
 await readCtx.ready();
 
+const nymProvider = createNymProvider({ chainId: 204, context: readCtx }); // opBNB Mainnet (204 RO)
 const provider = new BrowserProvider(createNymProvider({ chainId: 97, context: readCtx }));
 const blockNumber = await provider.getBlockNumber();
+// Single-account Multicall3 (native BNB + BEP-20 balances + allowances in 1 RTT)
+const portfolio = await readAccountPortfolioOverNym(nymProvider, {
+  chainId: 204,
+  account: '0x1996DF38B51d2976e6D10Eb0cB92b6C6a6426C45',
+  includeAllowances: true,
+});
 await readCtx.close(true);`;
+
+const PROXY_MCP_SNIPPET = `# 1. Zero-modification local wallet proxy (Noir Wallet / MetaMask / Rabby / cast)
+#    Allows single-account Multicall3 BEP-20 reads; hard-blocks cross-account Multicall3
+node apps/cli/src/main.ts proxy --port 8545 --chain 97 --strict --k-anon 8 --pad-bytes 2048
+
+# 2. Zero-key dual-channel MCP server for autonomous AI agents (5 tools, BSC 97/56 + opBNB 5611/204 RO)
+DEADROP_CHAIN_ID=97 DEADROP_PAD_BYTES=2048 node apps/mcp/src/main.ts
+
+# 3. Optional Tier-3 OS Container Airlock (zero default route + verified tcpdump 0 clearnet egress)
+docker compose -f docker/airlock/docker-compose.airlock.yml up -d --build
+docker exec deadrop-airlock-agent /usr/local/bin/verify-escape.sh`;
 
 export function VisibilitySdkPanel() {
   const [selectedFact, setSelectedFact] = useState<{ fact: VisibilityFact; actor: string } | null>(null);
@@ -61,10 +79,10 @@ export function VisibilitySdkPanel() {
               Drop-In EIP-1193 Provider — Works With Both <code>viem</code> &amp; <code>ethers v6</code>
             </h2>
             <p className="panel-subtitle">
-              <code>@deadrop/nym-transport</code> exposes a standard EIP-1193 <code>request(&#123; method, params &#125;)</code> provider supporting BSC Testnet (97), opBNB Testnet (5611), and BSC Mainnet (56 read-only) with zero direct clearnet fallback.
+              <code>@deadrop/nym-transport</code> exposes a standard EIP-1193 <code>request(&#123; method, params &#125;)</code> provider supporting BSC Testnet (97), opBNB Testnet (5611), BSC Mainnet (56 RO), and <strong>opBNB Mainnet (204 RO)</strong> with Single-Account <code>Multicall3</code> BEP-20 portfolio reads and zero direct clearnet fallback.
             </p>
           </div>
-          <span className="badge badge--deposit">65 Unit Tests + Ethers v6 Verified</span>
+          <span className="badge badge--deposit">105 Tests · Ethers v6 + Proxy + MCP + Foundry</span>
         </div>
 
         <div className="grid-2">
@@ -76,10 +94,17 @@ export function VisibilitySdkPanel() {
           </div>
           <div>
             <h3 className="panel-title" style={{ marginBottom: '0.5rem' }}>
-              ethers v6 Integration
+              ethers v6 + opBNB (204 RO) Single-RTT Multicall3
             </h3>
             <pre className="code-block">{ETHERS_SNIPPET}</pre>
           </div>
+        </div>
+
+        <div style={{ marginTop: '1rem' }}>
+          <h3 className="panel-title" style={{ marginBottom: '0.5rem' }}>
+            Drop-In Wallet Proxy (<code>deadrop proxy</code>), Zero-Key MCP (<code>@deadrop/mcp</code>) &amp; OS Airlock
+          </h3>
+          <pre className="code-block">{PROXY_MCP_SNIPPET}</pre>
         </div>
       </section>
 

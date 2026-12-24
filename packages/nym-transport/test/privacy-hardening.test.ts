@@ -1,12 +1,18 @@
+import { encodeAbiParameters, encodeFunctionData, parseAbi } from 'viem';
 import { describe, expect, it } from 'vitest';
 import {
+  BNB_COMMON_SPENDERS,
+  BNB_STACK_TOKENS,
+  CHAIN_OPBNB,
   DEFAULT_PAD_BYTES,
   MULTICALL3_ADDRESS,
   MemoryRouteLog,
   assertStrictLinkagePolicy,
   createEgressPolicy,
   createTunnelContext,
+  decodeSingleAccountMulticall3Portfolio,
   deriveEpochDecoyAddresses,
+  encodeSingleAccountMulticall3Portfolio,
   evaluateStrictLinkagePolicy,
   executeDecoyRead,
   getEpochIndex,
@@ -193,5 +199,103 @@ describe('N1 Privacy Hardening: 2048B Padding, Epoch-Pinned Decoy Rings, and Str
       ALICE,
     );
     expect(okAccounts).toEqual([ALICE]);
+  });
+
+  it('allows single-account Multicall3 BEP-20 portfolio reads in --strict mode while hard-blocking cross-account and nested Multicall3', () => {
+    const tokens = BNB_STACK_TOKENS[CHAIN_OPBNB]!;
+    const spenders = BNB_COMMON_SPENDERS[CHAIN_OPBNB]!;
+
+    // 1. Single-account Multicall3 (native BNB + BEP-20 balances + allowances for ALICE only) -> ALLOWED in 1 RTT!
+    const singlePlan = encodeSingleAccountMulticall3Portfolio({
+      account: ALICE as `0x${string}`,
+      tokens,
+      spenders,
+    });
+    expect(singlePlan.subcallCount).toBe(1 + tokens.length + tokens.length * spenders.length);
+    const singleInfo = inspectRpcAccountLinkage('eth_call', [{ to: singlePlan.to, data: singlePlan.data }, 'latest']);
+    expect(singleInfo.isMulticall).toBe(true);
+    expect(singleInfo.multicallUnverified).toBe(false);
+    expect(singleInfo.accounts).toEqual([ALICE]);
+
+    const singleVerdict = evaluateStrictLinkagePolicy(
+      [{ method: 'eth_call', params: [{ to: singlePlan.to, data: singlePlan.data }, 'latest'] }],
+      ALICE,
+    );
+    expect(singleVerdict.allowed).toBe(true);
+    expect(singleVerdict.accounts).toEqual([ALICE]);
+
+    // Same single-account Multicall3 rejected on BOB's pinned lane
+    const wrongLane = evaluateStrictLinkagePolicy(
+      [{ method: 'eth_call', params: [{ to: singlePlan.to, data: singlePlan.data }, 'latest'] }],
+      BOB,
+    );
+    expect(wrongLane.allowed).toBe(false);
+    expect(wrongLane.code).toBe('cross_account_lane');
+
+    // 2. Cross-account Multicall3 (ALICE + BOB balanceOf inside one aggregate3) -> HARD-BLOCKED!
+    const mcAbi = parseAbi([
+      'function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[] returnData)',
+      'function balanceOf(address owner) view returns (uint256)',
+    ]);
+    const crossData = encodeFunctionData({
+      abi: mcAbi,
+      functionName: 'aggregate3',
+      args: [
+        [
+          {
+            target: tokens[0]!.address,
+            allowFailure: true,
+            callData: encodeFunctionData({ abi: mcAbi, functionName: 'balanceOf', args: [ALICE as `0x${string}`] }),
+          },
+          {
+            target: tokens[0]!.address,
+            allowFailure: true,
+            callData: encodeFunctionData({ abi: mcAbi, functionName: 'balanceOf', args: [BOB as `0x${string}`] }),
+          },
+        ],
+      ],
+    });
+    const crossVerdict = evaluateStrictLinkagePolicy([
+      { method: 'eth_call', params: [{ to: MULTICALL3_ADDRESS, data: crossData }, 'latest'] },
+    ]);
+    expect(crossVerdict.allowed).toBe(false);
+    expect(crossVerdict.code).toBe('strict_multicall_blocked');
+    expect(crossVerdict.accounts).toHaveLength(2);
+
+    // 3. Nested Multicall3 or unknown sub-call selector -> HARD-BLOCKED fail-closed!
+    const nestedData = encodeFunctionData({
+      abi: mcAbi,
+      functionName: 'aggregate3',
+      args: [[{ target: MULTICALL3_ADDRESS as `0x${string}`, allowFailure: true, callData: singlePlan.data }]],
+    });
+    const nestedVerdict = evaluateStrictLinkagePolicy([
+      { method: 'eth_call', params: [{ to: MULTICALL3_ADDRESS, data: nestedData }, 'latest'] },
+    ]);
+    expect(nestedVerdict.allowed).toBe(false);
+    expect(nestedVerdict.code).toBe('strict_multicall_blocked');
+
+    // 4. Decode portfolio return data cleanly
+    const word = (v: bigint) => (`0x${v.toString(16).padStart(64, '0')}`) as `0x${string}`;
+    const fakeResults = [
+      { success: true, returnData: word(1_500_000_000_000_000_000n) }, // 1.5 BNB
+      { success: true, returnData: word(2_000_000_000_000_000_000n) }, // 2 WBNB
+      { success: true, returnData: word(250_000_000_000_000_000_000n) }, // 250 USDT
+      ...spenders.flatMap(() => tokens.map(() => ({ success: true, returnData: word(0n) }))),
+    ];
+    const encodedReturn = encodeAbiParameters(
+      [{ type: 'tuple[]', components: [{ name: 'success', type: 'bool' }, { name: 'returnData', type: 'bytes' }] }],
+      [fakeResults],
+    );
+    const decoded = decodeSingleAccountMulticall3Portfolio({
+      chainId: CHAIN_OPBNB,
+      account: ALICE,
+      rawResult: encodedReturn,
+      plan: singlePlan,
+    });
+    expect(decoded.rpcRequestsUsed).toBe(1);
+    expect(decoded.nativeBalanceFormatted).toBe('1.5');
+    expect(decoded.tokens[0]?.formatted).toBe('2');
+    expect(decoded.tokens[1]?.formatted).toBe('250');
+    expect(decoded.allowances).toHaveLength(tokens.length * spenders.length);
   });
 });

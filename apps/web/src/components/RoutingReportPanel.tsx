@@ -1,5 +1,6 @@
 import { useState, type KeyboardEvent } from 'react';
 import {
+  AIRLOCK_AUDIT,
   BENCHMARK_SUMMARY,
   BYPASS_3PHASE,
   CONSIDERED_NOT_DONE,
@@ -7,6 +8,7 @@ import {
   DIRECT_BASELINES,
   LIVE_WORKFLOWS,
   OUTBOUND_FLOWS,
+  PQ_ATTESTATION_PROOF,
   SOURCE_IP_PROOF,
 } from '../data/captures.ts';
 
@@ -15,8 +17,8 @@ type ReportTab = 'part1' | 'part2' | 'part3' | 'part4' | 'tradeoffs';
 const TABS: ReadonlyArray<{ id: ReportTab; label: string }> = [
   { id: 'part1', label: 'Part 1 · Outbound Flows' },
   { id: 'part2', label: 'Part 2 · Source IP & Echo Proof' },
-  { id: 'part3', label: 'Part 3 · 3-Layer Bypass Checks' },
-  { id: 'part4', label: 'Part 4 · 4 Workflows & 20-Run Bench' },
+  { id: 'part3', label: 'Part 3 · Bypass & Airlock tcpdump' },
+  { id: 'part4', label: 'Part 4 · 5 Workflows & 20-Run Bench' },
   { id: 'tradeoffs', label: 'Considered & Intentionally Not Done' },
 ];
 
@@ -156,6 +158,39 @@ export function RoutingReportPanel() {
                       {DEPLOYMENT_PROOF.broadcastDoh} · {DEPLOYMENT_PROOF.broadcastRpcOperators['5611']}
                     </td>
                   </tr>
+                  <tr>
+                    <th>BEP-736 0x71 PQ Read &amp; Preflight</th>
+                    <td className="mono">{PQ_ATTESTATION_PROOF.readExit.ip}</td>
+                    <td className="mono">{PQ_ATTESTATION_PROOF.readExit.subnet24}</td>
+                    <td className="mono">
+                      nym-node #{PQ_ATTESTATION_PROOF.readExit.nodeId} ({PQ_ATTESTATION_PROOF.readExit.location})
+                    </td>
+                    <td className="mono">
+                      {DEPLOYMENT_PROOF.readDoh} · {DEPLOYMENT_PROOF.readRpcOperators['97']}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>BEP-736 0x71 PQ Deploy (DeadropPQAttestor)</th>
+                    <td className="mono">{PQ_ATTESTATION_PROOF.deployExit.ip}</td>
+                    <td className="mono">{PQ_ATTESTATION_PROOF.deployExit.subnet24}</td>
+                    <td className="mono">
+                      nym-node #{PQ_ATTESTATION_PROOF.deployExit.nodeId} ({PQ_ATTESTATION_PROOF.deployExit.location})
+                    </td>
+                    <td className="mono">
+                      {DEPLOYMENT_PROOF.broadcastDoh} · {DEPLOYMENT_PROOF.broadcastRpcOperators['97']}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>BEP-736 0x71 ML-DSA-65 attestPostQuantum</th>
+                    <td className="mono">{PQ_ATTESTATION_PROOF.attestExit.ip}</td>
+                    <td className="mono">{PQ_ATTESTATION_PROOF.attestExit.subnet24}</td>
+                    <td className="mono">
+                      nym-node #{PQ_ATTESTATION_PROOF.attestExit.nodeId} ({PQ_ATTESTATION_PROOF.attestExit.location})
+                    </td>
+                    <td className="mono">
+                      {DEPLOYMENT_PROOF.broadcastDoh} · {DEPLOYMENT_PROOF.broadcastRpcOperators['97']}
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -211,6 +246,13 @@ export function RoutingReportPanel() {
                   <dd>Distinct DoH + distinct RPC operators</dd>
                 </dl>
               </div>
+            </div>
+
+            <div className="callout callout--deposit" style={{ marginTop: '0.85rem' }}>
+              <strong>Layer 4 · Live OS Container Airlock &amp; Dual-Namespace <code>tcpdump</code> Proof (<code>evidence/airlock-escape-audit.json</code>):</strong>{' '}
+              Executed in isolated Docker containers (<code>internal: true</code> bridge, zero default route + <code>network_mode: none</code> offline signer).{' '}
+              <strong>Agent escape suite</strong>: {AIRLOCK_AUDIT.agentEscapeAudit.passed}/11 PASS ({AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} packets captured by <code>tcpdump 4.99.5</code>, <strong>0 external IPv4/IPv6 clearnet packets</strong>).{' '}
+              <strong>Exit gateway capture</strong>: {AIRLOCK_AUDIT.packetCapture.exitNamespace.totalPacketsCaptured.toLocaleString()} packets captured during live BSC Testnet <code>eth_blockNumber</code> (<code>#{AIRLOCK_AUDIT.liveNymRpcFromAirlockedAgent.blockNumber?.toLocaleString()}</code>) — external destinations strictly limited to Nym Entry Gateway <code>:9001</code> ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['9001']} pkts) and declared bootstrap <code>validator.nymtech.net:443</code> ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['443']} pkts), with <strong>0 non-Nym clearnet packets</strong>.
             </div>
 
             <div className="callout">

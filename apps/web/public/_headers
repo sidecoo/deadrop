@@ -8,6 +8,14 @@
   Cross-Origin-Opener-Policy: same-origin-allow-popups
   Cross-Origin-Resource-Policy: same-origin
 
+/tunnel-frame
+  ! Content-Security-Policy
+  ! X-Frame-Options
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'; connect-src 'self' https://validator.nymtech.net wss://*:9001;
+  X-Frame-Options: SAMEORIGIN
+
 /tunnel-frame.html
+  ! Content-Security-Policy
+  ! X-Frame-Options
   Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' data:; font-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'; form-action 'self'; connect-src 'self' https://validator.nymtech.net wss://*:9001;
   X-Frame-Options: SAMEORIGIN

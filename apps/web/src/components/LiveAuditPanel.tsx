@@ -17,7 +17,7 @@ import {
   type LiveBrowserAuditResult,
   type PlantedPolicyProbe,
 } from '../lib/nym-bridge.ts';
-import { BENCHMARK_SUMMARY, BYPASS_3PHASE, DEPLOYMENT_PROOF } from '../data/captures.ts';
+import { AIRLOCK_AUDIT, BENCHMARK_SUMMARY, BYPASS_3PHASE, DEPLOYMENT_PROOF, PQ_ATTESTATION_PROOF } from '../data/captures.ts';
 
 interface LiveAuditPanelProps {
   onAuditComplete?: (res: LiveBrowserAuditResult) => void;
@@ -159,32 +159,118 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
       {/* KPI Overview Strip */}
       <section className="grid-4" aria-label="Verified network privacy metrics">
         <div className="kpi-card">
-          <span className="kpi-label">20-Run Dual-DoH Benchmark</span>
+          <span className="kpi-label">100% Nym On-Chain Proof</span>
           <span className="kpi-value kpi-value--deposit">
+            {DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs
+          </span>
+          <span className="kpi-note">
+            BSC 97 + opBNB 5611 · 3× Sourcify exact_match · 0 clearnet RPCs
+          </span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">BEP-736 0x71 Post-Quantum</span>
+          <span className="kpi-value kpi-value--spend">ML-DSA-65 Live</span>
+          <span className="kpi-note">
+            9k gas precompile · DE/CH/AT exits · 100% Nym
+          </span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">OS Airlock + 3-Phase Bypass</span>
+          <span className="kpi-value kpi-value--deposit">
+            {AIRLOCK_AUDIT.agentEscapeAudit.passed}/11 · 0 Leaks
+          </span>
+          <span className="kpi-note">
+            tcpdump: {AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} agent pkts (0 clearnet) · Node {BYPASS_3PHASE.positiveVerdict} / {BYPASS_3PHASE.negativeLiveResult}
+          </span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">20-Run Bench &amp; BNB Stack</span>
+          <span className="kpi-value">
             {BENCHMARK_SUMMARY.succeeded}/{BENCHMARK_SUMMARY.totalRuns} ({BENCHMARK_SUMMARY.successRatePct}%)
           </span>
           <span className="kpi-note">
-            {BENCHMARK_SUMMARY.distinctExitIps} distinct exits · {BENCHMARK_SUMMARY.distinctSubnets24} /24 subnets
+            BSC 97/56 + opBNB 5611/204 RO · Single-Acct Multicall3 · Proxy &amp; MCP
           </span>
         </div>
-        <div className="kpi-card">
-          <span className="kpi-label">3-Phase Node Bypass Check</span>
-          <span className="kpi-value kpi-value--deposit">{BYPASS_3PHASE.positiveVerdict}</span>
-          <span className="kpi-note">
-            0 bypass hosts · Live negative control: {BYPASS_3PHASE.negativeLiveResult}
-          </span>
+      </section>
+
+      {/* Verified v4 Highlights: BEP-736 0x71 PQ + OS Airlock tcpdump + Proxy/MCP */}
+      <section className="panel" aria-labelledby="v4-highlights-heading">
+        <div className="panel-header">
+          <div>
+            <h2 id="v4-highlights-heading" className="panel-title">
+              Verified Nym Network-Privacy Proofs — BEP-736 <code>0x71</code> PQ, OS Airlock <code>tcpdump</code>, <code>deadrop proxy</code> &amp; <code>@deadrop/mcp</code>
+            </h2>
+            <p className="panel-subtitle">
+              All {DEPLOYMENT_PROOF.totalOnChainTxs} live BNB Chain &amp; opBNB transactions, kernel-level container packet captures, and 4-part Nym Routing Report measurements are reproducible from committed artifacts. Deadrop protects network-layer metadata (IP, DNS, timing, RPC/account linkage); on-chain address privacy is explicitly out of scope per Nym track rules.
+            </p>
+          </div>
+          <span className="badge badge--deposit">0 Clearnet RPCs · 0 External CDNs</span>
         </div>
-        <div className="kpi-card">
-          <span className="kpi-label">100% Nym Dual-Chain Proof</span>
-          <span className="kpi-value kpi-value--spend">{DEPLOYMENT_PROOF.chains.length} Chains</span>
-          <span className="kpi-note">
-            {DEPLOYMENT_PROOF.totalOnChainTxs} txs · 0 clearnet RPCs · Sourcify exact_match
-          </span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Browser Enforcement</span>
-          <span className="kpi-value">7 Vectors + CSP</span>
-          <span className="kpi-note">wss://*:9001 pinned · 0 external CDNs</span>
+
+        <div className="grid-2">
+          <div className="ctx-card ctx-card--spend">
+            <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+              <strong>BEP-736 <code>0x71</code> ML-DSA-65 Attestation over 100% Nym</strong>
+              <a
+                href={PQ_ATTESTATION_PROOF.sourcifyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="badge badge--deposit"
+              >
+                Sourcify exact_match #{PQ_ATTESTATION_PROOF.sourcifyMatchId} ↗
+              </a>
+            </div>
+            <dl className="kv-list">
+              <dt>Contract (BSC 97)</dt>
+              <dd className="mono">{PQ_ATTESTATION_PROOF.contractAddress}</dd>
+              <dt>Precompile</dt>
+              <dd className="mono">
+                0x71 · {PQ_ATTESTATION_PROOF.algorithm} · {PQ_ATTESTATION_PROOF.fixedVerificationGas.toLocaleString()} gas ({PQ_ATTESTATION_PROOF.publicKeyBytes}B pk + {PQ_ATTESTATION_PROOF.signatureBytes}B sig)
+              </dd>
+              <dt>3-Country Exits</dt>
+              <dd className="mono">
+                Read DE #{PQ_ATTESTATION_PROOF.readExit.nodeId} · Deploy CH #{PQ_ATTESTATION_PROOF.deployExit.nodeId} · Attest AT #{PQ_ATTESTATION_PROOF.attestExit.nodeId}
+              </dd>
+              <dt>Live Txs</dt>
+              <dd className="mono">
+                <a href={PQ_ATTESTATION_PROOF.deployExplorerUrl} target="_blank" rel="noopener noreferrer">
+                  Deploy #{PQ_ATTESTATION_PROOF.deployBlock} ↗
+                </a>{' '}
+                ·{' '}
+                <a href={PQ_ATTESTATION_PROOF.attestExplorerUrl} target="_blank" rel="noopener noreferrer">
+                  attestPostQuantum #{PQ_ATTESTATION_PROOF.attestBlock} ({PQ_ATTESTATION_PROOF.attestGas} gas) ↗
+                </a>
+              </dd>
+            </dl>
+          </div>
+
+          <div className="ctx-card ctx-card--deposit">
+            <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+              <strong>OS Container Airlock <code>tcpdump</code> + Drop-In Proxy / MCP</strong>
+              <span className="badge badge--deposit">
+                Agent {AIRLOCK_AUDIT.agentEscapeAudit.passed}/11 · Offline {AIRLOCK_AUDIT.offlineSignerAudit.passed}/11
+              </span>
+            </div>
+            <dl className="kv-list">
+              <dt>Agent Packet Capture</dt>
+              <dd className="mono">
+                {AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} pkts captured · <strong>0 clearnet IPv4/IPv6 egress</strong> (internal: true bridge, no default route)
+              </dd>
+              <dt>Exit Packet Capture</dt>
+              <dd className="mono">
+                {AIRLOCK_AUDIT.packetCapture.exitNamespace.totalPacketsCaptured.toLocaleString()} pkts · ONLY Nym gateway :9001 ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['9001']} pkts) + validator.nymtech.net:443 ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['443']} pkts)
+              </dd>
+              <dt>Live Airlock RPC</dt>
+              <dd className="mono">
+                BSC 97 block #{AIRLOCK_AUDIT.liveNymRpcFromAirlockedAgent.blockNumber?.toLocaleString()} returned over Nym · cross-acct Multicall3 blocked (-32010)
+              </dd>
+              <dt>Drop-In Stack</dt>
+              <dd className="mono">
+                <code>deadrop proxy</code> (127.0.0.1:8545) · <code>@deadrop/mcp</code> (5 tools, 0 keys) · Single-Acct Multicall3 + opBNB 204 RO
+              </dd>
+            </dl>
+          </div>
         </div>
       </section>
 
@@ -371,7 +457,7 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
               Live In-Browser Nym Mixnet Audit (Real WASM · Real BNB Chain RPC · Zero Direct RPC / DNS)
             </h2>
             <p className="panel-subtitle">
-              Page load emits <strong>zero</strong> external network requests. Clicking <strong>Run Live Nym Audit</strong> boots an ephemeral <code>@nymproject/mix-tunnel</code> WASM context with explicit cover traffic &amp; Poisson sending, attributes the exit node, queries BSC Testnet (97), opBNB Testnet (5611), and BSC Mainnet (56 read-only), runs native <code>mixDNS</code> and <code>MixWebSocket newHeads</code>, verifies CSP inside a <code>blob:</code> Worker, and verifies IndexedDB wipe via <code>indexedDB.databases()</code>.
+              Page load emits <strong>zero</strong> external network requests. Clicking <strong>Run Live Nym Audit</strong> boots an ephemeral <code>@nymproject/mix-tunnel</code> WASM context with explicit cover traffic &amp; Poisson sending, attributes the exit node, queries BSC Testnet (97), opBNB Testnet (5611), BSC Mainnet (56 RO), and <strong>opBNB Mainnet (204 RO)</strong>, runs native <code>mixDNS</code> and <code>MixWebSocket newHeads</code>, verifies CSP inside a <code>blob:</code> Worker, and verifies IndexedDB wipe via <code>indexedDB.databases()</code>.
             </p>
           </div>
           <div className="btn-row">
@@ -479,6 +565,12 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
                 <dd className="mono">
                   {auditResult.chains.bscMainnet56ReadOnly
                     ? `block #${auditResult.chains.bscMainnet56ReadOnly.blockNumber} (${auditResult.chains.bscMainnet56ReadOnly.ms} ms)`
+                    : 'n/a'}
+                </dd>
+                <dt>opBNB Mainnet (204 RO)</dt>
+                <dd className="mono">
+                  {auditResult.chains.opBnbMainnet204ReadOnly
+                    ? `block #${auditResult.chains.opBnbMainnet204ReadOnly.blockNumber} (${auditResult.chains.opBnbMainnet204ReadOnly.ms} ms)`
                     : 'n/a'}
                 </dd>
                 <dt>mixDNS</dt>

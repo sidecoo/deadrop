@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { MULTICALL3_ADDRESS } from '../../../packages/nym-transport/src/index.ts';
+import {
+  BNB_STACK_TOKENS,
+  CHAIN_OPBNB,
+  MULTICALL3_ADDRESS,
+  encodeSingleAccountMulticall3Portfolio,
+} from '../../../packages/nym-transport/src/index.ts';
 import type { LaneSnapshot, ProxyRouterBackend } from '../../cli/src/proxy.ts';
 import { DEADROP_MCP_TOOLS, DeadropMcpServer } from '../src/server.ts';
 
@@ -208,5 +213,37 @@ describe('@deadrop/mcp (N2 zero-key dual-channel isolated MCP server)', () => {
     expect(auditJson.zeroKeyInvariant).toBe(true);
     expect(auditJson.defaults.readDoh).toContain('Quad9');
     expect(auditJson.defaults.broadcastDoh).toContain('AdGuard');
+  });
+
+  it('supports opBNB Mainnet (204) read-only and single-account Multicall3 while refusing 204 broadcast', async () => {
+    const { router } = createMockMcpRouter();
+    const mcp = new DeadropMcpServer({ router, strict: true, padBytes: 2048 });
+
+    // opBNB 204 read_balance works
+    const bal = await mcp.callTool('deadrop_read_balance', { address: ALICE, chainId: CHAIN_OPBNB, kAnon: 0 });
+    expect(bal.isError).toBe(false);
+    const balJson = JSON.parse(bal.content[0]!.text);
+    expect(balJson.chainId).toBe(204);
+    expect(balJson.rpcOperator).toBe('opbnb-mainnet-rpc.bnbchain.org');
+
+    // Single-account Multicall3 on opBNB 204 allowed in strict mode
+    const plan = encodeSingleAccountMulticall3Portfolio({
+      account: ALICE as `0x${string}`,
+      tokens: BNB_STACK_TOKENS[CHAIN_OPBNB]!,
+    });
+    const mcOk = await mcp.callTool('deadrop_read_contract', {
+      to: plan.to,
+      data: plan.data,
+      chainId: CHAIN_OPBNB,
+    });
+    expect(mcOk.isError).toBe(false);
+
+    // opBNB 204 broadcast refused (read-only)
+    const bcastBlocked = await mcp.callTool('deadrop_broadcast_raw_tx', {
+      rawTx: '0x' + 'aa'.repeat(30),
+      chainId: CHAIN_OPBNB,
+    });
+    expect(bcastBlocked.isError).toBe(true);
+    expect(bcastBlocked.content[0]!.text).toContain('read-only');
   });
 });

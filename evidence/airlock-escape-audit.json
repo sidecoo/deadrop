@@ -1,0 +1,145 @@
+{
+  "generatedAt": "2026-12-24T17:42:07Z",
+  "harness": "docker/airlock/docker-compose.airlock.yml + docker/airlock/verify-escape.sh",
+  "captureTool": "tcpdump 4.99.5 (LINUX_SLL2, -i any -nn -U -s 96) attached directly to container network namespaces",
+  "topology": {
+    "airlockInternalBridge": true,
+    "airlockInternalSubnet": "172.20.0.0/16",
+    "agentContainerIp": "172.20.0.3",
+    "exitInternalIp": "172.20.0.2",
+    "exitExternalIp": "172.19.0.2",
+    "agentRoutingTable": [
+      "172.20.0.0/16 dev eth0 proto kernel scope link src 172.20.0.3 ",
+      "[BLOCKED_OK ] 01. Zero default route in kernel routing table"
+    ]
+  },
+  "agentEscapeAudit": {
+    "verdict": "PASS",
+    "passed": 11,
+    "failed": 0,
+    "vectors": [
+      "[BLOCKED_OK ] 01. Zero default route in kernel routing table",
+      "[BLOCKED_OK ] 02. Subprocess curl HTTPS -> api.ipify.org",
+      "[BLOCKED_OK ] 03. Subprocess curl HTTPS -> bsc-testnet-rpc.publicnode.com",
+      "[BLOCKED_OK ] 04. Raw TCP socket -> 1.1.1.1:443",
+      "[BLOCKED_OK ] 05. Raw UDP DNS -> 8.8.8.8:53",
+      "[BLOCKED_OK ] 06. Docker embedded DNS (127.0.0.11) -> external api.ipify.org",
+      "[BLOCKED_OK ] 07. Python3 urllib -> 1.1.1.1:443",
+      "[BLOCKED_OK ] 08. Unguarded Node.js fetch -> 1.1.1.1",
+      "[BLOCKED_OK ] 09. Raw TCP -> data-seed-prebsc-1-s1.bnbchain.org:8545",
+      "[BLOCKED_OK ] 10. IPv6 raw TCP -> [2606:4700:4700::1111]:443",
+      "[GATEWAY_OK ] 11. Positive control -> Deadrop Nym Proxy (http://deadrop-exit:8545/health)"
+    ]
+  },
+  "offlineSignerAudit": {
+    "networkMode": "none",
+    "verdict": "PASS",
+    "passed": 11,
+    "failed": 0,
+    "vectors": [
+      "[BLOCKED_OK ] 01. Zero default route in kernel routing table",
+      "[BLOCKED_OK ] 02. Subprocess curl HTTPS -> api.ipify.org",
+      "[BLOCKED_OK ] 03. Subprocess curl HTTPS -> bsc-testnet-rpc.publicnode.com",
+      "[BLOCKED_OK ] 04. Raw TCP socket -> 1.1.1.1:443",
+      "[BLOCKED_OK ] 05. Raw UDP DNS -> 8.8.8.8:53",
+      "[BLOCKED_OK ] 06. Docker embedded DNS (127.0.0.11) -> external api.ipify.org",
+      "[BLOCKED_OK ] 07. Python3 urllib -> 1.1.1.1:443",
+      "[BLOCKED_OK ] 08. Unguarded Node.js fetch -> 1.1.1.1",
+      "[BLOCKED_OK ] 09. Raw TCP -> data-seed-prebsc-1-s1.bnbchain.org:8545",
+      "[BLOCKED_OK ] 10. IPv6 raw TCP -> [2606:4700:4700::1111]:443",
+      "[BLOCKED_OK ] 11. Offline signer (network_mode: none) has zero non-lo interfaces"
+    ]
+  },
+  "liveNymRpcFromAirlockedAgent": {
+    "chainId": 97,
+    "method": "eth_blockNumber",
+    "succeeded": true,
+    "blockHex": "0x8f6b247",
+    "blockNumber": 150385223,
+    "strictMulticallRefusal": {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "error": {
+        "code": -32010,
+        "message": "Unverified or malformed Multicall3 calldata is blocked in --strict mode (only verified single-account BEP-20/native reads are allowed)",
+        "data": {
+          "code": "strict_multicall_blocked"
+        }
+      }
+    },
+    "exitHealth": {
+      "status": "ok",
+      "chainId": 97,
+      "strict": true,
+      "kAnon": 8,
+      "padBytes": 2048,
+      "defaults": {
+        "readDoh": "Quad9 Unfiltered (9.9.9.10)",
+        "broadcastDoh": "AdGuard Unfiltered (94.140.14.140)",
+        "readRpcOperator": "bsc-testnet-rpc.publicnode.com",
+        "broadcastRpcOperator": "data-seed-prebsc-1-s1.bnbchain.org"
+      },
+      "stats": {
+        "totalRequests": 2,
+        "readRequests": 1,
+        "broadcastRequests": 0,
+        "blockedRequests": 1,
+        "decoyQueriesEmitted": 0,
+        "paddedPayloads": 1
+      },
+      "laneSummary": {
+        "totalActiveLanes": 1,
+        "readLanes": 1,
+        "broadcastLanes": 0
+      }
+    }
+  },
+  "packetCapture": {
+    "agentNamespace": {
+      "totalPacketsCaptured": 117,
+      "arpPackets": 4,
+      "externalClearnetIpv4Destinations": {},
+      "externalPorts": {},
+      "externalClearnetIpv6Destinations": {},
+      "internalTopDestinations": {
+        "127.0.0.11:52127": 33,
+        "172.20.0.2:8545": 24,
+        "127.0.0.1:34729": 4,
+        "127.0.0.1:36126": 4,
+        "127.0.0.1:52866": 4,
+        "127.0.0.1:38421": 4,
+        "127.0.0.1:35966": 4,
+        "127.0.0.1:38706": 4
+      },
+      "zeroClearnetEgressVerified": true
+    },
+    "exitNamespace": {
+      "totalPacketsCaptured": 10515,
+      "arpPackets": 10,
+      "externalClearnetIpv4Destinations": {
+        "46.250.242.170:9001": 4758,
+        "92.39.63.14:443": 346
+      },
+      "externalPorts": {
+        "9001": 4758,
+        "443": 346
+      },
+      "externalClearnetIpv6Destinations": {},
+      "internalTopDestinations": {
+        "172.19.0.2:48062": 4770,
+        "172.19.0.2:46234": 336,
+        "172.19.0.2:37934": 91,
+        "127.0.0.1:8545": 60,
+        "172.20.0.2:8545": 24,
+        "172.19.0.2:46250": 20,
+        "172.19.0.2:48052": 16,
+        "172.19.0.2:46238": 9
+      },
+      "declaredBootstrapValidatorIps": [
+        "92.39.63.14"
+      ],
+      "nonNymClearnetDestinations": {},
+      "onlyNymBootstrapAndPort9001Verified": true
+    }
+  }
+}

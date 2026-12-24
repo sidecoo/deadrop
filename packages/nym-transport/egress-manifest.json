@@ -11,6 +11,8 @@
     { "host": "opbnb-testnet-rpc.publicnode.com", "purpose": "opBNB Testnet (chain 5611) Broadcast context primary JSON-RPC (PublicNode — distinct operator from Read)", "flow": "opbnb-testnet-broadcast" },
     { "host": "opbnb-testnet.drpc.org", "purpose": "opBNB Testnet (chain 5611) Broadcast fallback JSON-RPC", "flow": "opbnb-testnet-fallback" },
     { "host": "bsc-rpc.publicnode.com", "purpose": "BNB Smart Chain Mainnet (chain 56) read-only JSON-RPC", "flow": "bsc-mainnet-readonly" },
+    { "host": "opbnb-mainnet-rpc.bnbchain.org", "purpose": "opBNB Mainnet (chain 204) read-only primary JSON-RPC (BNB Chain Official)", "flow": "opbnb-mainnet-readonly" },
+    { "host": "opbnb-rpc.publicnode.com", "purpose": "opBNB Mainnet (chain 204) read-only fallback JSON-RPC (PublicNode)", "flow": "opbnb-mainnet-readonly-fallback" },
     { "host": "9.9.9.10", "purpose": "Quad9 Unfiltered DoH IP-literal resolver inside tunnel (read / readonly contexts; non-Cloudflare, non-ECS)", "flow": "dns-read" },
     { "host": "94.140.14.140", "purpose": "AdGuard Unfiltered DoH IP-literal resolver inside tunnel (broadcast context; distinct operator from Quad9 and Cloudflare)", "flow": "dns-broadcast" }
   ],

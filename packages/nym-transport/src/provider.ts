@@ -3,6 +3,7 @@ import type { ContextRole, TunnelContext } from './types.ts';
 
 export const CHAIN_BSC = 56;
 export const CHAIN_BSC_TESTNET = 97;
+export const CHAIN_OPBNB = 204;
 export const CHAIN_OPBNB_TESTNET = 5611;
 
 /**
@@ -18,11 +19,13 @@ export const ROLE_RPC_URLS: Record<'read' | 'broadcast', Record<number, string[]
     [CHAIN_BSC_TESTNET]: ['https://bsc-testnet-rpc.publicnode.com', 'https://97.rpc.thirdweb.com'],
     [CHAIN_OPBNB_TESTNET]: ['https://opbnb-testnet-rpc.bnbchain.org'],
     [CHAIN_BSC]: ['https://bsc-rpc.publicnode.com'],
+    [CHAIN_OPBNB]: ['https://opbnb-mainnet-rpc.bnbchain.org', 'https://opbnb-rpc.publicnode.com'],
   },
   broadcast: {
     [CHAIN_BSC_TESTNET]: ['https://data-seed-prebsc-1-s1.bnbchain.org:8545', 'https://97.rpc.thirdweb.com'],
     [CHAIN_OPBNB_TESTNET]: ['https://opbnb-testnet-rpc.publicnode.com', 'https://opbnb-testnet.drpc.org'],
     [CHAIN_BSC]: ['https://bsc-rpc.publicnode.com'],
+    [CHAIN_OPBNB]: ['https://opbnb-mainnet-rpc.bnbchain.org'],
   },
 };
 
@@ -53,13 +56,14 @@ class ProviderRpcError extends Error {
   }
 }
 
-const READ_ONLY_CHAINS = new Set([CHAIN_BSC]);
+const READ_ONLY_CHAINS = new Set([CHAIN_BSC, CHAIN_OPBNB]);
 const NO_KEYS = /^(personal_|eth_sign|eth_sendTransaction$|wallet_|eth_signTypedData)/;
 
 /**
- * An EIP-1193 provider for BSC testnet (97), opBNB testnet (5611) and BSC mainnet (56, read-only)
- * whose every request goes through a Nym tunnel context. It holds no keys: `eth_sendRawTransaction`
- * relays a transaction the dApp signed, `eth_accounts` is empty, signing methods answer 4200.
+ * An EIP-1193 provider for BSC testnet (97), opBNB testnet (5611), BSC mainnet (56, read-only),
+ * and opBNB mainnet (204, read-only) whose every request goes through a Nym tunnel context.
+ * It holds no keys: `eth_sendRawTransaction` relays a transaction the dApp signed, `eth_accounts`
+ * is empty, signing methods answer 4200, and mainnet chains (56 / 204) hard-refuse broadcasts.
  */
 export function createNymProvider(opts: NymProviderOptions): EIP1193Provider {
   const urls = ([] as string[]).concat(opts.rpcUrl ?? defaultRpcUrlsForRole(opts.chainId, opts.context.role));

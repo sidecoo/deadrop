@@ -1,5 +1,6 @@
 import visibilityData from '../../../../visibility.json';
 import evidenceData from '../../../../evidence.json';
+import airlockAuditData from '../../../../evidence/airlock-escape-audit.json';
 import type { ExitIdentity } from '../lib/nym-bridge.ts';
 
 export interface VisibilityFact {
@@ -26,6 +27,7 @@ export interface EvidenceEntry {
 
 export const VISIBILITY = visibilityData as VisibilityMatrix;
 export const EVIDENCE = evidenceData as EvidenceEntry[];
+export const AIRLOCK_AUDIT = airlockAuditData;
 
 export const SOURCE_IP_PROOF = {
   redactedClientIp: '203.0.113.7',
@@ -72,11 +74,25 @@ export const OUTBOUND_FLOWS = [
     notes: 'Broadcast-side operator (PublicNode — distinct from Read); deploy, attest, dispatch & receipt polling',
   },
   {
-    flow: 'BSC Mainnet Read-Only RPC',
+    flow: 'BSC Mainnet Read-Only RPC (Chain 56)',
     endpoint: 'https://bsc-rpc.publicnode.com',
     transport: 'mixFetch (HTTP/TLS over Nym)',
     route: 'NYM_MIXNET',
-    notes: 'Chain 56 read-only block queries (0 keys, 0 funds)',
+    notes: 'Chain 56 read-only block & Single-Account Multicall3 BEP-20 queries (0 keys, broadcasts hard-refused)',
+  },
+  {
+    flow: 'opBNB Mainnet Read-Only RPC (Chain 204)',
+    endpoint: 'https://opbnb-mainnet-rpc.bnbchain.org',
+    transport: 'mixFetch (HTTP/TLS over Nym)',
+    route: 'NYM_MIXNET',
+    notes: 'Chain 204 read-only block & Single-Account Multicall3 BEP-20 queries (fallback opbnb-rpc.publicnode.com; broadcasts hard-refused)',
+  },
+  {
+    flow: 'Local Wallet Proxy & Zero-Key MCP (deadrop proxy / @deadrop/mcp)',
+    endpoint: 'http://127.0.0.1:8545 (or http://deadrop-exit:8545 in airlock)',
+    transport: 'Local Loopback -> OS-Process Nym Workers',
+    route: 'LOCAL_LOOPBACK_TO_NYM',
+    notes: 'Drop-in RPC for MetaMask / Noir Wallet / cast & 5-tool zero-key MCP; allows single-account Multicall3, hard-blocks cross-account Multicall3',
   },
   {
     flow: 'Read / Read-Only Tunnelled DNS',
@@ -141,25 +157,31 @@ export const BYPASS_3PHASE = {
 
 export const LIVE_WORKFLOWS = [
   {
-    workflow: '1. Account Read (eth_getBalance + eth_getTransactionCount, BSC 97)',
+    workflow: '1. Account State Read (eth_getBalance + eth_getTransactionCount, BSC 97)',
     directSummary: '649 / 863 / 1,020 ms',
     nymSummary: '1,705 / 1,822 / 9,233 ms',
     notes: '3 samples each; steady-state Nym read is ~2.1× direct clearnet',
   },
   {
-    workflow: '2. Signed Tx Broadcast + Receipt Poll (BSC 97 & opBNB 5611)',
+    workflow: '2. Signed Tx Broadcast + Receipt Poll (DeadropEnvelope, BSC 97 & opBNB 5611)',
     directSummary: '45–340 ms RPC baseline',
     nymSummary: '97: 3,368–8,268 ms tx + 939–4,758 ms receipt | 5611: 1,733–10,581 ms tx + 971–4,296 ms receipt',
-    notes: '6 live txs broadcast & receipt-polled strictly over Nym (0 clearnet RPCs)',
+    notes: '6 live DeadropEnvelope txs broadcast & receipt-polled strictly over Nym (0 clearnet RPCs)',
   },
   {
-    workflow: '3. Live Block Stream (MixWebSocket newHeads, BSC 97)',
+    workflow: '3. BEP-736 0x71 ML-DSA-65 PQ Deploy + Attest (BSC 97 Hooke, ~5.6 KB calldata)',
+    directSummary: '~120 ms RPC baseline',
+    nymSummary: 'Deploy: 14,610 ms tx / 1,163 ms receipt | Attest: 9,456 ms tx / 3,278 ms receipt',
+    notes: '2 live PQ txs across 3 distinct Nym exit countries (DE #2734 / CH #3347 / AT #2680), 9k gas 0x71 precompile, 0 clearnet RPCs',
+  },
+  {
+    workflow: '4. Live Block Stream (MixWebSocket newHeads, BSC 97)',
     directSummary: 'connect 587 ms · 1st head 1,221 ms',
     nymSummary: 'connect 3,278 ms · 1st head 4,218 ms',
     notes: 'Nym heads [149405167, 149405168] vs direct [149405183, 149405184]',
   },
   {
-    workflow: '4. BSC Mainnet (56) Read-Only Block Query',
+    workflow: '5. BSC Mainnet (56) Read-Only Block Query (+ opBNB 204 RO supported)',
     directSummary: '272 / 578 / 581 ms',
     nymSummary: '573 / 914 / 8,614 ms',
     notes: '3 samples each; live block #140277017 verified via Nym (0 keys, 0 funds)',
@@ -198,6 +220,54 @@ export const DIRECT_BASELINES = [
   { flow: 'BSC Mainnet Read-Only RPC', minMs: 271, medianMs: 289, maxMs: 487 },
 ] as const;
 
+export const PQ_ATTESTATION_PROOF = {
+  bep: 'BEP-736',
+  algorithm: 'ML-DSA-65 (NIST FIPS 204)',
+  precompileAddress: '0x0000000000000000000000000000000000000071',
+  fixedVerificationGas: 9000,
+  publicKeyBytes: 1952,
+  signatureBytes: 3309,
+  contractAddress: '0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De',
+  sourcifyMatchId: 63232025,
+  sourcifyUrl: 'https://repo.sourcify.dev/contracts/full_match/97/0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De/',
+  deployTxHash: '0x68e7e558d53cdf44f62595cbff1e789651c1198540f28c0be81fe0dd170b6326',
+  deployBlock: 150177614,
+  deployGas: '963,186',
+  deployExplorerUrl: 'https://testnet.bscscan.com/tx/0x68e7e558d53cdf44f62595cbff1e789651c1198540f28c0be81fe0dd170b6326',
+  attestTxHash: '0xdf0588a34c99b5fae7f81b79d4de0e37d2616c5973280b0282741c16b847d916',
+  attestBlock: 150177754,
+  attestGas: '554,820',
+  attestExplorerUrl: 'https://testnet.bscscan.com/tx/0xdf0588a34c99b5fae7f81b79d4de0e37d2616c5973280b0282741c16b847d916',
+  pqPubKeyHash: '0x265a78c3e826ed1de4af454224b12f9ecaca386f35039fc3195b190435abf21e',
+  reportHash: '0xc0d50d6fcee5e08b008a66955f201c5f494dc72b87606a555327f305aba14f39',
+  measuredFlowCount: 12,
+  measuredBypassCount: 0,
+  readExit: {
+    ip: '185.55.241.210',
+    subnet24: '185.55.241.0/24',
+    nodeId: 2734,
+    hostname: 'de.pierrot-nym.net',
+    location: 'DE',
+    matchedDirectory: true,
+  } as ExitIdentity,
+  deployExit: {
+    ip: '217.118.194.67',
+    subnet24: '217.118.194.0/24',
+    nodeId: 3347,
+    hostname: 'ch2.oceanus-nym-vpn-exit.ch',
+    location: 'CH',
+    matchedDirectory: true,
+  } as ExitIdentity,
+  attestExit: {
+    ip: '152.53.95.239',
+    subnet24: '152.53.95.0/24',
+    nodeId: 2680,
+    hostname: 'at1.oceanus-nym-vpn-exit.ch',
+    location: 'AT',
+    matchedDirectory: true,
+  } as ExitIdentity,
+} as const;
+
 export const DEPLOYMENT_PROOF: {
   deployer: string;
   chains: number[];
@@ -229,7 +299,7 @@ export const DEPLOYMENT_PROOF: {
 } = {
   deployer: '0x1996DF38B51d2976e6D10Eb0cB92b6C6a6426C45',
   chains: [97, 5611],
-  totalOnChainTxs: 6,
+  totalOnChainTxs: 8,
   readDoh: 'Quad9 Unfiltered (9.9.9.10)',
   broadcastDoh: 'AdGuard Unfiltered (94.140.14.140)',
   readRpcOperators: {
@@ -270,6 +340,29 @@ export const DEPLOYMENT_PROOF: {
     matchedDirectory: true,
   },
   rows: [
+    {
+      chainId: 97,
+      chainLabel: 'BSC Testnet (97 · Hooke)',
+      action: 'deploy DeadropPQAttestor (BEP-736 0x71)',
+      rpcOperator: 'data-seed-prebsc-1-s1.bnbchain.org',
+      txHash: '0x68e7e558d53cdf44f62595cbff1e789651c1198540f28c0be81fe0dd170b6326',
+      contractAddress: '0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De',
+      blockNumber: 150177614,
+      gasUsed: '963,186',
+      status: 'Sourcify exact_match (#63232025)',
+      explorerUrl: 'https://testnet.bscscan.com/tx/0x68e7e558d53cdf44f62595cbff1e789651c1198540f28c0be81fe0dd170b6326',
+    },
+    {
+      chainId: 97,
+      chainLabel: 'BSC Testnet (97 · Hooke)',
+      action: 'attestPostQuantum (ML-DSA-65 @ 0x71)',
+      rpcOperator: 'data-seed-prebsc-1-s1.bnbchain.org',
+      txHash: '0xdf0588a34c99b5fae7f81b79d4de0e37d2616c5973280b0282741c16b847d916',
+      blockNumber: 150177754,
+      gasUsed: '554,820',
+      status: 'Confirmed · 9k gas 0x71 (3 logs)',
+      explorerUrl: 'https://testnet.bscscan.com/tx/0xdf0588a34c99b5fae7f81b79d4de0e37d2616c5973280b0282741c16b847d916',
+    },
     {
       chainId: 97,
       chainLabel: 'BSC Testnet (97)',
@@ -343,14 +436,19 @@ export const DEPLOYMENT_PROOF: {
 
 export const CONSIDERED_NOT_DONE = [
   {
-    pattern: '2048-byte JSON-RPC whitespace padding',
+    pattern: 'Onchain address privacy / shielded transfers (Out of Scope)',
     rationale:
-      'Nym Sphinx packets are already uniform fixed-size on the mixnet wire. Padding JSON requests to 2048 bytes can split one Sphinx payload into two packets (doubling latency/bandwidth) while the RPC endpoint still sees plaintext JSON and response sizes remain unpadded. Deadrop relies on Nym cover traffic, Poisson sending, and bounded broadcast delay.',
+      'Explicitly excluded by the Nym track rules. Deadrop protects network-layer metadata (IP, DNS, Read/Broadcast timing, RPC operator correlation, and cross-account clustering); on-chain sender/recipient addresses remain public on BNB Chain and opBNB.',
   },
   {
-    pattern: 'k-anonymity decoy RPC reads',
+    pattern: 'Opt-in 2048-byte JSON-RPC padding tradeoffs (--pad-bytes 2048)',
     rationale:
-      'Decoy reads multiply RPC bandwidth and can still be separated statistically over repeated sessions if decoy selection is non-uniform. Deadrop focuses strictly on network-layer separation (distinct Read vs Broadcast RPC operators, distinct DoH operators, distinct /24 & node_id exits) and openly documents that application-layer address privacy is orthogonal.',
+      'Enabled by default in deadrop proxy and @deadrop/mcp (opt-in in createTunnelContext) to normalize HTTP request sizes into 2048B buckets. Honest tradeoff: RPC endpoints still read plaintext JSON content, public RPC responses remain unpadded, and padding can split one Sphinx wire packet into two.',
+  },
+  {
+    pattern: 'Single-account vs cross-account Multicall3 in --strict mode',
+    rationale:
+      'Deadrop --strict allows verified single-account Multicall3.aggregate3 calls (collapsing N BEP-20 balance/allowance reads into 1 RTT on that account\'s isolated Read lane) while hard-refusing cross-account, nested, or unverified Multicall3 payloads that cluster unrelated wallets.',
   },
   {
     pattern: 'In-process ESM query-string WASM reloads',

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { recoverTransactionAddress, type TransactionSerialized } from 'viem';
 import {
   CHAIN_BSC,
+  CHAIN_OPBNB,
   DEFAULT_PAD_BYTES,
   defaultDohForRole,
   defaultRpcUrlsForRole,
@@ -294,8 +295,8 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
     paddedBody: string;
     padBytes: number;
   }): Promise<unknown> {
-    if (opts.role === 'broadcast' && opts.chainId === CHAIN_BSC && opts.method === 'eth_sendRawTransaction') {
-      throw Object.assign(new Error('BSC Mainnet (56) is read-only; eth_sendRawTransaction is refused'), { code: 4200 });
+    if (opts.role === 'broadcast' && (opts.chainId === CHAIN_BSC || opts.chainId === CHAIN_OPBNB) && opts.method === 'eth_sendRawTransaction') {
+      throw Object.assign(new Error(`Mainnet chain ${opts.chainId} is read-only; eth_sendRawTransaction is refused`), { code: 4200 });
     }
     const worker = await this.#getOrSpawnWorker(opts.chainId, opts.laneId, opts.role, opts.pinnedAccount);
     const id = `r-${++worker.reqSeq}`;
@@ -509,11 +510,11 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
       }
     }
 
-    // Broadcast path: enforce mainnet read-only guard & per-account Broadcast lane isolation
+    // Broadcast path: enforce mainnet read-only guard (BSC 56 & opBNB 204) & per-account Broadcast lane isolation
     if (inspection.isBroadcast) {
-      if (chainId === CHAIN_BSC) {
+      if (chainId === CHAIN_BSC || chainId === CHAIN_OPBNB) {
         stats.blockedRequests += 1;
-        return makeRpcError(id, 4200, 'BSC Mainnet (56) is read-only in Deadrop proxy; eth_sendRawTransaction refused');
+        return makeRpcError(id, 4200, `Mainnet chain ${chainId} is read-only in Deadrop proxy; eth_sendRawTransaction refused`);
       }
       stats.broadcastRequests += 1;
       const recoveredSender = await tryRecoverSenderFromRawTx(params[0]);

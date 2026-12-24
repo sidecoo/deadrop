@@ -71,9 +71,9 @@ export function App() {
       <main className="main-content">
         <div className="mode-banner mode-banner--testnet" role="note">
           <span>
-            <strong>Deadrop · Nym Mixnet Network Privacy for BNB Chain:</strong> Dual-Context Read (Quad9 Unfiltered <code>9.9.9.10</code>) vs Broadcast (AdGuard Unfiltered <code>94.140.14.140</code>) isolation, Tri-Transport (<code>mixFetch</code> + <code>mixDNS</code> + <code>MixWebSocket</code>), and zero external assets on load.
+            <strong>Deadrop · Network-Layer Privacy for BNB Chain &amp; opBNB:</strong> Dual-Context Read (Quad9 <code>9.9.9.10</code>) vs Broadcast (AdGuard <code>94.140.14.140</code>), <strong>8 live 100%-Nym txs</strong> incl. <strong>BEP-736 <code>0x71</code> ML-DSA-65</strong>, <code>deadrop proxy</code>, <code>@deadrop/mcp</code>, and OS Airlock.
           </span>
-          <span className="badge badge--deposit">Testnet Live · Mainnet Read-Only</span>
+          <span className="badge badge--deposit">BSC 97/56 · opBNB 5611/204 RO</span>
         </div>
 
         {section === 'live-audit' && <LiveAuditPanel onAuditComplete={setLiveAudit} />}

@@ -1,14 +1,20 @@
-import { parseEther, toHex } from 'viem';
+import { encodeFunctionData, parseAbi, parseEther, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import {
+  BNB_COMMON_SPENDERS,
+  BNB_STACK_TOKENS,
+  CHAIN_OPBNB,
   DENIED_SELECTORS,
   EgressRefused,
   ExitIsolationViolation,
+  MULTICALL3_ADDRESS,
   MemoryRouteLog,
   ROLE_DOH_ENDPOINTS,
   assertExitIsolated,
+  assertStrictLinkagePolicy,
   attributeExitNode,
   createEgressPolicy,
+  encodeSingleAccountMulticall3Portfolio,
   installBrowserGuard,
   ipv4Subnet24,
   type ContextRole,
@@ -129,7 +135,46 @@ export function runEgressPolicyProbes(role: ContextRole = 'read'): PlantedPolicy
       target: 'https://tracker.invalid/ping',
       run: () => dappRead.checkHttp('tracker.invalid', '/ping'),
     },
+    {
+      id: 'crossAccountMulticall3',
+      mode: 'strict',
+      label: 'Cross-account Multicall3.aggregate3 (2 wallets in 1 RPC)',
+      method: 'eth_call',
+      target: 'Multicall3 -> balanceOf(Alice) + balanceOf(Bob)',
+      run: () => {
+        const mcAbi = parseAbi([
+          'function aggregate3((address target, bool allowFailure, bytes callData)[] calls) payable returns ((bool success, bytes returnData)[] returnData)',
+          'function balanceOf(address owner) view returns (uint256)',
+        ]);
+        const token = BNB_STACK_TOKENS[CHAIN_OPBNB]![0]!.address;
+        const crossData = encodeFunctionData({
+          abi: mcAbi,
+          functionName: 'aggregate3',
+          args: [[
+            {
+              target: token,
+              allowFailure: true,
+              callData: encodeFunctionData({ abi: mcAbi, functionName: 'balanceOf', args: ['0x1111111111111111111111111111111111111111'] }),
+            },
+            {
+              target: token,
+              allowFailure: true,
+              callData: encodeFunctionData({ abi: mcAbi, functionName: 'balanceOf', args: ['0x2222222222222222222222222222222222222222'] }),
+            },
+          ]],
+        });
+        assertStrictLinkagePolicy([{ method: 'eth_call', params: [{ to: MULTICALL3_ADDRESS, data: crossData }, 'latest'] }]);
+      },
+    },
   ];
+
+  // Also verify single-account Multicall3 is explicitly ALLOWED in --strict (does not throw)
+  const singlePlan = encodeSingleAccountMulticall3Portfolio({
+    account: '0x1111111111111111111111111111111111111111',
+    tokens: BNB_STACK_TOKENS[CHAIN_OPBNB]!,
+    spenders: BNB_COMMON_SPENDERS[CHAIN_OPBNB]!,
+  });
+  assertStrictLinkagePolicy([{ method: 'eth_call', params: [{ to: singlePlan.to, data: singlePlan.data }, 'latest'] }]);
 
   return cases.map((c) => {
     try {
@@ -336,6 +381,7 @@ export interface LiveBrowserAuditResult {
     bscTestnet97?: { blockNumber: number; ms: number };
     opBnbTestnet5611?: { blockNumber: number; ms: number };
     bscMainnet56ReadOnly?: { blockNumber: number; ms: number };
+    opBnbMainnet204ReadOnly?: { blockNumber: number; ms: number };
   };
   mixDns?: { hostname: string; resolvedIp: string; ms: number };
   mixWebSocket?: { endpoint: string; heads: number[]; ms: number };
@@ -388,12 +434,13 @@ export async function runLiveBrowserNymAudit(
     const ip = await ctx.exitIp();
     const exit = attributeExitNode(ip, nodes);
 
-    onProgress?.('3/6 Querying BSC Testnet (97), opBNB Testnet (5611), and BSC Mainnet (56 read-only) via Nym…');
+    onProgress?.('3/6 Querying BSC 97, opBNB 5611, BSC 56 RO, and opBNB 204 RO via Nym…');
     const chains: LiveBrowserAuditResult['chains'] = {};
     for (const [key, chainId] of [
       ['bscTestnet97', 97],
       ['opBnbTestnet5611', 5611],
       ['bscMainnet56ReadOnly', 56],
+      ['opBnbMainnet204ReadOnly', 204],
     ] as const) {
       try {
         const tc = performance.now();
