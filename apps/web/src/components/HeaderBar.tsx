@@ -3,6 +3,7 @@ import type { ContextRole } from '../lib/nym-bridge.ts';
 export type PrimarySection = 'live-audit' | 'dual-context' | 'routing-report' | 'visibility-sdk';
 
 export interface ActiveContextBanner {
+  isLive: boolean;
   role: ContextRole;
   clientId: string;
   dohOperator: string;
@@ -55,7 +56,9 @@ export function HeaderBar({ section, onSectionChange, activeContext }: HeaderBar
           <span className="ribbon-kv">
             <span>Exit</span>
             <strong className="mono">
-              {activeContext.exitIp} ({activeContext.exitNodeLabel})
+              {activeContext.isLive
+                ? `${activeContext.exitIp} (${activeContext.exitNodeLabel})`
+                : 'Idle · 0 Packets Sent (Click Run Live Audit)'}
             </strong>
           </span>
         </div>
@@ -64,6 +67,14 @@ export function HeaderBar({ section, onSectionChange, activeContext }: HeaderBar
           <span className="badge badge--neutral">
             Guard: {activeContext.guardViolations} Blocked · 0 Leaks
           </span>
+          <a
+            href="https://youtu.be/ixIzvJrNHV0"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="badge badge--neutral"
+          >
+            Demo Video ↗
+          </a>
           <a
             href="https://github.com/sidecoo/deadrop"
             target="_blank"

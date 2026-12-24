@@ -33,6 +33,7 @@ export function App() {
   const activeContext: ActiveContextBanner = useMemo(() => {
     if (liveAudit) {
       return {
+        isLive: true,
         role: liveAudit.role,
         clientId: liveAudit.clientId,
         dohOperator: liveAudit.privacyConfig.dohOperator,
@@ -44,22 +45,24 @@ export function App() {
     }
     if (inspectedRole === 'broadcast') {
       return {
+        isLive: false,
         role: 'broadcast',
-        clientId: 'deadrop-broadcast-isolated',
+        clientId: 'deadrop-broadcast-idle',
         dohOperator: DEPLOYMENT_PROOF.broadcastDoh,
-        gateway: 'nym-gateway:9001',
-        exitIp: DEPLOYMENT_PROOF.broadcastDeployExit.ip,
-        exitNodeLabel: `nym-node #${DEPLOYMENT_PROOF.broadcastDeployExit.nodeId}`,
+        gateway: 'idle (0 packets)',
+        exitIp: 'Idle · 0 Packets Sent',
+        exitNodeLabel: 'Click Run Live Audit',
         guardViolations: guardViolations.length,
       };
     }
     return {
+      isLive: false,
       role: 'read',
-      clientId: 'deadrop-read-isolated',
+      clientId: 'deadrop-read-idle',
       dohOperator: DEPLOYMENT_PROOF.readDoh,
-      gateway: 'nym-gateway:9001',
-      exitIp: DEPLOYMENT_PROOF.readExit.ip,
-      exitNodeLabel: `nym-node #${DEPLOYMENT_PROOF.readExit.nodeId}`,
+      gateway: 'idle (0 packets)',
+      exitIp: 'Idle · 0 Packets Sent',
+      exitNodeLabel: 'Click Run Live Audit',
       guardViolations: guardViolations.length,
     };
   }, [liveAudit, inspectedRole, guardViolations.length]);
@@ -88,6 +91,10 @@ export function App() {
         <div className="app-footer-inner">
           <span>
             Deadrop · Dual-Context Nym Mixnet Transport for BNB Chain &amp; opBNB ·{' '}
+            <a href="https://youtu.be/ixIzvJrNHV0" target="_blank" rel="noopener noreferrer">
+              Demo Video ↗
+            </a>{' '}
+            ·{' '}
             <a href="https://github.com/sidecoo/deadrop" target="_blank" rel="noopener noreferrer">
               github.com/sidecoo/deadrop
             </a>

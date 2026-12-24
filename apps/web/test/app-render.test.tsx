@@ -38,6 +38,9 @@ describe('Deadrop Web Console UI', () => {
     expect(container.textContent).toContain('8 Live Txs');
     expect(container.textContent).toContain('ML-DSA-65 Live');
     expect(container.textContent).toContain('Live In-Browser Nym Mixnet Audit');
+    expect(container.textContent).toContain('Idle · 0 Packets Sent (Click Run Live Audit)');
+    expect(container.querySelector('header')?.textContent).not.toContain('128.127.180.224');
+    expect(container.querySelector('a[href="https://youtu.be/ixIzvJrNHV0"]')).toBeTruthy();
     expect(container.textContent).toContain('Quad9 Unfiltered');
     expect(container.textContent).toContain('AdGuard Unfiltered');
     expect(container.textContent).toContain('CSP wss://*:9001');

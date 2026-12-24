@@ -200,7 +200,7 @@ export interface BrowserGuardProbeResult {
   detail: string;
 }
 
-/** Fires live main-thread probes against the armed 7-vector browser guard (0 packets sent). */
+/** Fires live main-thread probes against all 7 vectors of the armed browser guard (0 packets sent). */
 export async function runMainThreadGuardProbes(): Promise<BrowserGuardProbeResult[]> {
   const out: BrowserGuardProbeResult[] = [];
   const trySync = (vector: string, fn: () => void) => {
@@ -211,22 +211,67 @@ export async function runMainThreadGuardProbes(): Promise<BrowserGuardProbeResul
       out.push({ vector, blocked: true, detail: e instanceof Error ? e.message : String(e) });
     }
   };
+  // 1. fetch
   try {
     await fetch('https://csp-probe.invalid/direct');
     out.push({ vector: 'window.fetch (clearnet)', blocked: false, detail: 'UNEXPECTED ALLOW' });
   } catch (e) {
     out.push({ vector: 'window.fetch (clearnet)', blocked: true, detail: e instanceof Error ? e.message : String(e) });
   }
-  trySync('WebSocket (port 443 clearnet)', () => {
-    new WebSocket('wss://csp-probe.invalid/ws');
+  // 2. XMLHttpRequest.prototype.open
+  trySync('XMLHttpRequest.open (clearnet)', () => {
+    if (typeof XMLHttpRequest === 'undefined') throw new EgressRefused('XMLHttpRequest', 'unavailable in runtime');
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', 'https://csp-probe.invalid/xhr');
   });
-  trySync('WebSocket (plaintext ws://)', () => {
-    new WebSocket('ws://csp-probe.invalid:9001/');
+  // 3. WebSocket (both clearnet wss:443 and plaintext ws://9001 must be refused)
+  try {
+    let blocked443 = false;
+    let blockedWs = false;
+    let detail443 = '';
+    let detailWs = '';
+    try {
+      new WebSocket('wss://csp-probe.invalid/ws');
+    } catch (e) {
+      blocked443 = true;
+      detail443 = e instanceof Error ? e.message : String(e);
+    }
+    try {
+      new WebSocket('ws://csp-probe.invalid:9001/');
+    } catch (e) {
+      blockedWs = true;
+      detailWs = e instanceof Error ? e.message : String(e);
+    }
+    out.push({
+      vector: 'WebSocket (wss:443 & plaintext ws://)',
+      blocked: blocked443 && blockedWs,
+      detail: blocked443 && blockedWs ? `${detail443}; ${detailWs}` : 'UNEXPECTED ALLOW',
+    });
+  } catch (e) {
+    out.push({
+      vector: 'WebSocket (wss:443 & plaintext ws://)',
+      blocked: true,
+      detail: e instanceof Error ? e.message : String(e),
+    });
+  }
+  // 4. EventSource
+  trySync('EventSource (clearnet SSE)', () => {
+    if (typeof EventSource === 'undefined') throw new EgressRefused('EventSource', 'unavailable in runtime');
+    new EventSource('https://csp-probe.invalid/events');
   });
+  // 5. navigator.sendBeacon
+  trySync('navigator.sendBeacon (clearnet)', () => {
+    if (typeof navigator === 'undefined' || typeof navigator.sendBeacon !== 'function') {
+      throw new EgressRefused('sendBeacon', 'unavailable in runtime');
+    }
+    navigator.sendBeacon('https://csp-probe.invalid/beacon', 'probe');
+  });
+  // 6. RTCPeerConnection
   trySync('RTCPeerConnection (WebRTC STUN/ICE)', () => {
     if (typeof RTCPeerConnection === 'undefined') throw new EgressRefused('RTCPeerConnection', 'unavailable in runtime');
     new RTCPeerConnection();
   });
+  // 7. WebTransport
   trySync('WebTransport (HTTP/3 QUIC)', () => {
     if (typeof (globalThis as { WebTransport?: new (u: string) => unknown }).WebTransport === 'undefined') {
       throw new EgressRefused('WebTransport', 'unavailable in runtime');
@@ -434,27 +479,56 @@ export async function runLiveBrowserNymAudit(
     const ip = await ctx.exitIp();
     const exit = attributeExitNode(ip, nodes);
 
-    onProgress?.('3/6 Querying BSC 97, opBNB 5611, BSC 56 RO, and opBNB 204 RO via Nym…');
+    onProgress?.('3/6 Querying 4 chains in parallel via Nym (BSC 97, opBNB 5611, BSC 56 RO, opBNB 204 RO · 10s cap each)…');
     const chains: LiveBrowserAuditResult['chains'] = {};
-    for (const [key, chainId] of [
-      ['bscTestnet97', 97],
-      ['opBnbTestnet5611', 5611],
-      ['bscMainnet56ReadOnly', 56],
-      ['opBnbMainnet204ReadOnly', 204],
-    ] as const) {
-      try {
+    const chainTargets = [
+      { key: 'bscTestnet97', chainId: 97, label: 'BSC 97' },
+      { key: 'opBnbTestnet5611', chainId: 5611, label: 'opBNB 5611' },
+      { key: 'bscMainnet56ReadOnly', chainId: 56, label: 'BSC 56 RO' },
+      { key: 'opBnbMainnet204ReadOnly', chainId: 204, label: 'opBNB 204 RO' },
+    ] as const;
+
+    const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
+      new Promise<T>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+        promise.then(
+          (val) => {
+            clearTimeout(timer);
+            resolve(val);
+          },
+          (err) => {
+            clearTimeout(timer);
+            reject(err);
+          },
+        );
+      });
+
+    const completedLabels: string[] = [];
+    await Promise.allSettled(
+      chainTargets.map(async ({ key, chainId, label }) => {
         const tc = performance.now();
-        const prov = createNymProvider({ chainId, context: ctx });
-        const hexBlock = (await prov.request({ method: 'eth_blockNumber' })) as string;
-        chains[key] = { blockNumber: parseInt(hexBlock, 16), ms: Math.round(performance.now() - tc) };
-      } catch {}
-    }
+        try {
+          const prov = createNymProvider({ chainId, context: ctx });
+          const hexBlock = await withTimeout(
+            prov.request({ method: 'eth_blockNumber' }) as Promise<string>,
+            10_000,
+            label,
+          );
+          chains[key] = { blockNumber: parseInt(hexBlock, 16), ms: Math.round(performance.now() - tc) };
+          completedLabels.push(`${label} ✓`);
+        } catch {
+          completedLabels.push(`${label} ⏱`);
+        } finally {
+          onProgress?.(`3/6 Parallel 4-chain Nym RPC (${completedLabels.length}/4): ${completedLabels.join(' · ')}`);
+        }
+      }),
+    );
 
     onProgress?.('4/6 Resolving bsc-testnet-rpc.publicnode.com via mixDNS inside Nym tunnel…');
     let mixDns: LiveBrowserAuditResult['mixDns'];
     try {
       const td = performance.now();
-      const resolvedIp = await ctx.dns('bsc-testnet-rpc.publicnode.com');
+      const resolvedIp = await withTimeout(ctx.dns('bsc-testnet-rpc.publicnode.com'), 8_000, 'mixDNS');
       mixDns = { hostname: 'bsc-testnet-rpc.publicnode.com', resolvedIp, ms: Math.round(performance.now() - td) };
     } catch {}
 
@@ -465,8 +539,12 @@ export async function runLiveBrowserNymAudit(
         const tw = performance.now();
         const ws = ctx.webSocket('wss://bsc-testnet-rpc.publicnode.com');
         const heads = await new Promise<number[]>((resWs, rejWs) => {
-          const timer = setTimeout(() => rejWs(new Error('ws timeout')), 20_000);
           const list: number[] = [];
+          const timer = setTimeout(() => {
+            ws.close().catch(() => {});
+            if (list.length > 0) resWs(list);
+            else rejWs(new Error('ws timeout'));
+          }, 12_000);
           ws.addEventListener('open', () => {
             ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_subscribe', params: ['newHeads'] })).catch(rejWs);
           });
