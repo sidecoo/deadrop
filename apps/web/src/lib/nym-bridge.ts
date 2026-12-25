@@ -502,19 +502,61 @@ export async function runLiveBrowserNymAudit(
     .map((e) => e.nodeId)
     .filter((id): id is number => id !== undefined);
 
-  const frameRes = await runIsolatedTunnelFrame<RawFrameAuditResponse>(
-    {
-      type: 'deadrop:live-audit',
-      role,
-      excludeExitIps,
-      excludeNodeIds,
-    },
-    160_000,
-    onProgress,
-  );
+  // Automatic reload-free iframe failover (up to 2 isolated WASM realms):
+  // If random Nym exit #1 fails setup/exitIp or drops any of the 4 chains, destroy the iframe,
+  // exclude that exit, and hot-swap to a fresh Nym exit automatically (zero clearnet fallback).
+  const maxAttempts = 2;
+  let frameRes: RawFrameAuditResponse | undefined;
+  let lastError = 'Isolated Nym audit iframe failed';
 
-  if (!frameRes.ok || !frameRes.exit || !frameRes.privacyConfig || !frameRes.chains) {
-    throw new Error(frameRes.error || 'Isolated Nym audit iframe failed');
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const candidate = await runIsolatedTunnelFrame<RawFrameAuditResponse>(
+        {
+          type: 'deadrop:live-audit',
+          role,
+          excludeExitIps: [...excludeExitIps],
+          excludeNodeIds: [...excludeNodeIds],
+        },
+        150_000,
+        (step) => onProgress?.(attempt > 1 ? `[Failover Exit ${attempt}/${maxAttempts}] ${step}` : step),
+      );
+      if (candidate.ok && candidate.exit && candidate.privacyConfig && candidate.chains) {
+        const list = [
+          candidate.chains.bscTestnet97,
+          candidate.chains.opBnbTestnet5611,
+          candidate.chains.bscMainnet56ReadOnly,
+          candidate.chains.opBnbMainnet204ReadOnly,
+        ];
+        const okCount = list.filter((c) => c.ok && c.blockNumber !== undefined).length;
+        frameRes = candidate;
+        if (okCount === list.length || attempt === maxAttempts) {
+          break;
+        }
+        // Partial chains on attempt 1: exclude this exit and hot-swap to a fresh Nym exit!
+        excludeExitIps.push(candidate.exit.ip);
+        if (candidate.exit.nodeId !== undefined) excludeNodeIds.push(candidate.exit.nodeId);
+        onProgress?.(
+          `Exit ${candidate.exit.ip} returned ${okCount}/${list.length} chains; hot-swapping to a fresh Nym exit (${attempt + 1}/${maxAttempts})…`,
+        );
+      } else {
+        lastError = candidate.error || 'Isolated Nym audit iframe failed';
+        if (candidate.exit?.ip) excludeExitIps.push(candidate.exit.ip);
+        if (candidate.exit?.nodeId !== undefined) excludeNodeIds.push(candidate.exit.nodeId);
+        if (attempt < maxAttempts) {
+          onProgress?.(`Exit attempt ${attempt} failed (${lastError}); hot-swapping to a fresh Nym exit…`);
+        }
+      }
+    } catch (err) {
+      lastError = err instanceof Error ? err.message : String(err);
+      if (attempt < maxAttempts) {
+        onProgress?.(`Exit attempt ${attempt} errored (${lastError}); hot-swapping to a fresh Nym exit…`);
+      }
+    }
+  }
+
+  if (!frameRes || !frameRes.ok || !frameRes.exit || !frameRes.privacyConfig || !frameRes.chains) {
+    throw new Error(lastError);
   }
 
   onProgress?.('Running 9-vector Browser Guard & blob: Worker CSP probes…');
