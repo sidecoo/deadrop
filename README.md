@@ -3,14 +3,20 @@
 **Dual-Context, Post-Quantum-Attested Nym Mixnet Transport for BNB Smart Chain & opBNB**  
 Built for **BNB Chain Privacy Hackathon — Track: Nym (Network Privacy for Wallets, Apps and Agents)**.
 
-> **The read/write split layer for BNB wallets, dApps & autonomous agents: the session that queries your balance and nonce, and the session that broadcasts your signed transaction, appear on the network as two unrelated strangers — and on BSC Testnet Hooke, its routing commitments are attested with native BEP-736 (`0x71` ML-DSA-65) post-quantum signatures over 100% Nym.**
+> **When you check your balance and when you send a transaction, the network sees two strangers.**  
+> Deadrop splits BNB Chain & opBNB wallet reads and transaction broadcasts across separate Nym mixnet exits, separate DNS resolvers, and separate RPC providers — directly in your browser, local wallet proxy, or zero-internet container.
+
+**One-Command Judge Verification (Zero `npm install`, Node >= 22):**
+```bash
+node scripts/verify-submission.mjs
+```
 
 Deadrop ships:
-- **Live Web Console (`https://deadrop.sidecoo.com`)**: zero-external-asset browser console with **two isolated same-origin Nym WASM iframes** (`/tunnel-frame.html`), strict `wss://*:9001` CSP, live 4-chain browser audit (`BSC 97/56 RO` + `opBNB 5611/204 RO`), and interactive 4-part Routing Report.
+- **Live Web Console (`https://deadrop.sidecoo.com`)**: zero-external-asset browser console with **reload-free isolated Nym WASM iframes** (`/tunnel-frame.html`, solving `nymtech/nym#7548` exit hot-swapping), strict `wss://*:9001` CSP + **9-vector** main-thread guard (with `syncVerifiedGateways` Trojan `:9001` pinning & `SharedWorker` blocking), honest 4-chain live Nym audit (`BSC 97/56 RO` + `opBNB 5611/204 RO`), interactive **16×4 Escape Control Matrix**, and 4-part Routing Report.
 - **Demo Video (`https://youtu.be/ixIzvJrNHV0`)**: end-to-end walkthrough of dual-context Nym mixnet routing, BEP-736 `0x71` ML-DSA-65 attestation, `deadrop proxy`, `@deadrop/mcp`, and OS container airlock verification.
-- **`@deadrop/nym-transport`**: drop-in EIP-1193 / `viem` / `ethers v6` transport SDK covering **BSC 97/56 RO** & **opBNB 5611/204 RO**, five-dimension Read vs Broadcast isolation, single-RTT Single-Account `Multicall3` BEP-20 balance/allowance reads (`readAccountPortfolioOverNym`), optional 2048B fixed-size JSON-RPC padding, Epoch-Pinned Pure-EOA `k`-Anonymous Decoy Rings, and strict Cross-Account `Multicall3` anti-clustering.
-- **`deadrop proxy` (`@deadrop/cli`)**: zero-modification local JSON-RPC proxy (`http://127.0.0.1:8545`) for **Noir Wallet 2.3.0**, **MetaMask**, **Rabby**, and Foundry `cast` — per-account isolated Read lanes, isolated Broadcast tunnel, `--strict` Single-Account `Multicall3` allow vs Cross-Account `Multicall3` block, `k`-anon decoy rings, 2048B padding, plus single-command `deadrop send`.
-- **`@deadrop/mcp` + Verified `docker/airlock/`**: zero-key, dual-channel isolated **Model Context Protocol (MCP)** server (5 tools across BSC 97/56 + opBNB 5611/204 RO), plus live-audited **`docker/airlock/`** OS-level no-route container airlock (`11/11` agent + `11/11` offline signer PASS, dual-namespace `tcpdump`: `117` agent pkts / `0` clearnet egress, `10,515` exit pkts strictly `:9001` + `validator.nymtech.net:443` in [`evidence/airlock-escape-audit.json`](evidence/airlock-escape-audit.json)).
+- **`@deadrop/nym-transport`**: drop-in EIP-1193 / `viem` / `ethers v6` transport SDK covering **BSC 97/56** & **opBNB 5611/204 RO**, five-dimension Read vs Broadcast isolation, ordered multi-operator RPC fallbacks, single-RTT Single-Account `Multicall3` BEP-20 reads, optional 2048B fixed-size JSON-RPC padding, Epoch-Pinned Pure-EOA `k`-Anonymous Decoy Rings, and strict Cross-Account `Multicall3` anti-clustering.
+- **`deadrop proxy` (`@deadrop/cli`)**: zero-modification local JSON-RPC proxy (`http://127.0.0.1:8545`) for **Noir Wallet 2.3.0**, **MetaMask**, **Rabby**, and Foundry `cast` — per-account isolated Read lanes, isolated Broadcast tunnel, **40-second keepalive heartbeat + dead-tunnel auto-reconnect & exit rotation** (defending against `nymtech/nym#7558` >60s idle drops), `--strict` Single-Account vs Cross-Account `Multicall3` enforcement, `k`-anon decoy rings, 2048B padding, plus `deadrop send` and opt-in `deadrop mainnet-proof --yes`.
+- **`@deadrop/mcp` + Verified `docker/airlock/` 16×4 Escape Matrix**: zero-key, dual-channel isolated **Model Context Protocol (MCP)** server (5 tools across BSC 97/56 + opBNB 5611/204 RO), plus live-audited **`docker/airlock/`** 16-vector × 4-tier controlled `tcpdump 4.99.5` experiment (**Plain Control `15/16` leaked [77 ext pkts]** → **In-Process Node Guard `7/16` leaked [37 ext pkts]** → **Deadrop Airlock `0/16` leaked [0 clearnet pkts]** → **Offline Signer `0/16` leaked [0 NICs]**, live BSC 97 block `#150,595,418`, exit capture `8,113` pkts strictly `:9001` + `validator.nymtech.net:443` in [`evidence/airlock-escape-audit.json`](evidence/airlock-escape-audit.json)) and deterministic Ubuntu CI fail-closed Docker smoke job.
 - **`DeadropEnvelope.sol` + `DeadropPQAttestor.sol`**: salted-commitment dual-chain anchor (`97` + `5611`) and **BSC Hooke BEP-736 (`0x71` ML-DSA-65, 9,000 gas)** post-quantum routing attestation verifier — **8 live 100%-Nym on-chain txs** with zero clearnet RPCs and 3× Sourcify `exact_match`.
 
 ---
@@ -68,8 +74,16 @@ Full verifiable BEP-736 proof JSON (1,952B FIPS 204 public key, 32B domain-separ
 ### Highlights from [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md)
 - **Live Direct vs Nym Echo**: Direct post-app echo (`114.36.0.0/16`, salted SHA-256 committed) strictly differs from Nym exit (`185.246.188.216`, `nym-node #3127`).
 - **Official Node 3-Phase Bypass Verification**: Positive control **`PASS`** (0 bypass hosts, real non-empty `baselineHosts: ["api.ipify.org", "bsc-testnet-rpc.publicnode.com"]`) + Live Remote Negative Control **`CAUGHT_FAIL`** (guard off → caught real `api.ipify.org` & `bsc-testnet-rpc.publicnode.com`).
-- **4 Real Workflows Direct vs Nym**: Account Read (`1.8 s` vs `0.86 s`), Signed Tx Broadcast + Receipt (`8` live txs across chains `97` & `5611`, incl. BEP-736 `0x71`), `MixWebSocket newHeads` (`4.2 s` vs `1.2 s`), and BSC Mainnet `56` Read-Only (`0.91 s` vs `0.58 s`).
 - **20-Run Dual-DoH Reliability Benchmark**: **20/20 (100%)** success (15 first-attempt + 5 subprocess IPR failover), **20 distinct exit IPs** across **18 distinct `/24` subnets**, **20/20 PASS**.
+
+#### Real Workflow Latency: Direct Clearnet vs Nym Mixnet
+
+| Workflow | Direct Clearnet (Median) | Nym Mixnet (Median) | Overhead / Notes |
+|---|---:|---:|---|
+| **1. Account State Read** (BSC 97 balance + nonce) | `0.86 s` (`863 ms`) | `1.82 s` (`1,822 ms`) | `~2.1×` steady-state over Nym |
+| **2. Signed Tx Broadcast + Receipt** (BSC 97 & opBNB 5611) | `0.05–0.34 s` RPC baseline | `5.70 s` (97) / `7.85 s` (5611) | Includes `561 ms` Poisson delay + distinct RPC operator; `8` live txs, 0 clearnet RPCs |
+| **3. Live Block Stream** (`MixWebSocket newHeads`, BSC 97) | `1.22 s` (1st head) | `4.22 s` (1st head) | Live `eth_subscribe("newHeads")` over Nym WSS |
+| **4. BSC Mainnet (56) Read-Only Block Query** | `0.58 s` (`578 ms`) | `0.91 s` (`914 ms`) | `~1.6×` steady-state over Nym |
 
 ---
 
@@ -79,9 +93,10 @@ Full verifiable BEP-736 proof JSON (1,952B FIPS 204 public key, 32B domain-separ
 Point any existing BNB wallet's custom RPC URL to **`http://127.0.0.1:8545`**:
 
 ```bash
-node apps/cli/src/main.ts proxy --port 8545 --chain 97 --strict --k-anon 8 --pad-bytes 2048
+node apps/cli/src/main.ts proxy --port 8545 --chain 97 --strict --k-anon 8 --pad-bytes 2048 --keepalive-ms 40000
 ```
 - Separate isolated Nym OS-process Read lanes per account (`Quad9 9.9.9.10` + Read RPC) + per-account Broadcast lanes (`AdGuard 94.140.14.140` + Broadcast RPC + Poisson delay; receipt polling for locally broadcast txs stays on that exact Broadcast lane).
+- **Resilience (`nymtech/nym#7558`)**: sends an account-free `eth_chainId` keepalive every 40s (`--keepalive-ms 40000`) and automatically recycles dead/timed-out tunnels onto a fresh rotated Nym exit (never falling back to clearnet).
 - Hardened local HTTP surface: anti-DNS-rebinding `Host` header check, extension/loopback-only CORS (no wildcard `*`), and redacted `/health` (never exposes wallet addresses or exit IPs).
 - `--strict` allows verified **single-account `Multicall3`** (`0xcA11...CA11`) BEP-20/native reads (collapsing N reads into 1 RTT on that account's isolated Read lane) while hard-blocking **cross-account `Multicall3`**, unverified/nested multicalls, cross-account batches, mixed read+broadcast batches, mainnet (`56` / `204`) broadcasts, and key-bearing methods (`eth_accounts`, `personal_sign`).
 - `--k-anon 8` wraps `eth_getBalance`/`eth_getTransactionCount` in a **secret-salted** Epoch-Pinned Decoy Ring (resistant to ring inversion and within-epoch `Batch_1 ∩ Batch_2` intersection; supports caller-supplied active-EOA `decoyPool` for stateful indistinguishability).
@@ -93,8 +108,15 @@ DEADROP_CHAIN_ID=97 DEADROP_PAD_BYTES=2048 node apps/mcp/src/main.ts
 ```
 Exposes 5 tools over stdio MCP (`deadrop_read_balance`, `deadrop_read_contract`, `deadrop_broadcast_raw_tx`, `deadrop_audit_routing`, `deadrop_verify_isolation`), hard-rejects any `privateKey`/`mnemonic` parameter, enforces Read vs Broadcast isolation, and enforces strict Multicall3 protection.
 
-### 3. Live-Audited Tier-3 OS Container Airlock (`docker/airlock/` + `evidence/airlock-escape-audit.json`)
-For untrusted AI agents or multi-language subprocesses (`curl`, Python, Go, raw UDP) that could bypass an in-process Node guard, [`docker/airlock/`](docker/airlock/README.md) isolates the agent inside a zero-default-route Docker network (`internal: true`) — plus an offline signer profile (`network_mode: none`) — verified live with dual-namespace `tcpdump 4.99.5`: **11/11 agent PASS** (`117` packets, `0` clearnet IPv4/IPv6 egress), **11/11 offline signer PASS**, live BSC 97 block `#150,385,223` returned over Nym, and **`10,515` exit packets strictly to Nym gateway `:9001` + `validator.nymtech.net:443`** (`0` non-Nym clearnet packets; full audit JSON in [`evidence/airlock-escape-audit.json`](evidence/airlock-escape-audit.json)).
+### 3. Live-Audited 16-Vector × 4-Mode OS Container Airlock (`docker/airlock/` + `evidence/airlock-escape-audit.json`)
+For untrusted AI agents or multi-language subprocesses (`curl`, Python, raw TCP/UDP/DNS/QUIC, ICMP, `worker_threads`) that can bypass an in-process Node guard, [`docker/airlock/`](docker/airlock/README.md) runs a 16-vector controlled `tcpdump 4.99.5` experiment (`bash docker/airlock/run-escape-matrix.sh`):
+
+| Isolation Tier | Leaked Vectors | External Clearnet `tcpdump` Packets | Notes |
+|---|---:|---:|---|
+| **1. Plain Container (Control)** | **15 / 16 LEAKED** (`1` IPv4-only `NO_IPV6`) | **`77` ext pkts** (`171` total; ports `53`, `443`, `8545`, ICMP) | Proves all probes genuinely emit external traffic |
+| **2. In-Process Node Guard (`installNodeGuard`)** | **7 / 16 LEAKED** (`9` blocked) | **`37` ext pkts** (`88` total) | Blocks JS `fetch`/`net`/`dgram`/DoH/QUIC/WSS; native `curl`/`python3`/`ping`/`dig`/`worker_threads` escape |
+| **3. Deadrop Airlock (`internal: true`, `cap_drop: ALL`)** | **0 / 16 LEAKED** (`16/16` blocked) | **`0` clearnet pkts** (`110` internal pkts) | Live BSC 97 block `#150,595,418` over Nym; `after-tunnel-kill` fail-closed (`0` ext pkts); exit capture `8,113` pkts strictly `:9001` + `validator.nymtech.net:443` |
+| **4. Offline Signer (`network_mode: none`)** | **0 / 16 LEAKED** (`16/16` blocked) | **`0` pkts** (`0` non-loopback NICs) | Physically incapable of emitting network packets |
 
 ### 4. Drop-In EIP-1193 SDK (`viem` & `ethers v6`) & Agent One-Liner
 ```ts
@@ -115,6 +137,10 @@ await readCtx.close(true);
 ```bash
 # Single-command agent transfer (Read over Nym -> Offline Sign -> Isolated Broadcast + Receipt over Nym)
 DEADROP_TESTNET_PK=0x... node apps/cli/src/main.ts send --chain 97 --to 0x000000000000000000000000000000000000dEaD --value 0.00005
+
+# Opt-in BSC Mainnet (56) 0-value self-transfer proof over dual-context Nym (dry-run without --yes; proxy/MCP stay mainnet read-only)
+node scripts/mainnet-proof.mjs
+DEADROP_MAINNET_PK=0x... node scripts/mainnet-proof.mjs --yes
 ```
 
 ---

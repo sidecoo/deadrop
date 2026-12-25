@@ -8,9 +8,11 @@ import {
   createNymProvider,
   createTunnelContext,
   defaultRpcUrlsForRole,
+  extractVerifiedEntryGateways,
   installBrowserGuard,
   selectAlternativeIpr,
   waitBroadcastDelay,
+  type ContextRole,
   type ExitIdentity,
   type NymDescribedNodeRaw,
 } from '@deadrop/nym-transport';
@@ -30,7 +32,24 @@ interface BroadcastFrameCmd {
   readExit: ExitIdentity;
 }
 
-type FrameCmd = ReadFrameCmd | BroadcastFrameCmd;
+interface LiveAuditFrameCmd {
+  type: 'deadrop:live-audit';
+  requestId: string;
+  role: ContextRole;
+  excludeExitIps?: string[];
+  excludeNodeIds?: number[];
+}
+
+type FrameCmd = ReadFrameCmd | BroadcastFrameCmd | LiveAuditFrameCmd;
+
+interface ChainProbeEntry {
+  chainId: number;
+  label: string;
+  ok: boolean;
+  blockNumber?: number;
+  ms: number;
+  error?: string;
+}
 
 async function verifyIdbWiped(clientId: string): Promise<boolean> {
   const idb = (globalThis as { indexedDB?: { databases?: () => Promise<Array<{ name?: string }>> } }).indexedDB;
@@ -41,6 +60,22 @@ async function verifyIdbWiped(clientId: string): Promise<boolean> {
   } catch {
     return false;
   }
+}
+
+function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+    promise.then(
+      (val) => {
+        clearTimeout(timer);
+        resolve(val);
+      },
+      (err) => {
+        clearTimeout(timer);
+        reject(err);
+      },
+    );
+  });
 }
 
 const guard = installBrowserGuard({
@@ -54,19 +89,232 @@ function reply(payload: unknown): void {
   window.parent.postMessage(payload, window.location.origin);
 }
 
+async function fetchAndPinDirectory(): Promise<NymDescribedNodeRaw[]> {
+  let nodes: NymDescribedNodeRaw[] = [];
+  try {
+    const r = await fetch('https://validator.nymtech.net/api/v1/nym-nodes/described', {
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (r.ok) {
+      nodes = ((await r.json()) as { data?: NymDescribedNodeRaw[] }).data ?? [];
+      guard.syncVerifiedGateways(extractVerifiedEntryGateways(nodes));
+    }
+  } catch {
+    // non-fatal; guard pins first gateway learned during setup if directory fetch fails
+  }
+  return nodes;
+}
+
 window.addEventListener('message', async (ev: MessageEvent) => {
   if (ev.origin !== window.location.origin) return;
   const msg = ev.data as FrameCmd | undefined;
   if (!msg || typeof msg !== 'object' || !('type' in msg)) return;
 
+  if (msg.type === 'deadrop:live-audit') {
+    const emitProgress = (step: string) =>
+      reply({ type: 'deadrop:frame-progress', requestId: msg.requestId, step });
+
+    const routeLog = new MemoryRouteLog();
+    guard.open();
+    emitProgress('1/6 Bootstrapping isolated Nym WASM iframe (coverTraffic=ON, poisson=ON, forceTls=true)…');
+    const nodes = await fetchAndPinDirectory();
+
+    const excludeIps = msg.excludeExitIps ?? [];
+    const excludeNodeIds = msg.excludeNodeIds ?? [];
+    const preferredIpr =
+      excludeIps.length > 0 || excludeNodeIds.length > 0
+        ? selectAlternativeIpr(nodes, { ips: excludeIps, nodeIds: excludeNodeIds })?.iprAddress
+        : undefined;
+
+    const ctx = createTunnelContext({
+      role: msg.role,
+      preferredIpr,
+      routeLog,
+      egress: createEgressPolicy({ mode: 'dapp', role: msg.role }),
+      backend: createNymBackend(),
+    });
+
+    try {
+      const t0 = performance.now();
+      await ctx.ready();
+      guard.seal();
+      const setupMs = Math.round(performance.now() - t0);
+
+      emitProgress('2/6 Querying exit IP via Nym mixnet & attributing against validator.nymtech.net…');
+      const ip = await withTimeout(ctx.exitIp(), 20_000, 'exitIp');
+      const exit = attributeExitNode(ip, nodes);
+
+      // Query all 4 chains sequentially (1 at a time) so we never saturate smolmix's single WASM IPR stream,
+      // using 7.5s per-endpoint failover across 3 ordered public RPC operators inside a 24s per-chain cap.
+      emitProgress('3/6 Querying 4 BNB chains sequentially via Nym (ordered RPC fallbacks · 24s cap each)…');
+      const chainSpecs = [
+        { key: 'bscTestnet97', chainId: 97, label: 'BSC 97' },
+        { key: 'opBnbTestnet5611', chainId: 5611, label: 'opBNB 5611' },
+        { key: 'bscMainnet56ReadOnly', chainId: 56, label: 'BSC 56 RO' },
+        { key: 'opBnbMainnet204ReadOnly', chainId: 204, label: 'opBNB 204 RO' },
+      ] as const;
+
+      const chains: Record<string, ChainProbeEntry> = {};
+      const statusBadges: string[] = [];
+
+      const queryOneChain = async (
+        spec: (typeof chainSpecs)[number],
+        timeoutMs = 24_000,
+        rotateFallbacks = false,
+      ): Promise<ChainProbeEntry> => {
+        const tc = performance.now();
+        try {
+          const baseUrls = defaultRpcUrlsForRole(spec.chainId, msg.role);
+          const rpcUrl = rotateFallbacks && baseUrls.length > 1 ? [...baseUrls.slice(1), baseUrls[0]!] : baseUrls;
+          const prov = createNymProvider({
+            chainId: spec.chainId,
+            rpcUrl,
+            context: ctx,
+            perEndpointTimeoutMs: 7_500,
+            perEndpointRetries: 0,
+          });
+          const hexBlock = await withTimeout(
+            prov.request({ method: 'eth_blockNumber' }) as Promise<string>,
+            timeoutMs,
+            spec.label,
+          );
+          const blockNumber = parseInt(hexBlock, 16);
+          if (!Number.isFinite(blockNumber) || blockNumber <= 0) {
+            throw new Error(`Invalid block number "${hexBlock}"`);
+          }
+          return {
+            chainId: spec.chainId,
+            label: spec.label,
+            ok: true,
+            blockNumber,
+            ms: Math.round(performance.now() - tc),
+          };
+        } catch (err) {
+          return {
+            chainId: spec.chainId,
+            label: spec.label,
+            ok: false,
+            ms: Math.round(performance.now() - tc),
+            error: err instanceof Error ? err.message : String(err),
+          };
+        }
+      };
+
+      for (const spec of chainSpecs) {
+        const entry = await queryOneChain(spec, 24_000, false);
+        chains[spec.key] = entry;
+        statusBadges.push(entry.ok ? `${spec.label} #${entry.blockNumber}` : `${spec.label} RETRY`);
+        emitProgress(`3/6 Live 4-chain Nym RPC (${Object.keys(chains).length}/4): ${statusBadges.join(' · ')}`);
+      }
+
+      // Single targeted retry with rotated RPC fallback order for any chain that missed pass 1
+      for (const spec of chainSpecs) {
+        if (!chains[spec.key]?.ok) {
+          emitProgress(`3/6 Retrying ${spec.label} on alternate RPC operator inside Nym tunnel…`);
+          const retried = await queryOneChain(spec, 22_000, true);
+          if (retried.ok) {
+            chains[spec.key] = retried;
+          } else {
+            chains[spec.key] = {
+              ...retried,
+              error: `${chains[spec.key]?.error ?? 'failed'}; retry: ${retried.error ?? 'failed'}`,
+            };
+          }
+        }
+      }
+
+      emitProgress('4/6 Resolving bsc-testnet-rpc.publicnode.com via mixDNS inside Nym tunnel…');
+      let mixDns: { hostname: string; resolvedIp: string; ms: number } | undefined;
+      let mixDnsError: string | undefined;
+      try {
+        const td = performance.now();
+        const resolvedIp = await withTimeout(ctx.dns('bsc-testnet-rpc.publicnode.com'), 12_000, 'mixDNS');
+        mixDns = { hostname: 'bsc-testnet-rpc.publicnode.com', resolvedIp, ms: Math.round(performance.now() - td) };
+      } catch (e) {
+        mixDnsError = e instanceof Error ? e.message : String(e);
+      }
+
+      emitProgress('5/6 Subscribing to live BSC Testnet newHeads via MixWebSocket…');
+      let mixWebSocket: { endpoint: string; heads: number[]; ms: number } | undefined;
+      let mixWebSocketError: string | undefined;
+      if (msg.role !== 'broadcast') {
+        try {
+          const tw = performance.now();
+          const ws = ctx.webSocket('wss://bsc-testnet-rpc.publicnode.com');
+          const heads = await new Promise<number[]>((resWs, rejWs) => {
+            const list: number[] = [];
+            const timer = setTimeout(() => {
+              ws.close().catch(() => {});
+              if (list.length > 0) resWs(list);
+              else rejWs(new Error('MixWebSocket timed out after 14000ms'));
+            }, 14_000);
+            ws.addEventListener('open', () => {
+              ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_subscribe', params: ['newHeads'] })).catch(rejWs);
+            });
+            ws.addEventListener('message', (evMsg: unknown) => {
+              try {
+                const m = JSON.parse(String((evMsg as MessageEvent).data));
+                if (m.method === 'eth_subscription' && m.params?.result?.number) {
+                  list.push(parseInt(m.params.result.number, 16));
+                  if (list.length >= 2) {
+                    clearTimeout(timer);
+                    ws.close().catch(() => {});
+                    resWs(list);
+                  }
+                }
+              } catch {}
+            });
+            ws.addEventListener('error', (e: unknown) => {
+              clearTimeout(timer);
+              rejWs(e instanceof Error ? e : new Error('MixWebSocket error'));
+            });
+          });
+          mixWebSocket = { endpoint: 'wss://bsc-testnet-rpc.publicnode.com', heads, ms: Math.round(performance.now() - tw) };
+        } catch (e) {
+          mixWebSocketError = e instanceof Error ? e.message : String(e);
+        }
+      }
+
+      emitProgress('6/6 Closing ephemeral WASM tunnel & verifying IndexedDB wipe…');
+      await ctx.close(true);
+      const indexedDbWiped = await verifyIdbWiped(ctx.clientId);
+
+      reply({
+        type: 'deadrop:frame-result',
+        requestId: msg.requestId,
+        ok: true,
+        clientId: ctx.clientId,
+        role: msg.role,
+        privacyConfig: ctx.privacyConfig,
+        setupMs,
+        exit,
+        verifiedGatewayCount: extractVerifiedEntryGateways(nodes).length,
+        chains,
+        mixDns,
+        mixDnsError,
+        mixWebSocket,
+        mixWebSocketError,
+        routeEntries: routeLog.entries.length,
+        indexedDbWiped,
+      });
+    } catch (err) {
+      await ctx.close(true).catch(() => {});
+      guard.seal();
+      reply({
+        type: 'deadrop:frame-result',
+        requestId: msg.requestId,
+        ok: false,
+        role: msg.role,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
   if (msg.type === 'deadrop:read-account') {
     const routeLog = new MemoryRouteLog();
     guard.open();
-    let nodes: NymDescribedNodeRaw[] = [];
-    try {
-      const r = await fetch('https://validator.nymtech.net/api/v1/nym-nodes/described', { signal: AbortSignal.timeout(15_000) });
-      if (r.ok) nodes = ((await r.json()) as { data?: NymDescribedNodeRaw[] }).data ?? [];
-    } catch {}
+    const nodes = await fetchAndPinDirectory();
 
     const ctx = createTunnelContext({
       role: 'read',
@@ -81,7 +329,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
       const setupMs = Math.round(performance.now() - t0);
       const ip = await ctx.exitIp();
       const exit = attributeExitNode(ip, nodes);
-      const prov = createNymProvider({ chainId: msg.chainId, context: ctx });
+      const prov = createNymProvider({ chainId: msg.chainId, context: ctx, perEndpointTimeoutMs: 12_000, perEndpointRetries: 0 });
       const [balanceHex, nonceHex, gasPriceHex, blockHex] = (await Promise.all([
         prov.request({ method: 'eth_getBalance', params: [msg.address, 'latest'] } as never),
         prov.request({ method: 'eth_getTransactionCount', params: [msg.address, 'latest'] } as never),
@@ -124,11 +372,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
   if (msg.type === 'deadrop:broadcast-raw-tx') {
     const routeLog = new MemoryRouteLog();
     guard.open();
-    let nodes: NymDescribedNodeRaw[] = [];
-    try {
-      const r = await fetch('https://validator.nymtech.net/api/v1/nym-nodes/described', { signal: AbortSignal.timeout(15_000) });
-      if (r.ok) nodes = ((await r.json()) as { data?: NymDescribedNodeRaw[] }).data ?? [];
-    } catch {}
+    const nodes = await fetchAndPinDirectory();
 
     const alt = selectAlternativeIpr(nodes, {
       ips: [msg.readExit.ip],
@@ -152,7 +396,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
       assertExitIsolated(exit, [msg.readExit]);
 
       const delayMs = await waitBroadcastDelay({ meanMs: 400, minMs: 120, maxMs: 900 });
-      const prov = createNymProvider({ chainId: msg.chainId, context: ctx });
+      const prov = createNymProvider({ chainId: msg.chainId, context: ctx, perEndpointTimeoutMs: 15_000, perEndpointRetries: 0 });
       const tb = performance.now();
       const txHash = (await prov.request({ method: 'eth_sendRawTransaction', params: [msg.rawTx] } as never)) as string;
       const broadcastMs = Math.round(performance.now() - tb);

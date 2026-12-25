@@ -11,16 +11,18 @@ export interface BrowserGuardOptions extends GuardOptions {
 }
 
 /**
- * Main-thread leak guard for browser runtimes:
+ * Main-thread leak guard for browser runtimes (9-Vector enforcement):
  *   1. `fetch` (uses native `Request.prototype.url` getter to defeat own-property shadowing)
  *   2. `XMLHttpRequest.prototype.open`
- *   3. `WebSocket` (strictly `wss:` to tunnel ports only)
- *   4. `EventSource`
- *   5. `navigator.sendBeacon`
- *   6. `RTCPeerConnection` / `webkitRTCPeerConnection` (unconditionally blocked: prevents STUN/ICE real-IP leaks that CSP cannot govern)
- *   7. `WebTransport` (unconditionally blocked: prevents HTTP/3 QUIC bypasses)
+ *   3. `WebSocket` (strictly `wss:` to tunnel ports only — blocks wss:443 & plaintext ws://)
+ *   4. `WebSocket` Trojan `:9001` host pinning via `syncVerifiedGateways()` (blocks unverified :9001 hosts)
+ *   5. `EventSource`
+ *   6. `navigator.sendBeacon`
+ *   7. `RTCPeerConnection` / `webkitRTCPeerConnection` (unconditionally blocked: prevents STUN/ICE real-IP leaks that CSP cannot govern)
+ *   8. `WebTransport` (unconditionally blocked: prevents HTTP/3 QUIC bypasses)
+ *   9. `SharedWorker` (unconditionally blocked: prevents cross-tab worker egress outside page guard)
  *
- * `Worker` instantiations are observed (not blocked) because legitimate app Workers and smolmix-wasm
+ * Dedicated `Worker` instantiations are observed (not blocked) because legitimate app Workers and smolmix-wasm
  * `blob:` Workers inherit the page's strict `Content-Security-Policy` (`connect-src 'self' https://validator.nymtech.net wss://*:9001`).
  */
 export function installBrowserGuard(o: BrowserGuardOptions = {}): Guard {
@@ -97,8 +99,9 @@ export function installBrowserGuard(o: BrowserGuardOptions = {}): Guard {
     return orig.call(this, url, data);
   });
 
-  // Unconditionally block WebRTC (STUN/ICE leaks real IP outside CSP) and WebTransport (HTTP/3 QUIC).
-  for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport']) {
+  // Unconditionally block WebRTC (STUN/ICE leaks real IP outside CSP), WebTransport (HTTP/3 QUIC),
+  // and SharedWorker (cross-tab worker egress outside this page's guard realm).
+  for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'WebTransport', 'SharedWorker']) {
     patch(
       g,
       name,

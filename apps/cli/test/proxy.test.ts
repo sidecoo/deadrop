@@ -90,7 +90,7 @@ async function postRpc(url: string, body: unknown, headers: Record<string, strin
 
 describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
   it('parses proxy CLI flags cleanly and rejects invalid integer flags fail-closed', () => {
-    expect(parseCliArgs(['proxy', '--port', '9545', '--chain', '97', '--strict', '--k-anon', '8', '--pad-bytes', '2048'])).toMatchObject({
+    expect(parseCliArgs(['proxy', '--port', '9545', '--chain', '97', '--strict', '--k-anon', '8', '--pad-bytes', '2048', '--keepalive-ms', '40000'])).toMatchObject({
       command: 'proxy',
       proxyHost: '127.0.0.1',
       proxyPort: 9545,
@@ -98,6 +98,14 @@ describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
       strict: true,
       kAnon: 8,
       padBytes: 2048,
+      keepaliveMs: 40000,
+    });
+    expect(parseCliArgs(['mainnet-proof', '--yes', '--max-gas-gwei', '3'])).toMatchObject({
+      command: 'mainnet-proof',
+      chainId: 56,
+      yes: true,
+      maxGasGwei: 3,
+      keyEnv: 'DEADROP_MAINNET_PK',
     });
     expect(parseCliArgs(['proxy', '--no-strict', '--k-anon', '0', '--allow-lan'])).toMatchObject({
       command: 'proxy',

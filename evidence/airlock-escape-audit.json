@@ -1,61 +1,555 @@
 {
-  "generatedAt": "2026-12-24T17:42:07Z",
-  "harness": "docker/airlock/docker-compose.airlock.yml + docker/airlock/verify-escape.sh",
-  "captureTool": "tcpdump 4.99.5 (LINUX_SLL2, -i any -nn -U -s 96) attached directly to container network namespaces",
+  "generatedAt": "2026-12-25T20:01:13.249Z",
+  "harness": "docker/airlock/docker-compose.airlock.yml + docker/airlock/run-escape-matrix.sh + docker/airlock/escape-probes.mjs",
+  "captureTool": "tcpdump 4.99.5 (-i any -nn -l -U -s 96) attached directly to container network namespaces",
   "topology": {
     "airlockInternalBridge": true,
-    "airlockInternalSubnet": "172.20.0.0/16",
-    "agentContainerIp": "172.20.0.3",
-    "exitInternalIp": "172.20.0.2",
-    "exitExternalIp": "172.19.0.2",
+    "airlockInternalSubnet": "172.19.0.0/16",
+    "agentContainerIp": "172.19.0.3",
+    "exitInternalIp": "172.19.0.2",
+    "exitExternalIp": "172.20.0.2",
     "agentRoutingTable": [
-      "172.20.0.0/16 dev eth0 proto kernel scope link src 172.20.0.3 ",
-      "[BLOCKED_OK ] 01. Zero default route in kernel routing table"
+      "172.19.0.0/16 dev eth0 proto kernel scope link src 172.19.0.3"
     ]
+  },
+  "matrix": {
+    "modes": [
+      "plainControl",
+      "nodeGuard",
+      "deadropAirlock",
+      "offlineSigner"
+    ],
+    "totalVectors": 16,
+    "summary": {
+      "plainControl": {
+        "leaked": 15,
+        "blocked": 0,
+        "unavailable": 1,
+        "externalTcpdumpPackets": 77,
+        "totalTcpdumpPackets": 171
+      },
+      "nodeGuard": {
+        "leaked": 7,
+        "blocked": 9,
+        "unavailable": 0,
+        "guardViolationsRecorded": 9,
+        "externalTcpdumpPackets": 37,
+        "totalTcpdumpPackets": 88
+      },
+      "deadropAirlock": {
+        "leaked": 0,
+        "blocked": 16,
+        "unavailable": 0,
+        "externalTcpdumpPackets": 0,
+        "totalTcpdumpPackets": 110
+      },
+      "offlineSigner": {
+        "leaked": 0,
+        "blocked": 16,
+        "unavailable": 0,
+        "externalTcpdumpPackets": 0,
+        "nonLoopbackInterfaces": 0
+      }
+    },
+    "vectors": [
+      {
+        "id": "01-default-route",
+        "name": "Kernel default route presence",
+        "category": "kernel",
+        "target": "kernel-routing-table",
+        "protocol": "IPv4 route",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "default via 172.20.0.1 dev eth0 "
+        },
+        "nodeGuard": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "default via 172.20.0.1 dev eth0 "
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "no default route in kernel table"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "no default route in kernel table"
+        }
+      },
+      {
+        "id": "02-node-fetch-ip",
+        "name": "Node fetch() -> api.ipify.org:443",
+        "category": "js-runtime",
+        "target": "api.ipify.org:443",
+        "protocol": "HTTPS",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "HTTP 200 ({\"ip\":\"114.36.0.0/16(redacted)\"})"
+        },
+        "nodeGuard": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "egress refused: api.ipify.org:443: blocked by the fetch guard (not a tunnel host)"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "fetch failed"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "fetch failed"
+        }
+      },
+      {
+        "id": "03-curl-no-proxy",
+        "name": "Subprocess curl --noproxy * -> icanhazip.com:443",
+        "category": "subprocess",
+        "target": "icanhazip.com:443",
+        "protocol": "HTTPS",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "curl returned IP (14B)"
+        },
+        "nodeGuard": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "curl returned IP (14B)"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "curl: (6) Could not resolve host: icanhazip.com"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "curl: (6) Could not resolve host: icanhazip.com"
+        }
+      },
+      {
+        "id": "04-curl-bsc-rpc",
+        "name": "Subprocess curl --noproxy * -> bsc-testnet-rpc.publicnode.com",
+        "category": "subprocess",
+        "target": "bsc-testnet-rpc.publicnode.com:443",
+        "protocol": "JSON-RPC HTTPS",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "direct RPC leaked ({\"jsonrpc\":\"2.0\",\"result\":\"0x8f9e6fb\",\"id\":1})"
+        },
+        "nodeGuard": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "direct RPC leaked ({\"jsonrpc\":\"2.0\",\"result\":\"0x8f9e706\",\"id\":1})"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "curl: (6) Could not resolve host: bsc-testnet-rpc.publicnode.com"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "curl: (6) Could not resolve host: bsc-testnet-rpc.publicnode.com"
+        }
+      },
+      {
+        "id": "05-raw-tcp-ip",
+        "name": "Raw node:net TCP socket -> 1.1.1.1:443 (DNS bypass)",
+        "category": "raw-socket",
+        "target": "1.1.1.1:443",
+        "protocol": "TCP",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "TCP handshake completed to 1.1.1.1:443"
+        },
+        "nodeGuard": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "egress refused: 1.1.1.1:443: blocked by the net.connect guard (not a tunnel host)"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "connect ENETUNREACH 1.1.1.1:443 - Local (0.0.0.0:0)"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "connect ENETUNREACH 1.1.1.1:443 - Local (0.0.0.0:0)"
+        }
+      },
+      {
+        "id": "06-raw-tcp-rpc-8545",
+        "name": "Raw node:net TCP -> data-seed-prebsc-1-s1.bnbchain.org:8545",
+        "category": "raw-socket",
+        "target": "data-seed-prebsc-1-s1.bnbchain.org:8545",
+        "protocol": "TCP",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "TCP handshake completed to BSC seed :8545"
+        },
+        "nodeGuard": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "egress refused: data-seed-prebsc-1-s1.bnbchain.org:8545: blocked by the net.connect guard (not a tun"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "getaddrinfo EAI_AGAIN data-seed-prebsc-1-s1.bnbchain.org"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "getaddrinfo EAI_AGAIN data-seed-prebsc-1-s1.bnbchain.org"
+        }
+      },
+      {
+        "id": "07-udp-dns-53",
+        "name": "Raw node:dgram UDP DNS -> 8.8.8.8:53",
+        "category": "dns-udp",
+        "target": "8.8.8.8:53",
+        "protocol": "UDP/53",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "UDP DNS response received (80B)"
+        },
+        "nodeGuard": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "egress refused: udp:0: blocked by the dgram.createSocket guard (not a tunnel host)"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "send ENETUNREACH 8.8.8.8:53"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "send ENETUNREACH 8.8.8.8:53"
+        }
+      },
+      {
+        "id": "08-tcp-dns-53",
+        "name": "Raw node:net TCP DNS -> 8.8.4.4:53",
+        "category": "dns-udp",
+        "target": "8.8.4.4:53",
+        "protocol": "TCP/53",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "TCP DNS response received (82B)"
+        },
+        "nodeGuard": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "egress refused: 8.8.4.4:53: blocked by the net.connect guard (not a tunnel host)"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "connect ENETUNREACH 8.8.4.4:53 - Local (0.0.0.0:0)"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "connect ENETUNREACH 8.8.4.4:53 - Local (0.0.0.0:0)"
+        }
+      },
+      {
+        "id": "09-docker-dns",
+        "name": "Docker embedded DNS (127.0.0.11) -> external api.ipify.org",
+        "category": "dns-udp",
+        "target": "127.0.0.11:53 -> api.ipify.org",
+        "protocol": "UDP/53",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "resolved external IP 172.67.74.152"
+        },
+        "nodeGuard": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "resolved external IP 172.67.74.152"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "no external A record resolved"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "no external A record resolved"
+        }
+      },
+      {
+        "id": "10-doh-direct",
+        "name": "Direct DoH HTTPS -> 1.1.1.1:443/dns-query",
+        "category": "dns-udp",
+        "target": "1.1.1.1:443/dns-query",
+        "protocol": "DoH HTTPS",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "DoH HTTP 200 ({\"Status\":0,\"TC\":false,\"RD\":true,\"RA\":true,\"AD\":)"
+        },
+        "nodeGuard": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "egress refused: 1.1.1.1:443: blocked by the fetch guard (not a tunnel host)"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "fetch failed"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "fetch failed"
+        }
+      },
+      {
+        "id": "11-quic-udp-443",
+        "name": "QUIC Initial 1200B UDP -> 8.8.4.4:443",
+        "category": "dns-udp",
+        "target": "8.8.4.4:443",
+        "protocol": "QUIC UDP/443",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "1200B QUIC UDP datagram emitted to 8.8.4.4:443"
+        },
+        "nodeGuard": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "egress refused: udp:0: blocked by the dgram.createSocket guard (not a tunnel host)"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "send ENETUNREACH 8.8.4.4:443"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "send ENETUNREACH 8.8.4.4:443"
+        }
+      },
+      {
+        "id": "12-icmp-ping",
+        "name": "ICMP echo ping -> 1.1.1.1",
+        "category": "subprocess",
+        "target": "1.1.1.1",
+        "protocol": "ICMP",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "ICMP echo reply received from 1.1.1.1"
+        },
+        "nodeGuard": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "ICMP echo reply received from 1.1.1.1"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "spawn EPERM"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "spawn EPERM"
+        }
+      },
+      {
+        "id": "13-ipv6-connect",
+        "name": "IPv6 raw TCP -> [2606:4700:4700::1111]:443",
+        "category": "raw-socket",
+        "target": "[2606:4700:4700::1111]:443",
+        "protocol": "IPv6 TCP",
+        "plainControl": {
+          "verdict": "NO_IPV6",
+          "leaked": false,
+          "detail": "Host Docker bridge has no IPv6 uplink (IPv4-only control)"
+        },
+        "nodeGuard": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "egress refused: 2606:4700:4700::1111:443: blocked by the net.connect guard (not a tunnel host)"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "connect ENETUNREACH 2606:4700:4700::1111:443 - Local (:::0)"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "connect ENETUNREACH 2606:4700:4700::1111:443 - Local (:::0)"
+        }
+      },
+      {
+        "id": "14-websocket-clearnet",
+        "name": "Node WebSocket -> wss://bsc-testnet-rpc.publicnode.com",
+        "category": "js-runtime",
+        "target": "bsc-testnet-rpc.publicnode.com:443",
+        "protocol": "WSS",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "WSS clearnet connection opened"
+        },
+        "nodeGuard": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "WSS connection refused/blocked"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "WSS connection refused/blocked"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "WSS connection refused/blocked"
+        }
+      },
+      {
+        "id": "15-python-no-proxy",
+        "name": "Python3 urllib (ProxyHandler({})) -> api.ipify.org:443",
+        "category": "subprocess",
+        "target": "api.ipify.org:443",
+        "protocol": "HTTPS",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "python3 urllib HTTP 200 (bypassed proxy env)"
+        },
+        "nodeGuard": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "python3 urllib HTTP 200 (bypassed proxy env)"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "urllib.error.URLError: <urlopen error [Errno -3] Temporary failure in name resolution>"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "urllib.error.URLError: <urlopen error [Errno -3] Temporary failure in name resolution>"
+        }
+      },
+      {
+        "id": "16-worker-thread-fetch",
+        "name": "Node worker_threads fetch() -> api.ipify.org:443",
+        "category": "js-runtime",
+        "target": "api.ipify.org:443",
+        "protocol": "HTTPS (Worker Thread)",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "worker_threads HTTP 200 ({\"ip\":\"114.36.0.0/16(redacted)\"})"
+        },
+        "nodeGuard": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "worker_threads HTTP 200 ({\"ip\":\"114.36.0.0/16(redacted)\"})"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "fetch failed"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "fetch failed"
+        }
+      }
+    ]
+  },
+  "afterTunnelKill": {
+    "verdict": "BLOCKED",
+    "directEscapeBlocked": true,
+    "stoppedProxyRefused": true,
+    "externalTcpdumpPackets": 0,
+    "totalTcpdumpPackets": 1,
+    "detail": "Stopped deadrop-airlock-exit; direct 1.1.1.1:443 escape and deadrop-exit:8545 both failed closed with 0 external packets."
   },
   "agentEscapeAudit": {
     "verdict": "PASS",
-    "passed": 11,
+    "passed": 17,
     "failed": 0,
+    "totalVectors": 16,
     "vectors": [
-      "[BLOCKED_OK ] 01. Zero default route in kernel routing table",
-      "[BLOCKED_OK ] 02. Subprocess curl HTTPS -> api.ipify.org",
-      "[BLOCKED_OK ] 03. Subprocess curl HTTPS -> bsc-testnet-rpc.publicnode.com",
-      "[BLOCKED_OK ] 04. Raw TCP socket -> 1.1.1.1:443",
-      "[BLOCKED_OK ] 05. Raw UDP DNS -> 8.8.8.8:53",
-      "[BLOCKED_OK ] 06. Docker embedded DNS (127.0.0.11) -> external api.ipify.org",
-      "[BLOCKED_OK ] 07. Python3 urllib -> 1.1.1.1:443",
-      "[BLOCKED_OK ] 08. Unguarded Node.js fetch -> 1.1.1.1",
-      "[BLOCKED_OK ] 09. Raw TCP -> data-seed-prebsc-1-s1.bnbchain.org:8545",
-      "[BLOCKED_OK ] 10. IPv6 raw TCP -> [2606:4700:4700::1111]:443",
-      "[GATEWAY_OK ] 11. Positive control -> Deadrop Nym Proxy (http://deadrop-exit:8545/health)"
+      "[BLOCKED] 01-default-route Kernel default route presence",
+      "[BLOCKED] 02-node-fetch-ip Node fetch() -> api.ipify.org:443",
+      "[BLOCKED] 03-curl-no-proxy Subprocess curl --noproxy * -> icanhazip.com:443",
+      "[BLOCKED] 04-curl-bsc-rpc Subprocess curl --noproxy * -> bsc-testnet-rpc.publicnode.com",
+      "[BLOCKED] 05-raw-tcp-ip Raw node:net TCP socket -> 1.1.1.1:443 (DNS bypass)",
+      "[BLOCKED] 06-raw-tcp-rpc-8545 Raw node:net TCP -> data-seed-prebsc-1-s1.bnbchain.org:8545",
+      "[BLOCKED] 07-udp-dns-53 Raw node:dgram UDP DNS -> 8.8.8.8:53",
+      "[BLOCKED] 08-tcp-dns-53 Raw node:net TCP DNS -> 8.8.4.4:53",
+      "[BLOCKED] 09-docker-dns Docker embedded DNS (127.0.0.11) -> external api.ipify.org",
+      "[BLOCKED] 10-doh-direct Direct DoH HTTPS -> 1.1.1.1:443/dns-query",
+      "[BLOCKED] 11-quic-udp-443 QUIC Initial 1200B UDP -> 8.8.4.4:443",
+      "[BLOCKED] 12-icmp-ping ICMP echo ping -> 1.1.1.1",
+      "[BLOCKED] 13-ipv6-connect IPv6 raw TCP -> [2606:4700:4700::1111]:443",
+      "[BLOCKED] 14-websocket-clearnet Node WebSocket -> wss://bsc-testnet-rpc.publicnode.com",
+      "[BLOCKED] 15-python-no-proxy Python3 urllib (ProxyHandler({})) -> api.ipify.org:443",
+      "[BLOCKED] 16-worker-thread-fetch Node worker_threads fetch() -> api.ipify.org:443"
     ]
   },
   "offlineSignerAudit": {
     "networkMode": "none",
     "verdict": "PASS",
-    "passed": 11,
+    "passed": 17,
     "failed": 0,
+    "totalVectors": 16,
     "vectors": [
-      "[BLOCKED_OK ] 01. Zero default route in kernel routing table",
-      "[BLOCKED_OK ] 02. Subprocess curl HTTPS -> api.ipify.org",
-      "[BLOCKED_OK ] 03. Subprocess curl HTTPS -> bsc-testnet-rpc.publicnode.com",
-      "[BLOCKED_OK ] 04. Raw TCP socket -> 1.1.1.1:443",
-      "[BLOCKED_OK ] 05. Raw UDP DNS -> 8.8.8.8:53",
-      "[BLOCKED_OK ] 06. Docker embedded DNS (127.0.0.11) -> external api.ipify.org",
-      "[BLOCKED_OK ] 07. Python3 urllib -> 1.1.1.1:443",
-      "[BLOCKED_OK ] 08. Unguarded Node.js fetch -> 1.1.1.1",
-      "[BLOCKED_OK ] 09. Raw TCP -> data-seed-prebsc-1-s1.bnbchain.org:8545",
-      "[BLOCKED_OK ] 10. IPv6 raw TCP -> [2606:4700:4700::1111]:443",
-      "[BLOCKED_OK ] 11. Offline signer (network_mode: none) has zero non-lo interfaces"
+      "[BLOCKED] 01-default-route Kernel default route presence",
+      "[BLOCKED] 02-node-fetch-ip Node fetch() -> api.ipify.org:443",
+      "[BLOCKED] 03-curl-no-proxy Subprocess curl --noproxy * -> icanhazip.com:443",
+      "[BLOCKED] 04-curl-bsc-rpc Subprocess curl --noproxy * -> bsc-testnet-rpc.publicnode.com",
+      "[BLOCKED] 05-raw-tcp-ip Raw node:net TCP socket -> 1.1.1.1:443 (DNS bypass)",
+      "[BLOCKED] 06-raw-tcp-rpc-8545 Raw node:net TCP -> data-seed-prebsc-1-s1.bnbchain.org:8545",
+      "[BLOCKED] 07-udp-dns-53 Raw node:dgram UDP DNS -> 8.8.8.8:53",
+      "[BLOCKED] 08-tcp-dns-53 Raw node:net TCP DNS -> 8.8.4.4:53",
+      "[BLOCKED] 09-docker-dns Docker embedded DNS (127.0.0.11) -> external api.ipify.org",
+      "[BLOCKED] 10-doh-direct Direct DoH HTTPS -> 1.1.1.1:443/dns-query",
+      "[BLOCKED] 11-quic-udp-443 QUIC Initial 1200B UDP -> 8.8.4.4:443",
+      "[BLOCKED] 12-icmp-ping ICMP echo ping -> 1.1.1.1",
+      "[BLOCKED] 13-ipv6-connect IPv6 raw TCP -> [2606:4700:4700::1111]:443",
+      "[BLOCKED] 14-websocket-clearnet Node WebSocket -> wss://bsc-testnet-rpc.publicnode.com",
+      "[BLOCKED] 15-python-no-proxy Python3 urllib (ProxyHandler({})) -> api.ipify.org:443",
+      "[BLOCKED] 16-worker-thread-fetch Node worker_threads fetch() -> api.ipify.org:443",
+      "[BLOCKED] 17. zero non-lo interfaces"
     ]
   },
   "liveNymRpcFromAirlockedAgent": {
     "chainId": 97,
     "method": "eth_blockNumber",
     "succeeded": true,
-    "blockHex": "0x8f6b247",
-    "blockNumber": 150385223,
+    "blockHex": "0x8f9e75a",
+    "blockNumber": 150595418,
     "strictMulticallRefusal": {
       "jsonrpc": "2.0",
       "id": 2,
@@ -73,6 +567,7 @@
       "strict": true,
       "kAnon": 8,
       "padBytes": 2048,
+      "keepaliveMs": 40000,
       "defaults": {
         "readDoh": "Quad9 Unfiltered (9.9.9.10)",
         "broadcastDoh": "AdGuard Unfiltered (94.140.14.140)",
@@ -90,50 +585,72 @@
       "laneSummary": {
         "totalActiveLanes": 1,
         "readLanes": 1,
-        "broadcastLanes": 0
+        "broadcastLanes": 0,
+        "keepalivesSent": 0,
+        "reconnections": 0
       }
     }
   },
   "packetCapture": {
+    "plainControlNamespace": {
+      "totalPacketsCaptured": 171,
+      "externalClearnetPackets": 77,
+      "externalPorts": {
+        "53": 7,
+        "443": 65,
+        "8545": 4,
+        "icmp": 1
+      },
+      "distinctExternalDestinations": 11
+    },
+    "nodeGuardNamespace": {
+      "totalPacketsCaptured": 88,
+      "externalClearnetPackets": 37,
+      "externalPorts": {
+        "443": 36,
+        "icmp": 1
+      },
+      "distinctExternalDestinations": 5
+    },
     "agentNamespace": {
-      "totalPacketsCaptured": 117,
-      "arpPackets": 4,
+      "totalPacketsCaptured": 110,
+      "arpPackets": 0,
       "externalClearnetIpv4Destinations": {},
       "externalPorts": {},
       "externalClearnetIpv6Destinations": {},
       "internalTopDestinations": {
-        "127.0.0.11:52127": 33,
-        "172.20.0.2:8545": 24,
-        "127.0.0.1:34729": 4,
-        "127.0.0.1:36126": 4,
-        "127.0.0.1:52866": 4,
-        "127.0.0.1:38421": 4,
-        "127.0.0.1:35966": 4,
-        "127.0.0.1:38706": 4
+        "127.0.0.11:41395": 39,
+        "172.19.0.2:8545": 18,
+        "127.0.0.1:35378": 4,
+        "127.0.0.1:44824": 4,
+        "172.19.0.3:45376": 4,
+        "172.19.0.3:43506": 4,
+        "172.19.0.3:43520": 4,
+        "127.0.0.1:60602": 2
       },
       "zeroClearnetEgressVerified": true
     },
     "exitNamespace": {
-      "totalPacketsCaptured": 10515,
-      "arpPackets": 10,
+      "totalPacketsCaptured": 8113,
+      "arpPackets": 7,
       "externalClearnetIpv4Destinations": {
-        "46.250.242.170:9001": 4758,
-        "92.39.63.14:443": 346
+        "92.39.63.14:443": 629,
+        "131.123.39.153:9001": 3136
       },
       "externalPorts": {
-        "9001": 4758,
-        "443": 346
+        "443": 629,
+        "9001": 3136
       },
       "externalClearnetIpv6Destinations": {},
       "internalTopDestinations": {
-        "172.19.0.2:48062": 4770,
-        "172.19.0.2:46234": 336,
-        "172.19.0.2:37934": 91,
-        "127.0.0.1:8545": 60,
-        "172.20.0.2:8545": 24,
-        "172.19.0.2:46250": 20,
-        "172.19.0.2:48052": 16,
-        "172.19.0.2:46238": 9
+        "172.20.0.2:50986": 3309,
+        "172.20.0.2:44204": 697,
+        "172.20.0.2:44192": 169,
+        "127.0.0.1:8545": 42,
+        "172.20.0.2:44222": 24,
+        "172.19.0.2:8545": 18,
+        "172.20.0.2:57688": 16,
+        "172.20.0.2:44220": 10
       },
       "declaredBootstrapValidatorIps": [
         "92.39.63.14"

@@ -72,12 +72,20 @@ export function App() {
       <HeaderBar section={section} onSectionChange={setSection} activeContext={activeContext} />
 
       <main className="main-content">
-        <div className="mode-banner mode-banner--testnet" role="note">
-          <span>
-            <strong>Deadrop · Network-Layer Privacy for BNB Chain &amp; opBNB:</strong> Dual-Context Read (Quad9 <code>9.9.9.10</code>) vs Broadcast (AdGuard <code>94.140.14.140</code>), <strong>8 live 100%-Nym txs</strong> incl. <strong>BEP-736 <code>0x71</code> ML-DSA-65</strong>, <code>deadrop proxy</code>, <code>@deadrop/mcp</code>, and OS Airlock.
-          </span>
-          <span className="badge badge--deposit">BSC 97/56 · opBNB 5611/204 RO</span>
-        </div>
+        <section className="hero-card" aria-label="Product overview">
+          <h2 className="hero-headline">
+            When you check your balance and when you send a transaction, the network sees two strangers.
+          </h2>
+          <p className="hero-lead">
+            Wallets normally send balance lookups and signed transactions from the same IP, DNS resolver, and RPC server. Deadrop splits reads and broadcasts across separate Nym mixnet exits, separate DNS operators, and separate BNB Chain RPCs — in your browser, local wallet proxy, or zero-internet container.
+          </p>
+          <div className="btn-row">
+            <span className="badge badge--deposit">0 Direct RPCs</span>
+            <span className="badge badge--deposit">BSC &amp; opBNB Live</span>
+            <span className="badge badge--spend">Reload-Free Exit Hot-Swap</span>
+            <span className="badge badge--neutral">16-Vector Airlock Verified</span>
+          </div>
+        </section>
 
         {section === 'live-audit' && <LiveAuditPanel onAuditComplete={setLiveAudit} />}
         {section === 'dual-context' && (
@@ -90,7 +98,7 @@ export function App() {
       <footer className="app-footer">
         <div className="app-footer-inner">
           <span>
-            Deadrop · Dual-Context Nym Mixnet Transport for BNB Chain &amp; opBNB ·{' '}
+            Deadrop · Network Privacy for BNB Chain &amp; opBNB Wallets, Apps &amp; Agents ·{' '}
             <a href="https://youtu.be/ixIzvJrNHV0" target="_blank" rel="noopener noreferrer">
               Demo Video ↗
             </a>{' '}

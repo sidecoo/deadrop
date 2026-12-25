@@ -119,6 +119,20 @@ try {
       continue;
     }
 
+    if (cmd.type === 'keepalive') {
+      try {
+        const t0Ka = Date.now();
+        const chainHex = await Promise.race([
+          provider.request({ method: 'eth_chainId' }),
+          new Promise<never>((_, rej) => setTimeout(() => rej(new Error('keepalive eth_chainId timed out after 20000ms')), 20_000)),
+        ]);
+        send({ type: 'keepalive_result', id: cmd.id, ok: true, chainId: chainHex, ms: Date.now() - t0Ka });
+      } catch (e) {
+        send({ type: 'keepalive_result', id: cmd.id, ok: false, message: String((e as Error)?.message ?? e) });
+      }
+      continue;
+    }
+
     if (cmd.type === 'rpc' && cmd.method) {
       try {
         if (role === 'broadcast' && cmd.method === 'eth_sendRawTransaction') {

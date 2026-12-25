@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   generateEphemeralBurner,
-  hasTunnelBeenUsedInPage,
   runBlobWorkerCspProbe,
   runEgressPolicyProbes,
   runIframeBroadcastRawTx,
@@ -10,17 +9,39 @@ import {
   runMainThreadGuardProbes,
   signTestnetTransferOffline,
   type BrowserGuardProbeResult,
+  type ChainAuditEntry,
   type ContextRole,
   type CspWorkerProbeResult,
+  type ExitIdentity,
   type IframeBroadcastResult,
   type IframeReadResult,
   type LiveBrowserAuditResult,
   type PlantedPolicyProbe,
 } from '../lib/nym-bridge.ts';
 import { AIRLOCK_AUDIT, BENCHMARK_SUMMARY, BYPASS_3PHASE, DEPLOYMENT_PROOF, PQ_ATTESTATION_PROOF } from '../data/captures.ts';
+import { EscapeMatrixPanel } from './EscapeMatrixPanel.tsx';
 
 interface LiveAuditPanelProps {
   onAuditComplete?: (res: LiveBrowserAuditResult) => void;
+}
+
+function renderChainStatus(entry: ChainAuditEntry) {
+  if (entry.ok && entry.blockNumber !== undefined) {
+    return (
+      <>
+        <span className="badge badge--deposit">OK</span>{' '}
+        <span>
+          block #{entry.blockNumber.toLocaleString()} ({entry.ms} ms)
+        </span>
+      </>
+    );
+  }
+  return (
+    <>
+      <span className="badge badge--danger">FAILED</span>{' '}
+      <span className="text-danger">{entry.error ?? 'unreachable'} ({entry.ms} ms)</span>
+    </>
+  );
 }
 
 export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
@@ -29,6 +50,8 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
   const [progress, setProgress] = useState<string | null>(null);
   const [auditResult, setAuditResult] = useState<LiveBrowserAuditResult | null>(null);
   const [auditError, setAuditError] = useState<string | null>(null);
+  const [runCount, setRunCount] = useState(0);
+  const [previousExits, setPreviousExits] = useState<ExitIdentity[]>([]);
 
   const [cspResult, setCspResult] = useState<CspWorkerProbeResult | null>(null);
   const [guardResults, setGuardResults] = useState<BrowserGuardProbeResult[] | null>(null);
@@ -47,19 +70,40 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
   const [iframeBcastRes, setIframeBcastRes] = useState<IframeBroadcastResult | null>(null);
   const [iframeNotice, setIframeNotice] = useState<string | null>(null);
 
-  const handleRunLiveAudit = async () => {
+  const handleRunLiveAudit = async (hotSwapExit = false) => {
     setRunning(true);
     setAuditError(null);
-    setProgress('Starting ephemeral Nym WASM tunnel…');
+    setProgress(
+      hotSwapExit
+        ? 'Hot-swapping Nym exit inside a fresh isolated iframe (no page reload)…'
+        : 'Starting ephemeral Nym WASM tunnel inside isolated iframe…',
+    );
     try {
-      const res = await runLiveBrowserNymAudit(role, (step) => setProgress(step));
+      const res = await runLiveBrowserNymAudit(
+        role,
+        (step) => setProgress(step),
+        hotSwapExit && previousExits.length > 0 ? { excludeExits: previousExits.slice(-6) } : undefined,
+      );
       setAuditResult(res);
       setCspResult(res.cspProbe);
       setGuardResults(res.guardProbes);
-      setProgress('6/6 Live Nym audit complete — ephemeral tunnel closed and IndexedDB wipe verified.');
+      setRunCount((c) => c + 1);
+      setPreviousExits((prev) => [...prev, res.exit]);
+
+      // Honest status reporting — NEVER claim full pass unless all 4 chains returned real block numbers!
+      if (res.allChainsVerified) {
+        setProgress(
+          `${res.chainsVerifiedCount}/${res.chainsTotalCount} chains verified via Nym exit ${res.exit.ip} — ephemeral iframe destroyed & IndexedDB wipe ${res.indexedDbWiped ? 'verified' : 'requested'}.`,
+        );
+      } else {
+        setProgress(
+          `Partial: ${res.chainsVerifiedCount}/${res.chainsTotalCount} chains verified (${res.failedChainSummaries.join('; ')}). Click Hot-Swap Exit & Re-Run to try a fresh Nym exit without reloading.`,
+        );
+      }
       onAuditComplete?.(res);
     } catch (err) {
       setAuditError(err instanceof Error ? err.message : String(err));
+      setProgress(null);
     } finally {
       setRunning(false);
     }
@@ -153,56 +197,30 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
   };
 
   const explorerTxBase = txChainId === 5611 ? 'https://opbnb-testnet.bscscan.com/tx/' : 'https://testnet.bscscan.com/tx/';
+  const matrixSummary = (AIRLOCK_AUDIT as { matrix?: { totalVectors: number; summary: { deadropAirlock: { leaked: number } } } }).matrix;
+  const airlockBadgeText = matrixSummary
+    ? `${matrixSummary.summary.deadropAirlock.leaked}/${matrixSummary.totalVectors} Leaks`
+    : `${AIRLOCK_AUDIT.agentEscapeAudit.passed}/11 · 0 Leaks`;
+
+  const statusCalloutClass = !auditResult
+    ? 'callout callout--deposit'
+    : auditResult.allChainsVerified
+      ? 'callout callout--deposit'
+      : auditResult.chainsVerifiedCount > 0
+        ? 'callout callout--spend'
+        : 'callout callout--danger';
 
   return (
     <div className="tabpanel-inner">
-      {/* KPI Overview Strip */}
-      <section className="grid-4" aria-label="Verified network privacy metrics">
-        <div className="kpi-card">
-          <span className="kpi-label">100% Nym On-Chain Proof</span>
-          <span className="kpi-value kpi-value--deposit">
-            {DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs
-          </span>
-          <span className="kpi-note">
-            BSC 97 + opBNB 5611 · 3× Sourcify exact_match · 0 clearnet RPCs
-          </span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">BEP-736 0x71 Post-Quantum</span>
-          <span className="kpi-value kpi-value--spend">ML-DSA-65 Live</span>
-          <span className="kpi-note">
-            9k gas precompile · DE/CH/AT exits · 100% Nym
-          </span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">OS Airlock + 3-Phase Bypass</span>
-          <span className="kpi-value kpi-value--deposit">
-            {AIRLOCK_AUDIT.agentEscapeAudit.passed}/11 · 0 Leaks
-          </span>
-          <span className="kpi-note">
-            tcpdump: {AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} agent pkts (0 clearnet) · Node {BYPASS_3PHASE.positiveVerdict} / {BYPASS_3PHASE.negativeLiveResult}
-          </span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">20-Run Bench &amp; BNB Stack</span>
-          <span className="kpi-value">
-            {BENCHMARK_SUMMARY.succeeded}/{BENCHMARK_SUMMARY.totalRuns} ({BENCHMARK_SUMMARY.successRatePct}%)
-          </span>
-          <span className="kpi-note">
-            BSC 97/56 + opBNB 5611/204 RO · Single-Acct Multicall3 · Proxy &amp; MCP
-          </span>
-        </div>
-      </section>
-
-      {/* Live Single-Tunnel Browser Nym WASM Audit — Primary Above-the-Fold Interactive CTA */}
+      {/* Live In-Browser Nym Mixnet Audit — Primary Interactive CTA */}
       <section className="panel" aria-labelledby="live-audit-heading">
         <div className="panel-header">
           <div>
             <h2 id="live-audit-heading" className="panel-title">
-              Live In-Browser Nym Mixnet Audit (Real WASM · Real BNB Chain RPC · Zero Direct RPC / DNS)
+              Live In-Browser Nym Mixnet Audit (Real WASM · All 4 BNB Chains · Reload-Free Exit Hot-Swap)
             </h2>
             <p className="panel-subtitle">
-              Page load emits <strong>zero</strong> external network requests. Clicking <strong>Run Live Nym Audit</strong> boots an ephemeral <code>@nymproject/mix-tunnel</code> WASM context with explicit cover traffic &amp; Poisson sending, attributes the exit node, queries BSC Testnet (97), opBNB Testnet (5611), BSC Mainnet (56 RO), and <strong>opBNB Mainnet (204 RO)</strong> in parallel, runs native <code>mixDNS</code> and <code>MixWebSocket newHeads</code>, verifies CSP inside a <code>blob:</code> Worker, and verifies IndexedDB wipe via <code>indexedDB.databases()</code>.
+              Page load sends <strong>zero</strong> external requests. Clicking <strong>Run Live Nym Audit</strong> spawns a throwaway same-origin <code>/tunnel-frame.html</code> WASM iframe (defending against <code>nymtech/nym#7548</code> so you can re-run or hot-swap exits without reloading), queries BSC 97, opBNB 5611, BSC 56 RO, and opBNB 204 RO with ordered public RPC fallbacks, runs <code>mixDNS</code> and <code>MixWebSocket</code>, tests the 9-vector guard &amp; CSP, and destroys the iframe.
             </p>
           </div>
           <div className="btn-row">
@@ -223,13 +241,13 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
             <button
               type="button"
               className="btn btn--deposit"
-              onClick={handleRunLiveAudit}
-              disabled={running || hasTunnelBeenUsedInPage()}
+              onClick={() => handleRunLiveAudit(runCount > 0)}
+              disabled={running}
             >
               {running
                 ? 'Running Live Nym Audit…'
-                : hasTunnelBeenUsedInPage()
-                  ? 'Tunnel Used (Reload Page for Fresh Context)'
+                : runCount > 0
+                  ? 'Hot-Swap Exit & Re-Run (No Reload)'
                   : 'Run Live Nym Audit'}
             </button>
             <button
@@ -244,14 +262,14 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
         </div>
 
         {progress && (
-          <div className="callout callout--deposit" role="status">
+          <div className={statusCalloutClass} role="status">
             <span className="mono">{progress}</span>
           </div>
         )}
 
         {auditError && (
           <div className="callout callout--danger" role="alert">
-            <strong>Audit notice:</strong> {auditError}
+            <strong>Audit error:</strong> {auditError}
           </div>
         )}
 
@@ -259,9 +277,11 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
           <div className="grid-2" style={{ marginTop: '1rem' }}>
             <div className="ctx-card ctx-card--deposit">
               <div className="btn-row" style={{ justifyContent: 'space-between' }}>
-                <strong>Live Ephemeral Tunnel Result</strong>
+                <strong>
+                  Live Ephemeral Tunnel Result {runCount > 1 ? `(Run #${runCount} · Reload-Free)` : ''}
+                </strong>
                 <span className="badge badge--deposit">
-                  {auditResult.indexedDbWiped ? 'IndexedDB Wipe Verified' : 'Tunnel Closed'}
+                  {auditResult.indexedDbWiped ? 'IndexedDB Wipe Verified' : 'Iframe Destroyed'}
                 </span>
               </div>
               <dl className="kv-list">
@@ -281,54 +301,70 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
                     ? `nym-node #${auditResult.exit.nodeId} (${auditResult.exit.location ?? '?'})`
                     : 'Unmatched'}
                 </dd>
-                <dt>Privacy Flags</dt>
+                <dt>Pinned Gateways</dt>
                 <dd className="mono">
-                  forceTls={String(auditResult.privacyConfig.forceTls)} · coverTraffic=ON · poisson=ON
+                  {auditResult.verifiedGatewayCount} verified :9001 gateways synced · forceTls=true · coverTraffic=ON · poisson=ON
                 </dd>
               </dl>
             </div>
 
             <div className="ctx-card ctx-card--spend">
               <div className="btn-row" style={{ justifyContent: 'space-between' }}>
-                <strong>Tri-Transport Proof (mixFetch + mixDNS + MixWebSocket)</strong>
-                <span className="badge badge--spend">{auditResult.routeEntries} Route Logs</span>
+                <strong>4-Chain &amp; Tri-Transport Proof</strong>
+                <span
+                  className={`badge ${
+                    auditResult.allChainsVerified
+                      ? 'badge--deposit'
+                      : auditResult.chainsVerifiedCount > 0
+                        ? 'badge--spend'
+                        : 'badge--danger'
+                  }`}
+                >
+                  {auditResult.allChainsVerified
+                    ? `${auditResult.chainsVerifiedCount}/${auditResult.chainsTotalCount} Chains Verified`
+                    : `Partial: ${auditResult.chainsVerifiedCount}/${auditResult.chainsTotalCount} Chains`}
+                </span>
               </div>
               <dl className="kv-list">
                 <dt>BSC Testnet (97)</dt>
-                <dd className="mono">
-                  {auditResult.chains.bscTestnet97
-                    ? `block #${auditResult.chains.bscTestnet97.blockNumber} (${auditResult.chains.bscTestnet97.ms} ms)`
-                    : 'n/a'}
-                </dd>
+                <dd className="mono">{renderChainStatus(auditResult.chains.bscTestnet97)}</dd>
                 <dt>opBNB Testnet (5611)</dt>
-                <dd className="mono">
-                  {auditResult.chains.opBnbTestnet5611
-                    ? `block #${auditResult.chains.opBnbTestnet5611.blockNumber} (${auditResult.chains.opBnbTestnet5611.ms} ms)`
-                    : 'n/a'}
-                </dd>
+                <dd className="mono">{renderChainStatus(auditResult.chains.opBnbTestnet5611)}</dd>
                 <dt>BSC Mainnet (56 RO)</dt>
-                <dd className="mono">
-                  {auditResult.chains.bscMainnet56ReadOnly
-                    ? `block #${auditResult.chains.bscMainnet56ReadOnly.blockNumber} (${auditResult.chains.bscMainnet56ReadOnly.ms} ms)`
-                    : 'n/a'}
-                </dd>
+                <dd className="mono">{renderChainStatus(auditResult.chains.bscMainnet56ReadOnly)}</dd>
                 <dt>opBNB Mainnet (204 RO)</dt>
-                <dd className="mono">
-                  {auditResult.chains.opBnbMainnet204ReadOnly
-                    ? `block #${auditResult.chains.opBnbMainnet204ReadOnly.blockNumber} (${auditResult.chains.opBnbMainnet204ReadOnly.ms} ms)`
-                    : 'n/a'}
-                </dd>
+                <dd className="mono">{renderChainStatus(auditResult.chains.opBnbMainnet204ReadOnly)}</dd>
                 <dt>mixDNS</dt>
                 <dd className="mono">
-                  {auditResult.mixDns
-                    ? `${auditResult.mixDns.hostname} → ${auditResult.mixDns.resolvedIp} (${auditResult.mixDns.ms} ms)`
-                    : 'n/a'}
+                  {auditResult.mixDns ? (
+                    <>
+                      <span className="badge badge--deposit">OK</span>{' '}
+                      {auditResult.mixDns.hostname} → {auditResult.mixDns.resolvedIp} ({auditResult.mixDns.ms} ms)
+                    </>
+                  ) : (
+                    <>
+                      <span className="badge badge--spend">SKIPPED</span>{' '}
+                      {auditResult.mixDnsError ?? 'unavailable'}
+                    </>
+                  )}
                 </dd>
                 <dt>MixWebSocket</dt>
                 <dd className="mono">
-                  {auditResult.mixWebSocket
-                    ? `newHeads [${auditResult.mixWebSocket.heads.join(', ')}] (${auditResult.mixWebSocket.ms} ms)`
-                    : 'n/a'}
+                  {auditResult.mixWebSocket ? (
+                    <>
+                      <span className="badge badge--deposit">OK</span>{' '}
+                      newHeads [{auditResult.mixWebSocket.heads.join(', ')}] ({auditResult.mixWebSocket.ms} ms)
+                    </>
+                  ) : (
+                    <>
+                      <span className="badge badge--neutral">
+                        {auditResult.role === 'broadcast' ? 'ROLE BLOCKED' : 'TIMED OUT'}
+                      </span>{' '}
+                      {auditResult.role === 'broadcast'
+                        ? 'eth_subscribe refused in broadcast role'
+                        : auditResult.mixWebSocketError ?? 'unavailable'}
+                    </>
+                  )}
                 </dd>
               </dl>
             </div>
@@ -336,7 +372,7 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
         )}
       </section>
 
-      {/* Zero-Packet Browser Guard + Blob Worker CSP + EgressPolicy Verification */}
+      {/* Zero-Packet 9-Vector Browser Guard + Blob Worker CSP + EgressPolicy Verification */}
       {(guardResults || cspResult || policyResults) && (
         <section className="panel" aria-labelledby="probe-results-heading">
           <div className="panel-header">
@@ -345,7 +381,7 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
                 Live In-Browser Enforcement Proof (0 Packets Left Device)
               </h2>
               <p className="panel-subtitle">
-                Every probe below targets RFC 2606 <code>csp-probe.invalid</code> or runs offline policy checks — proving both the 7-vector main-thread guard and browser-kernel CSP inheritance inside an unguarded <code>blob:</code> Web Worker.
+                Every probe below targets RFC 2606 <code>csp-probe.invalid</code> or runs offline policy checks — proving both the 9-vector main-thread guard (including <code>SharedWorker</code> and Trojan <code>:9001</code> host pinning) and browser-kernel CSP inheritance inside an unguarded <code>blob:</code> Web Worker.
               </p>
             </div>
           </div>
@@ -353,7 +389,16 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
           <div className="grid-2">
             {guardResults && (
               <div className="ctx-card ctx-card--deposit">
-                <strong>7-Vector Main-Thread Browser Guard</strong>
+                <div className="btn-row" style={{ justifyContent: 'space-between' }}>
+                  <strong>{guardResults.length}-Vector Main-Thread Browser Guard</strong>
+                  <span
+                    className={`badge ${
+                      guardResults.every((g) => g.blocked) ? 'badge--deposit' : 'badge--danger'
+                    }`}
+                  >
+                    {guardResults.filter((g) => g.blocked).length}/{guardResults.length} Blocked
+                  </span>
+                </div>
                 <table className="data-table">
                   <thead>
                     <tr>
@@ -446,15 +491,54 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
         </section>
       )}
 
-      {/* Verified v4 Highlights: BEP-736 0x71 PQ + OS Airlock tcpdump + Proxy/MCP */}
+      {/* Interactive 16-Vector x 4-Mode Escape Control Matrix */}
+      <EscapeMatrixPanel />
+
+      {/* Technical Proof Overview Strip (Below the Fold) */}
+      <section className="grid-4" aria-label="Verified network privacy metrics">
+        <div className="kpi-card">
+          <span className="kpi-label">100% Nym On-Chain Proof</span>
+          <span className="kpi-value kpi-value--deposit">
+            {DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs
+          </span>
+          <span className="kpi-note">
+            BSC 97 + opBNB 5611 · 3× Sourcify exact_match · 0 clearnet RPCs
+          </span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Post-Quantum Attestation</span>
+          <span className="kpi-value kpi-value--spend">ML-DSA-65 Live</span>
+          <span className="kpi-note">
+            BEP-736 0x71 · 9k gas precompile · DE/CH/AT exits · 100% Nym
+          </span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">OS Airlock + 3-Phase Bypass</span>
+          <span className="kpi-value kpi-value--deposit">{airlockBadgeText}</span>
+          <span className="kpi-note">
+            tcpdump: {AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} agent pkts (0 clearnet) · Node {BYPASS_3PHASE.positiveVerdict} / {BYPASS_3PHASE.negativeLiveResult}
+          </span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">20-Run Bench &amp; Proxy</span>
+          <span className="kpi-value">
+            {BENCHMARK_SUMMARY.succeeded}/{BENCHMARK_SUMMARY.totalRuns} ({BENCHMARK_SUMMARY.successRatePct}%)
+          </span>
+          <span className="kpi-note">
+            40s keepalive + auto-rotate · Single-Acct Multicall3 · @deadrop/mcp
+          </span>
+        </div>
+      </section>
+
+      {/* Verified Technical Proofs: BEP-736 0x71 PQ + OS Airlock tcpdump + Proxy/MCP */}
       <section className="panel" aria-labelledby="v4-highlights-heading">
         <div className="panel-header">
           <div>
             <h2 id="v4-highlights-heading" className="panel-title">
-              Verified Nym Network-Privacy Proofs — BEP-736 <code>0x71</code> PQ, OS Airlock <code>tcpdump</code>, <code>deadrop proxy</code> &amp; <code>@deadrop/mcp</code>
+              Verified Technical Proofs — BEP-736 <code>0x71</code> PQ, OS Airlock <code>tcpdump</code>, <code>deadrop proxy</code> &amp; <code>@deadrop/mcp</code>
             </h2>
             <p className="panel-subtitle">
-              All {DEPLOYMENT_PROOF.totalOnChainTxs} live BNB Chain &amp; opBNB transactions, kernel-level container packet captures, and 4-part Nym Routing Report measurements are reproducible from committed artifacts. Deadrop protects network-layer metadata (IP, DNS, timing, RPC/account linkage); on-chain address privacy is explicitly out of scope per Nym track rules.
+              All {DEPLOYMENT_PROOF.totalOnChainTxs} live BNB Chain &amp; opBNB transactions, kernel-level container packet captures, and 4-part Nym Routing Report measurements are reproducible via <code>node scripts/verify-submission.mjs</code>. Deadrop protects network-layer metadata (IP, DNS, timing, RPC/account linkage); on-chain address privacy is explicitly out of scope per Nym track rules.
             </p>
           </div>
           <span className="badge badge--deposit">0 Clearnet RPCs · 0 External CDNs</span>
@@ -500,9 +584,7 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
           <div className="ctx-card ctx-card--deposit">
             <div className="btn-row" style={{ justifyContent: 'space-between' }}>
               <strong>OS Container Airlock <code>tcpdump</code> + Drop-In Proxy / MCP</strong>
-              <span className="badge badge--deposit">
-                Agent {AIRLOCK_AUDIT.agentEscapeAudit.passed}/11 · Offline {AIRLOCK_AUDIT.offlineSignerAudit.passed}/11
-              </span>
+              <span className="badge badge--deposit">{airlockBadgeText}</span>
             </div>
             <dl className="kv-list">
               <dt>Agent Packet Capture</dt>
@@ -511,7 +593,7 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
               </dd>
               <dt>Exit Packet Capture</dt>
               <dd className="mono">
-                {AIRLOCK_AUDIT.packetCapture.exitNamespace.totalPacketsCaptured.toLocaleString()} pkts · ONLY Nym gateway :9001 ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['9001']} pkts) + validator.nymtech.net:443 ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['443']} pkts)
+                {AIRLOCK_AUDIT.packetCapture.exitNamespace.totalPacketsCaptured.toLocaleString()} pkts · ONLY Nym gateway :9001 ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['9001'] ?? 0} pkts) + validator.nymtech.net:443 ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['443'] ?? 0} pkts)
               </dd>
               <dt>Live Airlock RPC</dt>
               <dd className="mono">
@@ -519,7 +601,7 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
               </dd>
               <dt>Drop-In Stack</dt>
               <dd className="mono">
-                <code>deadrop proxy</code> (127.0.0.1:8545) · <code>@deadrop/mcp</code> (5 tools, 0 keys) · Single-Acct Multicall3 + opBNB 204 RO
+                <code>deadrop proxy</code> (40s keepalive + auto-rotate) · <code>@deadrop/mcp</code> (5 tools, 0 keys) · Single-Acct Multicall3
               </dd>
             </dl>
           </div>
@@ -534,7 +616,7 @@ export function LiveAuditPanel({ onAuditComplete }: LiveAuditPanelProps) {
               Interactive Dual-Context Transaction — Two Isolated Nym WASM Iframes in One Browser
             </h2>
             <p className="panel-subtitle">
-              To bypass Nym WASM&apos;s single-tunnel-per-window constraint, Deadrop launches two independent same-origin <code>/tunnel-frame.html</code> realms on demand (0 calls on load): <strong>Iframe A (Read · Quad9 9.9.9.10 · RPC A)</strong> fetches nonce/balance/gas, you sign offline locally (or paste any signed rawTx), and <strong>Iframe B (Broadcast · AdGuard 94.140.14.140 · RPC B)</strong> enforces distinct <code>/24</code> &amp; <code>node_id</code> isolation, broadcasts, and polls the receipt strictly over Nym.
+              Deadrop launches two independent same-origin <code>/tunnel-frame.html</code> realms on demand (0 calls on load): <strong>Iframe A (Read · Quad9 9.9.9.10 · RPC A)</strong> fetches nonce/balance/gas, you sign offline locally (or paste any signed rawTx), and <strong>Iframe B (Broadcast · AdGuard 94.140.14.140 · RPC B)</strong> enforces distinct <code>/24</code> &amp; <code>node_id</code> isolation, broadcasts, and polls the receipt strictly over Nym.
             </p>
           </div>
           <div className="btn-row">

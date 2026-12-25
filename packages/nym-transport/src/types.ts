@@ -100,7 +100,7 @@ export interface TunnelContext {
   dns(hostname: string): Promise<string>;
   fetch(input: string, init?: RequestInit): Promise<Response>;
   httpClient(): HttpClient;
-  viemTransport(url: string): Transport;
+  viemTransport(url: string, opts?: { timeoutMs?: number; retries?: number }): Transport;
   webSocket(url: string): MixWebSocketLike;
   close(wipeStorage: boolean): Promise<void>;
 }

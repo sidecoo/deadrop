@@ -319,6 +319,64 @@ pre,
   gap: 1.5rem;
 }
 
+/* Hero Card */
+.hero-card {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.08), rgba(14, 18, 24, 0.96) 55%, rgba(245, 158, 11, 0.06));
+  border: 1px solid var(--border-strong);
+  border-left: 3px solid var(--ctx-deposit);
+  border-radius: var(--radius-lg);
+  padding: 1.4rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.hero-headline {
+  margin: 0;
+  font-size: clamp(1.3rem, 2.2vw, 1.7rem);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+  color: var(--fg-primary);
+}
+
+.hero-lead {
+  margin: 0;
+  max-width: 78ch;
+  font-size: 0.94rem;
+  line-height: 1.55;
+  color: var(--fg-secondary);
+}
+
+.text-danger {
+  color: var(--danger-ink);
+}
+
+.matrix-row {
+  cursor: pointer;
+}
+
+.matrix-row:hover td,
+.matrix-row:hover th {
+  background: var(--bg-hover);
+}
+
+.matrix-row--selected {
+  cursor: pointer;
+}
+
+.matrix-row--selected td,
+.matrix-row--selected th {
+  background: var(--ctx-deposit-soft);
+}
+
+.matrix-sub {
+  font-size: 0.75rem;
+  font-weight: 400;
+  color: var(--fg-secondary);
+  margin-top: 0.12rem;
+}
+
 /* Banners & Badges */
 .mode-banner {
   display: flex;

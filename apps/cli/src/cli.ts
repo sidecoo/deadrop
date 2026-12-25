@@ -28,10 +28,10 @@ import {
   type TunnelPrivacyConfig,
 } from '../../../packages/nym-transport/src/index.ts';
 
-import { startDeadropProxy } from './proxy.ts';
+import { DEFAULT_KEEPALIVE_MS, startDeadropProxy } from './proxy.ts';
 
 export interface ParsedCliArgs {
-  command: 'probe' | 'dual-check' | 'verify-bypass' | 'benchmark' | 'send' | 'proxy' | 'help';
+  command: 'probe' | 'dual-check' | 'verify-bypass' | 'benchmark' | 'send' | 'proxy' | 'mainnet-proof' | 'help';
   role: ContextRole;
   chainId: number;
   preferredIpr?: string;
@@ -50,7 +50,10 @@ export interface ParsedCliArgs {
   strict: boolean;
   kAnon: number;
   padBytes: number;
+  keepaliveMs: number;
   allowLan: boolean;
+  yes: boolean;
+  maxGasGwei: number;
 }
 
 export function parseCliArgs(argv: string[]): ParsedCliArgs {
@@ -69,9 +72,9 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     return n;
   };
   return {
-    command: ['probe', 'dual-check', 'verify-bypass', 'benchmark', 'send', 'proxy', 'help'].includes(cmd) ? cmd : 'help',
+    command: ['probe', 'dual-check', 'verify-bypass', 'benchmark', 'send', 'proxy', 'mainnet-proof', 'help'].includes(cmd) ? cmd : 'help',
     role,
-    chainId: parseNonNegInt(get('--chain'), role === 'broadcast' ? 5611 : 97, '--chain'),
+    chainId: parseNonNegInt(get('--chain'), cmd === 'mainnet-proof' ? 56 : role === 'broadcast' ? 5611 : 97, '--chain'),
     preferredIpr: get('--preferred-ipr'),
     outPath: get('--out'),
     runs: Math.max(1, parseNonNegInt(get('--runs'), 20, '--runs')),
@@ -82,13 +85,16 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     skipBaseline: argv.includes('--skip-baseline'),
     to: get('--to'),
     valueBnb: get('--value'),
-    keyEnv: get('--key-env') ?? 'DEADROP_TESTNET_PK',
+    keyEnv: get('--key-env') ?? (cmd === 'mainnet-proof' ? 'DEADROP_MAINNET_PK' : 'DEADROP_TESTNET_PK'),
     proxyHost: get('--host') ?? '127.0.0.1',
     proxyPort: parseNonNegInt(get('--port'), 8545, '--port'),
     strict,
     kAnon: parseNonNegInt(get('--k-anon'), 8, '--k-anon'),
     padBytes: parseNonNegInt(get('--pad-bytes'), 2048, '--pad-bytes'),
+    keepaliveMs: parseNonNegInt(get('--keepalive-ms'), DEFAULT_KEEPALIVE_MS, '--keepalive-ms'),
     allowLan: argv.includes('--allow-lan'),
+    yes: argv.includes('--yes'),
+    maxGasGwei: Number(get('--max-gas-gwei') ?? '5'),
   };
 }
 
@@ -407,7 +413,10 @@ async function runVerifyBypass(negative: boolean, negativeLive: boolean, guard?:
         strict: true,
         kAnon: 0,
         padBytes: 0,
+        keepaliveMs: 0,
         allowLan: false,
+        yes: false,
+        maxGasGwei: 5,
       },
       guard,
       true,
@@ -644,8 +653,10 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
         '  send           --chain <97|5611> --to <0xAddr> --value <tBNB> [--key-env DEADROP_TESTNET_PK]',
         '                 Agent one-liner: Read (Nym) -> Offline Sign -> Broadcast + Receipt (isolated Nym exit)',
         '  proxy          [--host 127.0.0.1] [--port 8545] [--chain 97|5611|56|204] [--strict|--no-strict]',
-        '                 [--k-anon 8] [--pad-bytes 2048] [--allow-lan]',
+        '                 [--k-anon 8] [--pad-bytes 2048] [--keepalive-ms 40000] [--allow-lan]',
         '                 Zero-modification local JSON-RPC proxy (MetaMask / Noir Wallet 2.3.0 / cast)',
+        '  mainnet-proof  [--yes] [--key-env DEADROP_MAINNET_PK] [--max-gas-gwei 5] [--out evidence/mainnet-proof.json]',
+        '                 Opt-in BSC Mainnet (56) 0-value self-transfer over dual-context Nym (dry-run without --yes)',
         '  benchmark      [--runs 20] [--out <file>]     Multi-run subprocess reliability & latency benchmark',
       ].join('\n'),
     );
@@ -665,6 +676,23 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
     return runAgentSend(args);
   }
 
+  if (args.command === 'mainnet-proof') {
+    const scriptPath = resolve(dirname(fileURLToPath(import.meta.url)), '../../../scripts/mainnet-proof.mjs');
+    const passArgs = [
+      scriptPath,
+      ...(args.yes ? ['--yes'] : []),
+      '--key-env',
+      args.keyEnv,
+      '--max-gas-gwei',
+      String(args.maxGasGwei),
+      ...(args.outPath ? ['--out', args.outPath] : []),
+    ];
+    return new Promise<number>((resolveCode) => {
+      const child = spawn(process.execPath, passArgs, { stdio: 'inherit', windowsHide: true });
+      child.on('close', (code) => resolveCode(code ?? 1));
+    });
+  }
+
   if (args.command === 'proxy') {
     const running = await startDeadropProxy({
       host: args.proxyHost,
@@ -673,6 +701,7 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
       strict: args.strict,
       kAnon: args.kAnon,
       padBytes: args.padBytes,
+      keepaliveMs: args.keepaliveMs,
       allowLan: args.allowLan,
     });
     console.log(

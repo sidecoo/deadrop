@@ -99,7 +99,7 @@ export function HeaderBar({ section, onSectionChange, activeContext }: HeaderBar
             <div>
               <h1 className="brand-title">Deadrop</h1>
               <p className="brand-sub">
-                Dual-Context Nym Mixnet Transport · BSC (97 / 56 RO) &amp; opBNB (5611 / 204 RO) · BEP-736 0x71 PQ
+                Dual-Context Nym Mixnet Transport for BNB Chain &amp; opBNB
               </p>
             </div>
           </div>

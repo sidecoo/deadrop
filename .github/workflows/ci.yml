@@ -51,3 +51,23 @@ jobs:
       - name: Run Foundry unit tests
         working-directory: contracts
         run: forge test -vv
+
+  airlock-fail-closed-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Deadrop Airlock agent image
+        run: docker build -f docker/airlock/Dockerfile.agent -t deadrop-airlock-agent:ci .
+      - name: Run 16-vector fail-closed smoke in internal-only bridge & offline-signer containers
+        run: |
+          set -euo pipefail
+          docker network create --internal deadrop_ci_airlock
+          trap 'docker network rm deadrop_ci_airlock >/dev/null 2>&1 || true' EXIT
+          echo "--- Testing Deadrop Airlock (internal: true, zero default route, cap_drop ALL, read_only) ---"
+          docker run --rm --network deadrop_ci_airlock --cap-drop=ALL --security-opt no-new-privileges:true --read-only --tmpfs /tmp \
+            deadrop-airlock-agent:ci /usr/local/bin/verify-escape.sh --mode airlock-smoke
+          echo "--- Testing Deadrop Offline Signer (network_mode: none) ---"
+          docker run --rm --network none --cap-drop=ALL --security-opt no-new-privileges:true --read-only --tmpfs /tmp \
+            deadrop-airlock-agent:ci /usr/local/bin/verify-escape.sh --offline-only
+      - name: Run zero-dependency offline submission evidence verifier
+        run: node scripts/verify-submission.mjs --offline

@@ -1,11 +1,15 @@
 FROM node:24-slim
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends curl python3 iproute2 dnsutils netcat-openbsd ca-certificates \
+ && apt-get install -y --no-install-recommends curl python3 iproute2 iputils-ping dnsutils netcat-openbsd ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /workspace
+COPY packages/nym-transport/src/errors.ts /opt/deadrop-guard/errors.ts
+COPY packages/nym-transport/src/guard-common.ts /opt/deadrop-guard/guard-common.ts
+COPY packages/nym-transport/src/guard-node.ts /opt/deadrop-guard/guard-node.ts
+COPY docker/airlock/escape-probes.mjs /usr/local/bin/escape-probes.mjs
 COPY docker/airlock/verify-escape.sh /usr/local/bin/verify-escape.sh
-RUN chmod +x /usr/local/bin/verify-escape.sh
+RUN chmod +x /usr/local/bin/verify-escape.sh /usr/local/bin/escape-probes.mjs
 
 CMD ["sleep", "infinity"]

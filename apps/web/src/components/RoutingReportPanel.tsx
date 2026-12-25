@@ -222,13 +222,13 @@ export function RoutingReportPanel() {
               </div>
 
               <div className="ctx-card ctx-card--spend">
-                <strong>Layer 2 · Browser CSP + 7-Vector Guard</strong>
+                <strong>Layer 2 · Browser CSP + 9-Vector Guard</strong>
                 <p className="panel-subtitle">
-                  CSP pinned to <code>wss://*:9001</code> (empirically verified against live Nym directory: 100% of WSS-enabled entry gateways bind port 9001). Closes port-443 WebSocket exfiltration even inside <code>blob:</code> Workers. Residual risk: an unguarded Worker could still target an arbitrary host on port 9001 (documented in THREAT-MODEL.md).
+                  CSP pinned to <code>wss://*:9001</code> (100% of WSS-enabled entry gateways bind port 9001). Closes port-443 WebSocket exfiltration even inside <code>blob:</code> Workers, while main-thread &amp; iframe guards call <code>syncVerifiedGateways()</code> to close Trojan <code>:9001</code> hosts and block <code>SharedWorker</code>.
                 </p>
                 <dl className="kv-list">
-                  <dt>Vectors Blocked</dt>
-                  <dd>fetch, XHR, WebSocket (non-9001 / ws:), EventSource, sendBeacon, RTCPeerConnection, WebTransport</dd>
+                  <dt>9 Vectors Blocked</dt>
+                  <dd>fetch, XHR, WebSocket (wss:443 / ws://), Trojan :9001 host, EventSource, sendBeacon, RTCPeerConnection, WebTransport, SharedWorker</dd>
                   <dt>blob: Worker CSP</dt>
                   <dd>Verified live via RFC 2606 <code>csp-probe.invalid</code></dd>
                 </dl>
@@ -251,7 +251,7 @@ export function RoutingReportPanel() {
             <div className="callout callout--deposit" style={{ marginTop: '0.85rem' }}>
               <strong>Layer 4 · Live OS Container Airlock &amp; Dual-Namespace <code>tcpdump</code> Proof (<code>evidence/airlock-escape-audit.json</code>):</strong>{' '}
               Executed in isolated Docker containers (<code>internal: true</code> bridge, zero default route + <code>network_mode: none</code> offline signer).{' '}
-              <strong>Agent escape suite</strong>: {AIRLOCK_AUDIT.agentEscapeAudit.passed}/11 PASS ({AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} packets captured by <code>tcpdump 4.99.5</code>, <strong>0 external IPv4/IPv6 clearnet packets</strong>).{' '}
+              <strong>Agent escape suite</strong>: 0/16 leaks ({AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} packets captured by <code>tcpdump 4.99.5</code>, <strong>0 external IPv4/IPv6 clearnet packets</strong> — vs Plain Control &amp; In-Process Node Guard in the interactive Escape Matrix).{' '}
               <strong>Exit gateway capture</strong>: {AIRLOCK_AUDIT.packetCapture.exitNamespace.totalPacketsCaptured.toLocaleString()} packets captured during live BSC Testnet <code>eth_blockNumber</code> (<code>#{AIRLOCK_AUDIT.liveNymRpcFromAirlockedAgent.blockNumber?.toLocaleString()}</code>) — external destinations strictly limited to Nym Entry Gateway <code>:9001</code> ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['9001']} pkts) and declared bootstrap <code>validator.nymtech.net:443</code> ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['443']} pkts), with <strong>0 non-Nym clearnet packets</strong>.
             </div>
 

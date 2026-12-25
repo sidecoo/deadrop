@@ -16,16 +16,46 @@ export const CHAIN_OPBNB_TESTNET = 5611;
  */
 export const ROLE_RPC_URLS: Record<'read' | 'broadcast', Record<number, string[]>> = {
   read: {
-    [CHAIN_BSC_TESTNET]: ['https://bsc-testnet-rpc.publicnode.com', 'https://97.rpc.thirdweb.com'],
-    [CHAIN_OPBNB_TESTNET]: ['https://opbnb-testnet-rpc.bnbchain.org'],
-    [CHAIN_BSC]: ['https://bsc-rpc.publicnode.com'],
-    [CHAIN_OPBNB]: ['https://opbnb-mainnet-rpc.bnbchain.org', 'https://opbnb-rpc.publicnode.com'],
+    [CHAIN_BSC_TESTNET]: [
+      'https://bsc-testnet-rpc.publicnode.com',
+      'https://97.rpc.thirdweb.com',
+      'https://bsc-testnet.drpc.org',
+    ],
+    [CHAIN_OPBNB_TESTNET]: [
+      'https://opbnb-testnet-rpc.bnbchain.org',
+      'https://opbnb-testnet-rpc.publicnode.com',
+      'https://opbnb-testnet.drpc.org',
+    ],
+    [CHAIN_BSC]: [
+      'https://bsc-rpc.publicnode.com',
+      'https://bsc-dataseed.bnbchain.org',
+      'https://bsc-dataseed1.defibit.io',
+    ],
+    [CHAIN_OPBNB]: [
+      'https://opbnb-mainnet-rpc.bnbchain.org',
+      'https://opbnb-rpc.publicnode.com',
+      'https://opbnb.drpc.org',
+    ],
   },
   broadcast: {
-    [CHAIN_BSC_TESTNET]: ['https://data-seed-prebsc-1-s1.bnbchain.org:8545', 'https://97.rpc.thirdweb.com'],
-    [CHAIN_OPBNB_TESTNET]: ['https://opbnb-testnet-rpc.publicnode.com', 'https://opbnb-testnet.drpc.org'],
-    [CHAIN_BSC]: ['https://bsc-rpc.publicnode.com'],
-    [CHAIN_OPBNB]: ['https://opbnb-mainnet-rpc.bnbchain.org'],
+    [CHAIN_BSC_TESTNET]: [
+      'https://data-seed-prebsc-1-s1.bnbchain.org:8545',
+      'https://97.rpc.thirdweb.com',
+      'https://bsc-testnet.drpc.org',
+    ],
+    [CHAIN_OPBNB_TESTNET]: [
+      'https://opbnb-testnet-rpc.publicnode.com',
+      'https://opbnb-testnet.drpc.org',
+    ],
+    [CHAIN_BSC]: [
+      'https://bsc-dataseed.bnbchain.org',
+      'https://bsc-dataseed1.ninicoin.io',
+      'https://bsc-dataseed1.defibit.io',
+    ],
+    [CHAIN_OPBNB]: [
+      'https://opbnb-mainnet-rpc.bnbchain.org',
+      'https://opbnb-rpc.publicnode.com',
+    ],
   },
 };
 
@@ -43,6 +73,15 @@ export interface NymProviderOptions {
   rpcUrl?: string | string[];
   /** Tunnel context whose role (`read` | `broadcast` | `readonly`) selects distinct RPC & DoH operators. */
   context: TunnelContext;
+  /** Optional per-endpoint timeout in ms so multi-endpoint failover triggers cleanly instead of stalling. */
+  perEndpointTimeoutMs?: number;
+  /** Optional per-endpoint retry count for non-broadcast RPCs (default: context default of 1; pass 0 for fast multi-endpoint failover). */
+  perEndpointRetries?: number;
+  /**
+   * Explicit opt-in flag required to broadcast `eth_sendRawTransaction` on BSC Mainnet (56)
+   * when running the dedicated `deadrop mainnet-proof --yes` workflow. Default: `false` (mainnet stays read-only).
+   */
+  allowMainnetBroadcast?: boolean;
 }
 
 class ProviderRpcError extends Error {
@@ -60,17 +99,28 @@ const READ_ONLY_CHAINS = new Set([CHAIN_BSC, CHAIN_OPBNB]);
 const NO_KEYS = /^(personal_|eth_sign|eth_sendTransaction$|wallet_|eth_signTypedData)/;
 
 /**
- * An EIP-1193 provider for BSC testnet (97), opBNB testnet (5611), BSC mainnet (56, read-only),
+ * An EIP-1193 provider for BSC testnet (97), opBNB testnet (5611), BSC mainnet (56, read-only by default),
  * and opBNB mainnet (204, read-only) whose every request goes through a Nym tunnel context.
  * It holds no keys: `eth_sendRawTransaction` relays a transaction the dApp signed, `eth_accounts`
- * is empty, signing methods answer 4200, and mainnet chains (56 / 204) hard-refuse broadcasts.
+ * is empty, signing methods answer 4200, and mainnet chains (56 / 204) hard-refuse broadcasts unless
+ * explicitly opted in via `allowMainnetBroadcast: true` on a `broadcast` context.
  */
 export function createNymProvider(opts: NymProviderOptions): EIP1193Provider {
   const urls = ([] as string[]).concat(opts.rpcUrl ?? defaultRpcUrlsForRole(opts.chainId, opts.context.role));
   if (urls.length === 0) throw new Error(`no RPC URL for chain ${opts.chainId}`);
   const expectedHex = '0x' + opts.chainId.toString(16);
-  const transports = urls.map((u) => opts.context.viemTransport(u)({ retryCount: 0 } as never) as { request: (a: { method: string; params?: unknown }) => Promise<unknown> });
+  const transportOpts =
+    opts.perEndpointTimeoutMs !== undefined || opts.perEndpointRetries !== undefined
+      ? { timeoutMs: opts.perEndpointTimeoutMs, retries: opts.perEndpointRetries }
+      : undefined;
+  const transports = urls.map(
+    (u) =>
+      opts.context.viemTransport(u, transportOpts)({ retryCount: 0 } as never) as {
+        request: (a: { method: string; params?: unknown }) => Promise<unknown>;
+      },
+  );
   const checked = urls.map(() => false);
+  const allowMainnetTx = opts.allowMainnetBroadcast === true && opts.context.role === 'broadcast' && opts.chainId === CHAIN_BSC;
 
   const classifyError = (e: unknown): ProviderRpcError | null => {
     const err = e as { name?: string; code?: number; message?: string; data?: unknown; details?: string; cause?: unknown };
@@ -118,7 +168,9 @@ export function createNymProvider(opts: NymProviderOptions): EIP1193Provider {
       if (method === 'eth_requestAccounts') throw new ProviderRpcError(4100, 'this provider holds no accounts');
       if (method === 'wallet_switchEthereumChain') throw new ProviderRpcError(4902, 'chain is fixed for this provider');
       if (NO_KEYS.test(method)) throw new ProviderRpcError(4200, `${method} needs a key; sign elsewhere and send the raw transaction`);
-      if (READ_ONLY_CHAINS.has(opts.chainId) && method === 'eth_sendRawTransaction') throw new ProviderRpcError(4200, 'read-only: no transactions on this chain');
+      if (READ_ONLY_CHAINS.has(opts.chainId) && method === 'eth_sendRawTransaction' && !allowMainnetTx) {
+        throw new ProviderRpcError(4200, 'read-only: no transactions on this chain');
+      }
       return call(method, params ?? []);
     },
     on() { return provider; },

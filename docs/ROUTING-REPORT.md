@@ -109,10 +109,12 @@ Implemented in `packages/nym-transport/src/bypass-monitor.ts` (`net.client.socke
 4. Observes a single Node.js thread; worker threads or child processes maintain separate diagnostics channels.
 5. Detection-only (records attempts after they begin); hard blocking enforcement is provided separately by `installNodeGuard()` in Node, `Content-Security-Policy` in browsers, and `docker/airlock/` at the OS/container boundary.
 
-### Layer 2: Browser CSP (`wss://*:9001`) + 7-Vector Guard + Dual-Iframe Isolation
+### Layer 2: Browser CSP (`wss://*:9001`) + 9-Vector Guard + Reload-Free Dual-Iframe Isolation
 
 - **Tightened CSP** (`apps/web/index.html`, `apps/web/tunnel-frame.html`, `apps/web/public/_headers`): pins `connect-src` to `'self' https://validator.nymtech.net wss://*:9001`, adds `X-DNS-Prefetch-Control: off`, `Referrer-Policy: no-referrer`, and keeps `frame-ancestors 'none'` on `/*` while allowing `frame-ancestors 'self'` solely for `/tunnel-frame.html`.
-- **Residual Risk (Honest Disclosure)**: Pinning `wss://*:9001` blocks all clearnet port-443 WebSocket exfiltration even inside unguarded `blob:` Workers; however, an unguarded Worker could still target an arbitrary non-Nym host listening specifically on port `9001`. Main-thread `installBrowserGuard()` and Node `installNodeGuard()` block arbitrary port-9001 hosts.
+- **9-Vector Main-Thread & Iframe Guard**: blocks `fetch`, `XMLHttpRequest`, `WebSocket` (`wss:443` & `ws://`), **Trojan `:9001` unverified hosts** (pinned via `syncVerifiedGateways(extractVerifiedEntryGateways(nodes))`), `EventSource`, `navigator.sendBeacon`, `RTCPeerConnection`, `WebTransport`, and **`SharedWorker`**.
+- **Reload-Free Exit Hot-Swap (`nymtech/nym#7548` defense)**: live audits and dual-context transfers each boot a throwaway `/tunnel-frame.html` iframe, verify IndexedDB wipe, and destroy the iframe so judges can hot-swap Nym exits without refreshing the page.
+- **Residual Risk (Honest Disclosure)**: Pinning `wss://*:9001` blocks all clearnet port-443 WebSocket exfiltration even inside unguarded `blob:` Workers; however, an unguarded Worker could still target an arbitrary non-Nym host listening specifically on port `9001`. Main-thread and iframe `installBrowserGuard()` + Node `installNodeGuard()` block arbitrary port-9001 hosts.
 - **Verified Production Browser Run (Chromium on built `dist/`)**:
   - Live Nym WASM audit (`16,020 ms` setup, exit `91.226.227.195` `nym-node #3281`, NL) queried BSC 97 `#149379134`, opBNB 5611 `#235484958`, BSC 56 RO `#140251011`, `mixDNS → 104.20.24.117`, `MixWebSocket newHeads [149379194, 149379195]`, and wiped IndexedDB.
   - Unguarded `blob:` Worker CSP probe captured real violations: `connect-src -> https://csp-probe.invalid/rpc | connect-src -> wss://csp-probe.invalid/ws`.
@@ -121,11 +123,12 @@ Implemented in `packages/nym-transport/src/bypass-monitor.ts` (`net.client.socke
 
 - Enforced in **both** `dapp` and `strict` modes: `read`/`readonly` hard-refuse `eth_sendRawTransaction`; `broadcast` hard-refuses `eth_getBalance`, `eth_getTransactionCount`, `eth_call`, `eth_getCode`, `eth_getStorageAt`, `eth_estimateGas`, and `eth_getLogs`.
 - `deadrop proxy --strict` and `@deadrop/mcp` allow verified **single-account `Multicall3`** (`0xcA11...CA11`) BEP-20/native reads (collapsing multiple reads into 1 RTT on that account's isolated Read lane) while hard-blocking **cross-account `Multicall3`**, nested/unverified multicalls, cross-account batches, and mixed read+broadcast batches.
-- **Live Dual-Namespace `tcpdump 4.99.5` Airlock Capture (`evidence/airlock-escape-audit.json`, `2026-12-24T17:42:07Z`)**:
-  - `deadrop-airlock-agent` (`internal: true` bridge `172.20.0.0/16`, zero default route): **`11/11 PASS, 0 FAIL`** across curl/Python/Node/raw-TCP/raw-UDP/Docker-DNS/IPv6 vectors + **`117` packets captured** (`0` external IPv4/IPv6 clearnet egress packets).
-  - `deadrop-agent-offline` (`network_mode: none`): **`11/11 PASS, 0 FAIL`** (zero non-`lo` interfaces).
-  - **Live Nym RPC from zero-internet agent**: `eth_blockNumber` returned BSC Testnet block **`#150,385,223`** (`0x8f6b247`) over Nym; unverified Multicall3 refused with `-32010` (`strict_multicall_blocked`).
-  - `deadrop-airlock-exit` namespace (`10,515` packets captured during live RPC): external IPv4 destinations were strictly limited to Nym Entry Gateway `:9001` (`4,758` packets to `46.250.242.170:9001`) and declared bootstrap `validator.nymtech.net:443` (`346` packets to `92.39.63.14:443`), with **`0` non-Nym clearnet packets**.
+- **Live 16-Vector × 4-Mode Controlled `tcpdump 4.99.5` Airlock Matrix (`evidence/airlock-escape-audit.json`)**:
+  - **Mode 1 · Plain Container (Control)**: **`15/16 LEAKED`** (`1` IPv4-only `NO_IPV6`), **`77` external clearnet packets** (`171` total) across ports `53`, `443`, `8545`, and ICMP (`11` distinct external destinations) — proves all probes genuinely leak without isolation.
+  - **Mode 2 · In-Process Node Guard (`installNodeGuard()`)**: **`7/16 LEAKED`** (`9/16` blocked), **`37` external clearnet packets** (`88` total) — honestly demonstrates JS-layer interception (`fetch`, `net.connect`, `dgram`, DoH, QUIC UDP, WSS) vs native subprocess / `worker_threads` escapes (`curl`, `python3`, `ping`, `dig`, `worker_threads`).
+  - **Mode 3 · Deadrop Airlock (`internal: true`, zero default route, `cap_drop: ALL`, `read_only: true`)**: **`0/16 LEAKED`** (`16/16` blocked), **`110` internal bridge/loopback packets** and **`0` external IPv4/IPv6 clearnet packets**; live BSC 97 `eth_blockNumber` returned **`#150,595,418`** (`0x8f9e75a`) over Nym; unverified Multicall3 refused (`-32010`); `after-tunnel-kill` fail-closed (`0` external packets after stopping `deadrop-airlock-exit`).
+  - **Mode 4 · Offline Signer (`network_mode: none`)**: **`0/16 LEAKED`** (`16/16` blocked), **`0` non-`lo` interfaces**, `0` external packets.
+  - **`deadrop-airlock-exit` namespace capture (`8,113` packets)**: external IPv4 destinations strictly limited to Nym Entry Gateway `:9001` (`3,136` packets to `131.123.39.153:9001`) and declared bootstrap `validator.nymtech.net:443` (`629` packets to `92.39.63.14:443`), with **`0` non-Nym clearnet packets**.
 
 ---
 

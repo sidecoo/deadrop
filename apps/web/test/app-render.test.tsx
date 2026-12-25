@@ -35,6 +35,8 @@ describe('Deadrop Web Console UI', () => {
   it('renders Live Browser Nym Audit, Dual-Context Proof, 4-Part Routing Report, and Threat Model / SDK tabs', () => {
     const container = mountApp();
     expect(container.textContent).toContain('Deadrop');
+    expect(container.textContent).toContain('When you check your balance and when you send a transaction, the network sees two strangers.');
+    expect(container.textContent).toContain('Escape Control Matrix');
     expect(container.textContent).toContain('8 Live Txs');
     expect(container.textContent).toContain('ML-DSA-65 Live');
     expect(container.textContent).toContain('Live In-Browser Nym Mixnet Audit');

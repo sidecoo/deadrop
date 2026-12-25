@@ -260,18 +260,20 @@ export class NymTunnelContext implements TunnelContext {
   }
 
   /** viem `http` transport over this context. One JSON-RPC message per request; batches are refused. */
-  viemTransport(url: string): Transport {
+  viemTransport(url: string, opts?: { timeoutMs?: number; retries?: number }): Transport {
+    const timeoutMs = opts?.timeoutMs ?? 120_000;
+    const retriesOverride = opts?.retries;
     return http(url, {
       batch: false,
       retryCount: 0,
-      timeout: 120_000,
+      timeout: timeoutMs,
       fetchFn: (async (input: unknown, init?: RequestInit) =>
-        this.rpcFetch(String(input instanceof URL ? input.href : input), init ?? {})) as typeof fetch,
+        this.rpcFetch(String(input instanceof URL ? input.href : input), init ?? {}, retriesOverride)) as typeof fetch,
     });
   }
 
   /** The fetch behind viemTransport: one JSON-RPC message, egress-checked, logged as kind `rpc`. */
-  async rpcFetch(url: string, init: RequestInit): Promise<Response> {
+  async rpcFetch(url: string, init: RequestInit, retriesOverride?: number): Promise<Response> {
     let rawBody: string;
     if (typeof init.body === 'string') rawBody = init.body;
     else if (init.body instanceof Uint8Array) rawBody = new TextDecoder().decode(init.body);
@@ -287,7 +289,7 @@ export class NymTunnelContext implements TunnelContext {
     const { method, params } = msg as { method?: string; params?: unknown[] };
     this.#egress.checkRpc(String(method), params ?? []);
     const outboundBody = this.#o.padBytes && this.#o.padBytes >= 64 ? padJsonRpcBody(rawBody, this.#o.padBytes) : rawBody;
-    const retries = method === 'eth_sendRawTransaction' ? 0 : 1;
+    const retries = method === 'eth_sendRawTransaction' ? 0 : (retriesOverride ?? 1);
     let last: unknown;
     for (let i = 0; i <= retries; i++) {
       try {

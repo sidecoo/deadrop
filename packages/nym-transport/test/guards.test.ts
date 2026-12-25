@@ -103,6 +103,16 @@ describe('browser guard (fake globals)', () => {
     g = installBrowserGuard({ target: second.target });
     await expect(second.target.fetch('https://app.example.org/shell.js')).rejects.toBeInstanceOf(EgressRefused);
   });
+  it('blocks SharedWorker unconditionally and blocks Trojan :9001 hosts after syncVerifiedGateways', () => {
+    const { target, calls } = fake();
+    target.SharedWorker = class { constructor(u: string) { calls.push('shared ' + u); } };
+    g = installBrowserGuard({ target, setupHosts: ['validator.nymtech.net'], tunnelPorts: [9001] });
+    g.syncVerifiedGateways(['gw-verified.nym.example']);
+    expect(() => new target.SharedWorker('/worker.js')).toThrow(EgressRefused);
+    expect(() => new target.WebSocket('wss://trojan.invalid:9001/')).toThrow(EgressRefused);
+    new target.WebSocket('wss://gw-verified.nym.example:9001/');
+    expect(calls).toEqual(['ws wss://gw-verified.nym.example:9001/']);
+  });
   it('uninstall restores', () => {
     const { target } = fake();
     const orig = target.fetch;

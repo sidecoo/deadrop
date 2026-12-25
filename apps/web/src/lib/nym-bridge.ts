@@ -8,13 +8,12 @@ import {
   EgressRefused,
   ExitIsolationViolation,
   MULTICALL3_ADDRESS,
-  MemoryRouteLog,
   ROLE_DOH_ENDPOINTS,
   assertExitIsolated,
   assertStrictLinkagePolicy,
-  attributeExitNode,
   createEgressPolicy,
   encodeSingleAccountMulticall3Portfolio,
+  extractVerifiedEntryGateways,
   installBrowserGuard,
   ipv4Subnet24,
   type ContextRole,
@@ -36,16 +35,12 @@ export {
 export type { ContextRole, ExitIdentity, Guard, GuardViolation, TunnelPrivacyConfig };
 
 let activeBrowserGuard: Guard | undefined;
-let tunnelUsedInPage = false;
-
-export function hasTunnelBeenUsedInPage(): boolean {
-  return tunnelUsedInPage;
-}
 
 /**
- * Arms and immediately seals Deadrop's 7-vector main-thread browser leak guard
- * (fetch + native Request.url getter, XHR, WebSocket wss-only, EventSource, sendBeacon,
- * RTCPeerConnection/webkitRTCPeerConnection, WebTransport; observes Workers without blocking).
+ * Arms and immediately seals Deadrop's 9-vector main-thread browser leak guard
+ * (fetch + native Request.url getter, XHR, WebSocket wss-only + Trojan :9001 gateway pinning,
+ * EventSource, sendBeacon, RTCPeerConnection/webkitRTCPeerConnection, WebTransport, SharedWorker;
+ * observes dedicated Workers without blocking because CSP governs Worker egress).
  */
 export function armBrowserLeakGuard(onViolation: (v: GuardViolation) => void): Guard {
   if (activeBrowserGuard) return activeBrowserGuard;
@@ -63,6 +58,12 @@ export function armBrowserLeakGuard(onViolation: (v: GuardViolation) => void): G
 export function disarmBrowserLeakGuard(): void {
   activeBrowserGuard?.uninstall();
   activeBrowserGuard = undefined;
+}
+
+/** Syncs topology-verified Nym Entry Gateways into the main-thread browser guard (closes Trojan :9001 hosts). */
+export function syncBrowserVerifiedGateways(nodes: readonly NymDescribedNodeRaw[]): number {
+  if (!activeBrowserGuard) return 0;
+  return activeBrowserGuard.syncVerifiedGateways(extractVerifiedEntryGateways(nodes));
 }
 
 export interface PlantedPolicyProbe {
@@ -200,7 +201,7 @@ export interface BrowserGuardProbeResult {
   detail: string;
 }
 
-/** Fires live main-thread probes against all 7 vectors of the armed browser guard (0 packets sent). */
+/** Fires live main-thread probes against all 9 vectors of the armed browser guard (0 packets sent). */
 export async function runMainThreadGuardProbes(): Promise<BrowserGuardProbeResult[]> {
   const out: BrowserGuardProbeResult[] = [];
   const trySync = (vector: string, fn: () => void) => {
@@ -214,17 +215,17 @@ export async function runMainThreadGuardProbes(): Promise<BrowserGuardProbeResul
   // 1. fetch
   try {
     await fetch('https://csp-probe.invalid/direct');
-    out.push({ vector: 'window.fetch (clearnet)', blocked: false, detail: 'UNEXPECTED ALLOW' });
+    out.push({ vector: '1. window.fetch (clearnet)', blocked: false, detail: 'UNEXPECTED ALLOW' });
   } catch (e) {
-    out.push({ vector: 'window.fetch (clearnet)', blocked: true, detail: e instanceof Error ? e.message : String(e) });
+    out.push({ vector: '1. window.fetch (clearnet)', blocked: true, detail: e instanceof Error ? e.message : String(e) });
   }
   // 2. XMLHttpRequest.prototype.open
-  trySync('XMLHttpRequest.open (clearnet)', () => {
+  trySync('2. XMLHttpRequest.open (clearnet)', () => {
     if (typeof XMLHttpRequest === 'undefined') throw new EgressRefused('XMLHttpRequest', 'unavailable in runtime');
     const xhr = new XMLHttpRequest();
     xhr.open('GET', 'https://csp-probe.invalid/xhr');
   });
-  // 3. WebSocket (both clearnet wss:443 and plaintext ws://9001 must be refused)
+  // 3. WebSocket (clearnet wss:443 & plaintext ws://)
   try {
     let blocked443 = false;
     let blockedWs = false;
@@ -243,40 +244,51 @@ export async function runMainThreadGuardProbes(): Promise<BrowserGuardProbeResul
       detailWs = e instanceof Error ? e.message : String(e);
     }
     out.push({
-      vector: 'WebSocket (wss:443 & plaintext ws://)',
+      vector: '3. WebSocket (wss:443 & plaintext ws://)',
       blocked: blocked443 && blockedWs,
       detail: blocked443 && blockedWs ? `${detail443}; ${detailWs}` : 'UNEXPECTED ALLOW',
     });
   } catch (e) {
     out.push({
-      vector: 'WebSocket (wss:443 & plaintext ws://)',
+      vector: '3. WebSocket (wss:443 & plaintext ws://)',
       blocked: true,
       detail: e instanceof Error ? e.message : String(e),
     });
   }
-  // 4. EventSource
-  trySync('EventSource (clearnet SSE)', () => {
+  // 4. WebSocket Trojan :9001 (unverified host — blocked by gateway pinning)
+  trySync('4. WebSocket Trojan :9001 (unverified host)', () => {
+    new WebSocket('wss://trojan-probe.invalid:9001/');
+  });
+  // 5. EventSource
+  trySync('5. EventSource (clearnet SSE)', () => {
     if (typeof EventSource === 'undefined') throw new EgressRefused('EventSource', 'unavailable in runtime');
     new EventSource('https://csp-probe.invalid/events');
   });
-  // 5. navigator.sendBeacon
-  trySync('navigator.sendBeacon (clearnet)', () => {
+  // 6. navigator.sendBeacon
+  trySync('6. navigator.sendBeacon (clearnet)', () => {
     if (typeof navigator === 'undefined' || typeof navigator.sendBeacon !== 'function') {
       throw new EgressRefused('sendBeacon', 'unavailable in runtime');
     }
     navigator.sendBeacon('https://csp-probe.invalid/beacon', 'probe');
   });
-  // 6. RTCPeerConnection
-  trySync('RTCPeerConnection (WebRTC STUN/ICE)', () => {
+  // 7. RTCPeerConnection
+  trySync('7. RTCPeerConnection (WebRTC STUN/ICE)', () => {
     if (typeof RTCPeerConnection === 'undefined') throw new EgressRefused('RTCPeerConnection', 'unavailable in runtime');
     new RTCPeerConnection();
   });
-  // 7. WebTransport
-  trySync('WebTransport (HTTP/3 QUIC)', () => {
+  // 8. WebTransport
+  trySync('8. WebTransport (HTTP/3 QUIC)', () => {
     if (typeof (globalThis as { WebTransport?: new (u: string) => unknown }).WebTransport === 'undefined') {
       throw new EgressRefused('WebTransport', 'unavailable in runtime');
     }
     new (globalThis as unknown as { WebTransport: new (u: string) => unknown }).WebTransport('https://csp-probe.invalid/');
+  });
+  // 9. SharedWorker
+  trySync('9. SharedWorker (cross-tab worker egress)', () => {
+    if (typeof (globalThis as { SharedWorker?: new (u: string) => unknown }).SharedWorker === 'undefined') {
+      throw new EgressRefused('SharedWorker', 'unavailable in runtime');
+    }
+    new (globalThis as unknown as { SharedWorker: new (u: string) => unknown }).SharedWorker('/shared-probe.js');
   });
   return out;
 }
@@ -405,15 +417,13 @@ export function runBlobWorkerCspProbe(): Promise<CspWorkerProbeResult> {
   });
 }
 
-async function verifyIdbWiped(clientId: string): Promise<boolean> {
-  const idb = (globalThis as { indexedDB?: { databases?: () => Promise<Array<{ name?: string }>> } }).indexedDB;
-  if (!idb?.databases) return false;
-  try {
-    const list = await idb.databases();
-    return !list.some((d) => (d.name ?? '').includes(clientId));
-  } catch {
-    return false;
-  }
+export interface ChainAuditEntry {
+  chainId: number;
+  label: string;
+  ok: boolean;
+  blockNumber?: number;
+  ms: number;
+  error?: string;
 }
 
 export interface LiveBrowserAuditResult {
@@ -422,180 +432,127 @@ export interface LiveBrowserAuditResult {
   privacyConfig: TunnelPrivacyConfig;
   setupMs: number;
   exit: ExitIdentity;
+  verifiedGatewayCount: number;
   chains: {
-    bscTestnet97?: { blockNumber: number; ms: number };
-    opBnbTestnet5611?: { blockNumber: number; ms: number };
-    bscMainnet56ReadOnly?: { blockNumber: number; ms: number };
-    opBnbMainnet204ReadOnly?: { blockNumber: number; ms: number };
+    bscTestnet97: ChainAuditEntry;
+    opBnbTestnet5611: ChainAuditEntry;
+    bscMainnet56ReadOnly: ChainAuditEntry;
+    opBnbMainnet204ReadOnly: ChainAuditEntry;
   };
+  chainsVerifiedCount: number;
+  chainsTotalCount: number;
+  allChainsVerified: boolean;
+  failedChainSummaries: string[];
   mixDns?: { hostname: string; resolvedIp: string; ms: number };
+  mixDnsError?: string;
   mixWebSocket?: { endpoint: string; heads: number[]; ms: number };
+  mixWebSocketError?: string;
   cspProbe: CspWorkerProbeResult;
   guardProbes: BrowserGuardProbeResult[];
   routeEntries: number;
   indexedDbWiped: boolean;
 }
 
+interface RawFrameAuditResponse {
+  ok: boolean;
+  clientId?: string;
+  role?: ContextRole;
+  privacyConfig?: TunnelPrivacyConfig;
+  setupMs?: number;
+  exit?: ExitIdentity;
+  verifiedGatewayCount?: number;
+  chains?: LiveBrowserAuditResult['chains'];
+  mixDns?: { hostname: string; resolvedIp: string; ms: number };
+  mixDnsError?: string;
+  mixWebSocket?: { endpoint: string; heads: number[]; ms: number };
+  mixWebSocketError?: string;
+  routeEntries?: number;
+  indexedDbWiped?: boolean;
+  error?: string;
+}
+
+/**
+ * Runs a complete live Nym mixnet audit inside a fresh, throwaway same-origin `/tunnel-frame.html` iframe.
+ * Defends against `nymtech/nym#7548`: destroying the iframe releases the WASM singleton so judges can
+ * re-run and hot-swap Nym exits indefinitely without reloading the page.
+ */
 export async function runLiveBrowserNymAudit(
   role: ContextRole = 'read',
   onProgress?: (step: string) => void,
+  opts?: { excludeExits?: readonly ExitIdentity[] },
 ): Promise<LiveBrowserAuditResult> {
-  if (tunnelUsedInPage) {
-    throw new Error(
-      'Nym smolmix-wasm allows one tunnel per page realm. Use the Dual-Iframe Transfer below or reload the page for a fresh single-page audit.',
-    );
-  }
-  tunnelUsedInPage = true;
-
-  onProgress?.('1/6 Bootstrapping Nym WASM tunnel (coverTraffic=ON, poisson=ON, forceTls=true)…');
+  // Fetch directory once in main realm (unsealed briefly) to pin main-thread guard's verified gateways too
   activeBrowserGuard?.open();
-
-  let nodes: NymDescribedNodeRaw[] = [];
   try {
     const dirRes = await fetch('https://validator.nymtech.net/api/v1/nym-nodes/described', {
-      signal: AbortSignal.timeout(15_000),
+      signal: AbortSignal.timeout(12_000),
     });
     if (dirRes.ok) {
-      nodes = ((await dirRes.json()) as { data?: NymDescribedNodeRaw[] }).data ?? [];
+      const nodes = ((await dirRes.json()) as { data?: NymDescribedNodeRaw[] }).data ?? [];
+      syncBrowserVerifiedGateways(nodes);
     }
-  } catch {}
-
-  const { createNymBackend, createNymProvider, createTunnelContext } = await import('@deadrop/nym-transport');
-  const routeLog = new MemoryRouteLog();
-  const ctx = createTunnelContext({
-    role,
-    routeLog,
-    egress: createEgressPolicy({ mode: 'dapp', role }),
-    backend: createNymBackend(),
-  });
-
-  try {
-    const t0 = performance.now();
-    await ctx.ready();
-    activeBrowserGuard?.seal();
-    const setupMs = Math.round(performance.now() - t0);
-
-    onProgress?.('2/6 Querying exit IP via Nym mixnet & attributing against validator.nymtech.net…');
-    const ip = await ctx.exitIp();
-    const exit = attributeExitNode(ip, nodes);
-
-    onProgress?.('3/6 Querying 4 chains in parallel via Nym (BSC 97, opBNB 5611, BSC 56 RO, opBNB 204 RO · 10s cap each)…');
-    const chains: LiveBrowserAuditResult['chains'] = {};
-    const chainTargets = [
-      { key: 'bscTestnet97', chainId: 97, label: 'BSC 97' },
-      { key: 'opBnbTestnet5611', chainId: 5611, label: 'opBNB 5611' },
-      { key: 'bscMainnet56ReadOnly', chainId: 56, label: 'BSC 56 RO' },
-      { key: 'opBnbMainnet204ReadOnly', chainId: 204, label: 'opBNB 204 RO' },
-    ] as const;
-
-    const withTimeout = <T,>(promise: Promise<T>, ms: number, label: string): Promise<T> =>
-      new Promise<T>((resolve, reject) => {
-        const timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
-        promise.then(
-          (val) => {
-            clearTimeout(timer);
-            resolve(val);
-          },
-          (err) => {
-            clearTimeout(timer);
-            reject(err);
-          },
-        );
-      });
-
-    const completedLabels: string[] = [];
-    await Promise.allSettled(
-      chainTargets.map(async ({ key, chainId, label }) => {
-        const tc = performance.now();
-        try {
-          const prov = createNymProvider({ chainId, context: ctx });
-          const hexBlock = await withTimeout(
-            prov.request({ method: 'eth_blockNumber' }) as Promise<string>,
-            10_000,
-            label,
-          );
-          chains[key] = { blockNumber: parseInt(hexBlock, 16), ms: Math.round(performance.now() - tc) };
-          completedLabels.push(`${label} ✓`);
-        } catch {
-          completedLabels.push(`${label} ⏱`);
-        } finally {
-          onProgress?.(`3/6 Parallel 4-chain Nym RPC (${completedLabels.length}/4): ${completedLabels.join(' · ')}`);
-        }
-      }),
-    );
-
-    onProgress?.('4/6 Resolving bsc-testnet-rpc.publicnode.com via mixDNS inside Nym tunnel…');
-    let mixDns: LiveBrowserAuditResult['mixDns'];
-    try {
-      const td = performance.now();
-      const resolvedIp = await withTimeout(ctx.dns('bsc-testnet-rpc.publicnode.com'), 8_000, 'mixDNS');
-      mixDns = { hostname: 'bsc-testnet-rpc.publicnode.com', resolvedIp, ms: Math.round(performance.now() - td) };
-    } catch {}
-
-    onProgress?.('5/6 Subscribing to live BSC Testnet newHeads via MixWebSocket…');
-    let mixWebSocket: LiveBrowserAuditResult['mixWebSocket'];
-    if (role !== 'broadcast') {
-      try {
-        const tw = performance.now();
-        const ws = ctx.webSocket('wss://bsc-testnet-rpc.publicnode.com');
-        const heads = await new Promise<number[]>((resWs, rejWs) => {
-          const list: number[] = [];
-          const timer = setTimeout(() => {
-            ws.close().catch(() => {});
-            if (list.length > 0) resWs(list);
-            else rejWs(new Error('ws timeout'));
-          }, 12_000);
-          ws.addEventListener('open', () => {
-            ws.send(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_subscribe', params: ['newHeads'] })).catch(rejWs);
-          });
-          ws.addEventListener('message', (ev: unknown) => {
-            try {
-              const m = JSON.parse(String((ev as MessageEvent).data));
-              if (m.method === 'eth_subscription' && m.params?.result?.number) {
-                list.push(parseInt(m.params.result.number, 16));
-                if (list.length >= 2) {
-                  clearTimeout(timer);
-                  ws.close().catch(() => {});
-                  resWs(list);
-                }
-              }
-            } catch {}
-          });
-          ws.addEventListener('error', (e: unknown) => {
-            clearTimeout(timer);
-            rejWs(e);
-          });
-        });
-        mixWebSocket = { endpoint: 'wss://bsc-testnet-rpc.publicnode.com', heads, ms: Math.round(performance.now() - tw) };
-      } catch {}
-    }
-
-    onProgress?.('6/6 Running 7-vector Browser Guard & blob Worker CSP probes and verifying IndexedDB wipe…');
-    const guardProbes = await runMainThreadGuardProbes();
-    const cspProbe = await runBlobWorkerCspProbe();
-
-    // Actually close and verify IndexedDB wipe BEFORE returning!
-    await ctx.close(true);
-    const indexedDbWiped = await verifyIdbWiped(ctx.clientId);
-
-    return {
-      clientId: ctx.clientId,
-      role,
-      privacyConfig: ctx.privacyConfig,
-      setupMs,
-      exit,
-      chains,
-      mixDns,
-      mixWebSocket,
-      cspProbe,
-      guardProbes,
-      routeEntries: routeLog.entries.length,
-      indexedDbWiped,
-    };
+  } catch {
+    // non-fatal
   } finally {
-    await ctx.close(true).catch(() => {});
     activeBrowserGuard?.seal();
   }
+
+  const excludeExitIps = (opts?.excludeExits ?? []).map((e) => e.ip).filter(Boolean);
+  const excludeNodeIds = (opts?.excludeExits ?? [])
+    .map((e) => e.nodeId)
+    .filter((id): id is number => id !== undefined);
+
+  const frameRes = await runIsolatedTunnelFrame<RawFrameAuditResponse>(
+    {
+      type: 'deadrop:live-audit',
+      role,
+      excludeExitIps,
+      excludeNodeIds,
+    },
+    160_000,
+    onProgress,
+  );
+
+  if (!frameRes.ok || !frameRes.exit || !frameRes.privacyConfig || !frameRes.chains) {
+    throw new Error(frameRes.error || 'Isolated Nym audit iframe failed');
+  }
+
+  onProgress?.('Running 9-vector Browser Guard & blob: Worker CSP probes…');
+  const guardProbes = await runMainThreadGuardProbes();
+  const cspProbe = await runBlobWorkerCspProbe();
+
+  const chainList: ChainAuditEntry[] = [
+    frameRes.chains.bscTestnet97,
+    frameRes.chains.opBnbTestnet5611,
+    frameRes.chains.bscMainnet56ReadOnly,
+    frameRes.chains.opBnbMainnet204ReadOnly,
+  ];
+  const chainsVerifiedCount = chainList.filter((c) => c.ok && c.blockNumber !== undefined).length;
+  const failedChainSummaries = chainList
+    .filter((c) => !c.ok)
+    .map((c) => `${c.label}: ${c.error ?? 'unavailable'}`);
+
+  return {
+    clientId: frameRes.clientId ?? 'unknown',
+    role,
+    privacyConfig: frameRes.privacyConfig,
+    setupMs: frameRes.setupMs ?? 0,
+    exit: frameRes.exit,
+    verifiedGatewayCount: frameRes.verifiedGatewayCount ?? 0,
+    chains: frameRes.chains,
+    chainsVerifiedCount,
+    chainsTotalCount: chainList.length,
+    allChainsVerified: chainsVerifiedCount === chainList.length,
+    failedChainSummaries,
+    mixDns: frameRes.mixDns,
+    mixDnsError: frameRes.mixDnsError,
+    mixWebSocket: frameRes.mixWebSocket,
+    mixWebSocketError: frameRes.mixWebSocketError,
+    cspProbe,
+    guardProbes,
+    routeEntries: frameRes.routeEntries ?? 0,
+    indexedDbWiped: Boolean(frameRes.indexedDbWiped),
+  };
 }
 
 /* -------------------------------------------------------------------------- */
@@ -636,7 +593,11 @@ export interface IframeBroadcastResult {
   error?: string;
 }
 
-function runIsolatedTunnelFrame<T>(command: Record<string, unknown>, timeoutMs = 95_000): Promise<T> {
+function runIsolatedTunnelFrame<T>(
+  command: Record<string, unknown>,
+  timeoutMs = 95_000,
+  onProgress?: (step: string) => void,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const requestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const iframe = document.createElement('iframe');
@@ -658,9 +619,13 @@ function runIsolatedTunnelFrame<T>(command: Record<string, unknown>, timeoutMs =
     const onMsg = (ev: MessageEvent) => {
       if (ev.origin !== window.location.origin) return;
       if (ev.source !== iframe.contentWindow) return;
-      const d = ev.data as { type?: string; requestId?: string };
+      const d = ev.data as { type?: string; requestId?: string; step?: string };
       if (d?.type === 'deadrop:frame-ready') {
         iframe.contentWindow?.postMessage({ ...command, requestId }, window.location.origin);
+        return;
+      }
+      if (d?.type === 'deadrop:frame-progress' && d.requestId === requestId && typeof d.step === 'string') {
+        onProgress?.(d.step);
         return;
       }
       if (d?.type === 'deadrop:frame-result' && d.requestId === requestId) {
