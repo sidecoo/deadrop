@@ -1,0 +1,70 @@
+{
+  "generatedAt": "2026-12-25T20:28:19.255Z",
+  "network": "BNB Smart Chain Mainnet",
+  "chainId": 56,
+  "txType": "0-value self-transfer",
+  "account": "0x46110Ab71FB615A2a618fFA78e3CA0A105bc5Fd8",
+  "txHash": "0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90",
+  "explorerUrl": "https://bscscan.com/tx/0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90",
+  "blockNumber": 141472498,
+  "status": "0x1",
+  "gasUsed": "21000",
+  "gasPriceWei": "100000000",
+  "totalFeeWei": "2100000000000",
+  "totalFeeBnb": "0.000002100",
+  "orchestratorGuardViolations": 0,
+  "zeroDirectBypassVerified": true,
+  "fiveDimensionIsolation": {
+    "distinctOsProcesses": true,
+    "distinctDohOperators": true,
+    "distinctRpcOperators": true,
+    "distinctExitSubnet24": true,
+    "distinctExitNodeId": true,
+    "coverTrafficOn": true,
+    "poissonTrafficOn": true,
+    "padBytes": 2048,
+    "broadcastDelayMs": 898
+  },
+  "readContext": {
+    "clientId": "deadrop-read-1fc3e6476dd861d5c39d06ee",
+    "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+    "rpcOperator": "bsc-rpc.publicnode.com",
+    "setupMs": 12461,
+    "readMs": 15732,
+    "exit": {
+      "ip": "46.250.242.185",
+      "subnet24": "46.250.242.0/24",
+      "nodeId": 2578,
+      "hostname": "raccoon.jeffrichards.io",
+      "location": "AU",
+      "ed25519": "3jEJirKzCJhR2GpP8LzCY1P3bDCWA7joa16jbrcsMoUq",
+      "iprAddress": "BjDRRxFotASoBscbs1xi8yMD6m2i8N6de5gje3S79Cd2.uF2T9eUVcKTGgAvA8KB5BBmt9HtdtqmCNutGcjV7APD@3jEJirKzCJhR2GpP8LzCY1P3bDCWA7joa16jbrcsMoUq",
+      "matchedDirectory": true
+    },
+    "blockNumberAtRead": 141472431,
+    "nonceUsed": 18,
+    "routeEntries": 9,
+    "bypassVerdict": "PASS"
+  },
+  "broadcastContext": {
+    "clientId": "deadrop-broadcast-2eb45a94fd84c89d2ac3b3e4",
+    "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+    "rpcOperator": "bsc-dataseed.bnbchain.org",
+    "setupMs": 10351,
+    "delayMs": 898,
+    "broadcastMs": 7277,
+    "receiptMs": 1436,
+    "exit": {
+      "ip": "91.226.227.192",
+      "subnet24": "91.226.227.0/24",
+      "nodeId": 3278,
+      "hostname": "node-20.privacymeow.fyi",
+      "location": "NL",
+      "ed25519": "GEBF6nFxBh8oNqSfpgSrwfrNmiEezGynSRtgsHzZ855R",
+      "iprAddress": "3NCxkj4wqb2oHBSQpcinz4pnjAEJsjGYRRrEsqkEp84b.9YmgcYHq7bXKxSzDJeZGntQoDg84e7oRJv3BEsH3Ct7G@GEBF6nFxBh8oNqSfpgSrwfrNmiEezGynSRtgsHzZ855R",
+      "matchedDirectory": true
+    },
+    "routeEntries": 4,
+    "bypassVerdict": "PASS"
+  }
+}
