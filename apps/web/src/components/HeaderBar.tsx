@@ -68,7 +68,7 @@ export function HeaderBar({ section, onSectionChange, activeContext }: HeaderBar
             Guard: {activeContext.guardViolations} Blocked · 0 Leaks
           </span>
           <a
-            href="https://youtu.be/ixIzvJrNHV0"
+            href="https://youtu.be/JQ-FSk4iGnQ"
             target="_blank"
             rel="noopener noreferrer"
             className="badge badge--neutral"

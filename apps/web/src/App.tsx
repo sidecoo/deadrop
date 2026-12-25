@@ -99,7 +99,7 @@ export function App() {
         <div className="app-footer-inner">
           <span>
             Deadrop · Network Privacy for BNB Chain &amp; opBNB Wallets, Apps &amp; Agents ·{' '}
-            <a href="https://youtu.be/ixIzvJrNHV0" target="_blank" rel="noopener noreferrer">
+            <a href="https://youtu.be/JQ-FSk4iGnQ" target="_blank" rel="noopener noreferrer">
               Demo Video ↗
             </a>{' '}
             ·{' '}
