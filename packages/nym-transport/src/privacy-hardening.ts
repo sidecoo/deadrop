@@ -123,17 +123,14 @@ export interface DecoyRingOptions {
 }
 
 /**
- * Deterministically derives `k - 1` decoy addresses pinned to `(secretSalt, chainId, epoch, targetAddress)`.
+ * Experimental opt-in helper that derives `k - 1` decoy addresses pinned to `(secretSalt, chainId, epoch, targetAddress)`
+ * within a single proxy instance.
  *
- * Why secret-salted + epoch-pinned:
- * 1. Using a local CSPRNG secret salt prevents an RPC provider from testing each ring member as
- *    `targetAddress` to invert the ring.
- * 2. Pinning the decoy set for the entire epoch guarantees repeated batches within the epoch
- *    satisfy `|Batch_1 ∩ Batch_2| = k` (preventing within-epoch intersection attacks).
- *
- * Honest scope: if `decoyPool` is not provided, derived decoys are fresh zero-balance/zero-nonce
- * EOA addresses; full indistinguishability against stateful RPC balance heuristics requires
- * supplying an active-EOA `decoyPool` (or orthogonal PIR/shielded-pool privacy).
+ * Honest scope & limitations:
+ * - Off by default (`kAnon = 0`). Only wraps `eth_getBalance` and `eth_getTransactionCount`; other wallet
+ *   calls on the same lane (`eth_estimateGas`, `balanceOf`) still reveal the real address, and restarting
+ *   a proxy generates a fresh in-memory salt unless callers persist `salt` + supply an active-EOA `decoyPool`.
+ * - Synthetic derived addresses have zero on-chain balance/nonce unless an active-EOA `decoyPool` is supplied.
  */
 export function deriveEpochDecoyAddresses(opts: DecoyRingOptions): string[] {
   if (!ETH_ADDRESS_RE.test(opts.targetAddress)) {
@@ -356,10 +353,16 @@ export function inspectRpcAccountLinkage(method: string, params: unknown[] = [])
   const isBroadcast = method === 'eth_sendRawTransaction';
   const isKeyBearing = KEY_BEARING_RE.test(method);
 
-  if (method === 'eth_getBalance' || method === 'eth_getTransactionCount') {
+  if (
+    method === 'eth_getBalance' ||
+    method === 'eth_getTransactionCount' ||
+    method === 'eth_getCode' ||
+    method === 'eth_getStorageAt' ||
+    method === 'eth_getProof'
+  ) {
     const a = normalizeAddr(params[0]);
     if (a) accounts.add(a);
-  } else if (method === 'eth_call' || method === 'eth_estimateGas') {
+  } else if (method === 'eth_call' || method === 'eth_estimateGas' || method === 'eth_createAccessList') {
     const call = params[0] as { to?: unknown; from?: unknown; data?: unknown; input?: unknown } | undefined;
     const fromAddr = normalizeAddr(call?.from);
     if (fromAddr) accounts.add(fromAddr);

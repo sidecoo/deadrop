@@ -16,11 +16,13 @@ import {
   extractVerifiedEntryGateways,
   installBrowserGuard,
   ipv4Subnet24,
+  type AccountPortfolioResult,
   type ContextRole,
   type ExitIdentity,
   type Guard,
   type GuardViolation,
   type NymDescribedNodeRaw,
+  type PancakeQuoteResult,
   type TunnelPrivacyConfig,
 } from '@deadrop/nym-transport';
 
@@ -32,7 +34,7 @@ export {
   assertExitIsolated,
   ipv4Subnet24,
 };
-export type { ContextRole, ExitIdentity, Guard, GuardViolation, TunnelPrivacyConfig };
+export type { AccountPortfolioResult, ContextRole, ExitIdentity, Guard, GuardViolation, PancakeQuoteResult, TunnelPrivacyConfig };
 
 let activeBrowserGuard: Guard | undefined;
 
@@ -606,6 +608,7 @@ export interface IframeReadResult {
   clientId?: string;
   privacyConfig?: TunnelPrivacyConfig;
   rpcOperator?: string;
+  verifiedGatewayCount?: number;
   setupMs?: number;
   exit?: ExitIdentity;
   balanceWei?: string;
@@ -615,6 +618,62 @@ export interface IframeReadResult {
   routeEntries?: number;
   indexedDbWiped?: boolean;
   error?: string;
+}
+
+export interface IframePortfolioResult {
+  ok: boolean;
+  clientId?: string;
+  privacyConfig?: TunnelPrivacyConfig;
+  rpcOperator?: string;
+  verifiedGatewayCount?: number;
+  setupMs?: number;
+  portfolioMs?: number;
+  exit?: ExitIdentity;
+  portfolio?: AccountPortfolioResult;
+  pancakeQuote?: PancakeQuoteResult;
+  routeEntries?: number;
+  indexedDbWiped?: boolean;
+  error?: string;
+}
+
+export interface DualAccountSplitResult {
+  chainId: number;
+  accountA: string;
+  accountB: string;
+  resultA: IframeReadResult;
+  resultB: IframeReadResult;
+  distinctIp: boolean;
+  distinctSubnet24: boolean;
+  distinctNodeId: boolean;
+  isolated: boolean;
+  verdict: 'UNLINKABLE_AT_NETWORK_LAYER' | 'COLLISION_DETECTED' | 'INCOMPLETE';
+}
+
+export interface ResourceLedgerEntry {
+  name: string;
+  initiatorType: string;
+  category: 'same-origin' | 'nym-bootstrap' | 'direct-external';
+  durationMs: number;
+}
+
+export interface BrowserResourceLedger {
+  totalEntries: number;
+  sameOriginCount: number;
+  bootstrapCount: number;
+  directExternalCount: number;
+  entries: ResourceLedgerEntry[];
+}
+
+export interface ControlledFailureDrillResult {
+  timestamp: string;
+  directFetchBlocked: boolean;
+  directFetchError: string;
+  ws443Blocked: boolean;
+  ws443Error: string;
+  roleRefusalVerified: boolean;
+  roleRefusalError: string;
+  observedDirectClearnetRpcs: number;
+  verdict: 'FAIL_CLOSED_VERIFIED' | 'LEAK_DETECTED';
 }
 
 export interface IframeBroadcastResult {
@@ -643,7 +702,8 @@ function runIsolatedTunnelFrame<T>(
   return new Promise<T>((resolve, reject) => {
     const requestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
     const iframe = document.createElement('iframe');
-    iframe.src = '/tunnel-frame.html';
+    // Request extensionless `/tunnel-frame` directly to avoid Cloudflare Pages 308 Permanent Redirect from `.html`
+    iframe.src = '/tunnel-frame';
     iframe.setAttribute('aria-hidden', 'true');
     iframe.style.display = 'none';
 
@@ -681,12 +741,224 @@ function runIsolatedTunnelFrame<T>(
   });
 }
 
-export function runIframeReadAccount(chainId: number, address: string): Promise<IframeReadResult> {
+export function runIframeReadAccount(
+  chainId: number,
+  address: string,
+  opts?: { excludeExits?: readonly ExitIdentity[] },
+): Promise<IframeReadResult> {
   return runIsolatedTunnelFrame<IframeReadResult>({
     type: 'deadrop:read-account',
     chainId,
     address,
+    excludeExitIps: (opts?.excludeExits ?? []).map((e) => e.ip).filter(Boolean),
+    excludeNodeIds: (opts?.excludeExits ?? [])
+      .map((e) => e.nodeId)
+      .filter((id): id is number => id !== undefined),
   });
+}
+
+export async function runIframePortfolioCheck(
+  chainId: number,
+  address: string,
+  opts?: { includeAllowances?: boolean; includePancakeQuote?: boolean; excludeExits?: readonly ExitIdentity[] },
+  onProgress?: (step: string) => void,
+): Promise<IframePortfolioResult> {
+  const excludeExitIps = (opts?.excludeExits ?? []).map((e) => e.ip).filter(Boolean);
+  const excludeNodeIds = (opts?.excludeExits ?? [])
+    .map((e) => e.nodeId)
+    .filter((id): id is number => id !== undefined);
+
+  let last: IframePortfolioResult = { ok: false, error: 'Isolated portfolio iframe failed' };
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    const res = await runIsolatedTunnelFrame<IframePortfolioResult>(
+      {
+        type: 'deadrop:portfolio-check',
+        chainId,
+        address,
+        includeAllowances: opts?.includeAllowances !== false,
+        includePancakeQuote: opts?.includePancakeQuote !== false,
+        excludeExitIps: [...excludeExitIps],
+        excludeNodeIds: [...excludeNodeIds],
+      },
+      110_000,
+      (step) => onProgress?.(attempt > 1 ? `[Failover Exit ${attempt}/2] ${step}` : step),
+    );
+    last = res;
+    if (res.ok) return res;
+    if (res.exit?.ip) excludeExitIps.push(res.exit.ip);
+    if (res.exit?.nodeId !== undefined) excludeNodeIds.push(res.exit.nodeId);
+  }
+  return last;
+}
+
+/**
+ * Runs two independent `/tunnel-frame` WASM iframes for Account A and Account B in parallel.
+ * If both random exits happen to share an IP, `/24`, or `node_id`, Account B automatically
+ * hot-swaps to a fresh exit excluding Account A's exit so isolation is empirically proven.
+ */
+export async function runDualAccountSplitDemo(
+  chainId: number,
+  accountA: string,
+  accountB: string,
+  onProgress?: (step: string) => void,
+): Promise<DualAccountSplitResult> {
+  onProgress?.('Booting 2 parallel isolated /tunnel-frame WASM realms (Account A & Account B)…');
+  const [resA, initialResB] = await Promise.all([
+    runIframeReadAccount(chainId, accountA),
+    runIframeReadAccount(chainId, accountB),
+  ]);
+  let resB = initialResB;
+
+  if (resA.ok && resA.exit && resB.ok && resB.exit) {
+    try {
+      assertExitIsolated(resB.exit, [resA.exit]);
+    } catch {
+      onProgress?.(`Exit collision detected (${resB.exit.ip}); hot-swapping Account B to a disjoint Nym exit…`);
+      resB = await runIframeReadAccount(chainId, accountB, { excludeExits: [resA.exit] });
+    }
+  } else if (resA.ok && resA.exit && !resB.ok) {
+    onProgress?.('Account B initial exit failed; hot-swapping Account B onto a fresh disjoint Nym exit…');
+    resB = await runIframeReadAccount(chainId, accountB, { excludeExits: [resA.exit] });
+  }
+
+  const exitA = resA.exit;
+  const exitB = resB.exit;
+  const distinctIp = Boolean(exitA && exitB && exitA.ip !== exitB.ip);
+  const distinctSubnet24 = Boolean(exitA && exitB && exitA.subnet24 && exitB.subnet24 && exitA.subnet24 !== exitB.subnet24);
+  const distinctNodeId = Boolean(
+    exitA && exitB && exitA.nodeId !== undefined && exitB.nodeId !== undefined && exitA.nodeId !== exitB.nodeId,
+  );
+  let isolated = false;
+  if (resA.ok && resB.ok && exitA && exitB) {
+    try {
+      assertExitIsolated(exitB, [exitA], { requireNodeId: true });
+      isolated = true;
+    } catch {
+      isolated = false;
+    }
+  }
+
+  return {
+    chainId,
+    accountA,
+    accountB,
+    resultA: resA,
+    resultB: resB,
+    distinctIp,
+    distinctSubnet24,
+    distinctNodeId,
+    isolated,
+    verdict: !resA.ok || !resB.ok ? 'INCOMPLETE' : isolated ? 'UNLINKABLE_AT_NETWORK_LAYER' : 'COLLISION_DETECTED',
+  };
+}
+
+/**
+ * Inspects the browser kernel's native `PerformanceResourceTiming` buffer to prove 0 direct external
+ * RPC or IP-echo connections left this tab (everything is same-origin or declared Nym validator bootstrap).
+ */
+export function collectBrowserResourceLedger(): BrowserResourceLedger {
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const rawEntries =
+    typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function'
+      ? (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+      : [];
+
+  let sameOriginCount = 0;
+  let bootstrapCount = 0;
+  let directExternalCount = 0;
+  const entries: ResourceLedgerEntry[] = [];
+
+  for (const r of rawEntries) {
+    const name = String(r.name ?? '');
+    let category: ResourceLedgerEntry['category'] = 'direct-external';
+    try {
+      const parsed = new URL(name, origin || 'http://localhost');
+      if (origin && parsed.origin === origin) {
+        category = 'same-origin';
+        sameOriginCount += 1;
+      } else if (parsed.hostname === 'validator.nymtech.net') {
+        category = 'nym-bootstrap';
+        bootstrapCount += 1;
+      } else {
+        category = 'direct-external';
+        directExternalCount += 1;
+      }
+    } catch {
+      category = 'same-origin';
+      sameOriginCount += 1;
+    }
+    entries.push({
+      name,
+      initiatorType: r.initiatorType || 'other',
+      category,
+      durationMs: Math.round(r.duration ?? 0),
+    });
+  }
+
+  return {
+    totalEntries: entries.length,
+    sameOriginCount,
+    bootstrapCount,
+    directExternalCount,
+    entries,
+  };
+}
+
+/**
+ * Runs a controlled fail-closed outage verification (0 packets leave device):
+ * proves that when a Nym route is interrupted, direct RPC fetch fallback and wss:443 bypass are
+ * synchronously refused by the armed guard, cross-role fallback is refused, and ResourceTiming
+ * records 0 direct clearnet RPC calls.
+ */
+export async function runControlledFailureDrill(): Promise<ControlledFailureDrillResult> {
+  let directFetchBlocked = false;
+  let directFetchError = '';
+  try {
+    await fetch('https://bsc-rpc.publicnode.com/', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }),
+    });
+    directFetchError = 'UNEXPECTED_ALLOW';
+  } catch (e) {
+    directFetchBlocked = true;
+    directFetchError = e instanceof Error ? e.message : String(e);
+  }
+
+  let ws443Blocked = false;
+  let ws443Error = '';
+  try {
+    new WebSocket('wss://bsc-rpc.publicnode.com/');
+    ws443Error = 'UNEXPECTED_ALLOW';
+  } catch (e) {
+    ws443Blocked = true;
+    ws443Error = e instanceof Error ? e.message : String(e);
+  }
+
+  let roleRefusalVerified = false;
+  let roleRefusalError = '';
+  try {
+    const readPolicy = createEgressPolicy({ mode: 'dapp', role: 'read' });
+    readPolicy.checkRpc('eth_sendRawTransaction', ['0x00']);
+    roleRefusalError = 'UNEXPECTED_ALLOW';
+  } catch (e) {
+    roleRefusalVerified = e instanceof EgressRefused;
+    roleRefusalError = e instanceof Error ? e.message : String(e);
+  }
+
+  const ledger = collectBrowserResourceLedger();
+  const ok = directFetchBlocked && ws443Blocked && roleRefusalVerified && ledger.directExternalCount === 0;
+  return {
+    timestamp: new Date().toISOString(),
+    directFetchBlocked,
+    directFetchError,
+    ws443Blocked,
+    ws443Error,
+    roleRefusalVerified,
+    roleRefusalError,
+    observedDirectClearnetRpcs: ledger.directExternalCount,
+    verdict: ok ? 'FAIL_CLOSED_VERIFIED' : 'LEAK_DETECTED',
+  };
 }
 
 export function runIframeBroadcastRawTx(

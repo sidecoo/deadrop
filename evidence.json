@@ -1,6 +1,13 @@
 [
   {
     "kind": "tx",
+    "chain": "bsc-mainnet",
+    "ref": "0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90",
+    "what": "100%-Nym live BSC Mainnet (Chain 56) 5-dimension dual-context self-transfer proof (block 141472498, 21000 gas, 0.0000021 BNB): Read AU #2578 (46.250.242.185, Quad9 9.9.9.10, bsc-rpc.publicnode.com) vs Broadcast NL #3278 (91.226.227.192, AdGuard 94.140.14.140, bsc-dataseed.bnbchain.org), 2048B pad, 898 ms Poisson delay, 0 bypasses",
+    "at": "2026-12-25T20:28:19Z"
+  },
+  {
+    "kind": "tx",
     "chain": "bsc-testnet",
     "ref": "0x3365a228c74c072e0eef89e4ede34a30353bc8e10b561bb3c9b5a2bbbdec2538",
     "what": "100%-Nym deploy DeadropEnvelope (0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21) on BSC Testnet (97) via isolated Broadcast exit #2894 (185.100.86.106, AdGuard 94.140.14.140, data-seed-prebsc-1-s1.bnbchain.org)",
@@ -78,6 +85,13 @@
   },
   {
     "kind": "route",
+    "chain": "bsc-mainnet",
+    "ref": "evidence/mainnet-proof.json",
+    "what": "100%-Nym BSC Mainnet (Chain 56) 5-dimension dual-context self-transfer proof artifact: Read AU #2578 (Quad9 + PublicNode) vs Broadcast NL #3278 (AdGuard + BNB Official), block 141472498, 2048B pad, 898 ms Poisson delay, 0 clearnet bypasses",
+    "at": "2026-12-25T20:28:19Z"
+  },
+  {
+    "kind": "route",
     "chain": "bsc-testnet + opbnb-testnet",
     "ref": "packages/nym-transport/results/live-dual-chain-deploy.json",
     "what": "100%-Nym dual-chain deployment proof: 0 orchestrator clearnet RPCs, 3 distinct exits (#2950 CA / #2894 FI / #37 NL), distinct RPC & DoH operators, saved salt & canonical preimage for commitment recomputation",
@@ -91,10 +105,24 @@
     "at": "2026-12-23T15:43:25Z"
   },
   {
+    "kind": "route",
+    "chain": "bsc-testnet",
+    "ref": "evidence/deadrop-wrap-viem.json",
+    "what": "Zero-code-change deadrop wrap live proof on unmodified viem agent (0 Deadrop imports): routed over 2 disjoint Nym exits (#2702 SK & #2457 KH), block #151450679, 2048B padded, planted clearnet fetch('https://example.com') blocked fail-closed",
+    "at": "2026-12-30T07:08:53Z"
+  },
+  {
+    "kind": "route",
+    "chain": "bsc-testnet",
+    "ref": "evidence/official-bnb-mcp-over-nym.json",
+    "what": "Unmodified upstream official @bnb-chain/mcp@1.6.2 (49 tools) wrapped over live Deadrop Nym proxy via register.ts: get_latest_block (#151452175), get_transaction (BEP-736 tx), and is_contract (DeadropPQAttestor via isolated eth_getCode lane) routed over 2 disjoint Nym exits (#1785 & #2941) with 2048B padding and 0 clearnet bypasses",
+    "at": "2026-12-30T07:20:13Z"
+  },
+  {
     "kind": "audit",
     "chain": "bsc-testnet + bsc-mainnet-readonly",
     "ref": "packages/nym-transport/results/routing-report-live.json",
-    "what": "Live 4-part Routing Report measurements: installed SDK versions (3.1.2/0.3.7/0.3.7), live direct vs mixnet echo IP comparison, 4 real workflows Direct vs Nym, positive control PASS with real baselineHosts, and negative-live remote CAUGHT_FAIL",
+    "what": "Live 4-part Routing Report measurements: installed SDK versions (3.1.2/0.3.7/0.3.7), live direct vs mixnet echo IP comparison, real workflows Direct vs Nym, positive control PASS with real baselineHosts, and negative-live remote CAUGHT_FAIL",
     "at": "2026-12-19T15:00:19Z"
   },
   {
@@ -114,45 +142,51 @@
   {
     "kind": "audit",
     "ref": "docs/ROUTING-REPORT.md",
-    "what": "Complete 4-part Nym Routing Report Checklist with peer-reviewed citations (ACM CCS 2025 arXiv:2508.21440 TRAP & NDSS 2020 DoH fingerprinting), live BEP-736 0x71 proof, 4 real workflows, and 5 official limits",
-    "at": "2026-12-23T15:45:00Z"
+    "what": "Complete 4-part Nym Routing Report Checklist with peer-reviewed citations (PoPETs 2026 10.56553/popets-2026-0055, Outfox WPES 2025 arXiv:2412.19937, ACM CCS 2025 TRAP arXiv:2508.21440, NDSS 2020 DoH), BSC Mainnet 56 proof, 17x4 blackhole recovery, 2048B padding stats, and 5 official limits",
+    "at": "2026-12-30T07:17:00Z"
   },
   {
     "kind": "audit",
     "ref": "docs/JUDGING-MAP.md",
-    "what": "Nym track judging map linking 30% Coverage / 25% Routing Report / 25% E2E BNB Execution / 20% BNB Stack Fit criteria to source files, live contracts, proxy, MCP, airlock, and BEP-736 outputs",
-    "at": "2026-12-23T15:45:00Z"
+    "what": "Nym track judging map linking 30% Coverage / 25% Routing Report / 25% E2E BNB Execution / 20% BNB Stack Fit criteria to source files, 9 live txs incl. BSC Mainnet 56, 17x4 airlock, deadrop wrap, official @bnb-chain/mcp, and verify-submission.mjs",
+    "at": "2026-12-30T07:17:00Z"
+  },
+  {
+    "kind": "audit",
+    "ref": "docs/UPSTREAM-NYM-CONTRIBUTIONS.md",
+    "what": "Reproducible upstream nymtech/nym technical contribution drafts: #7548 throwaway /tunnel-frame reload-free exit hot-swap workaround + new Node 24 disconnectMixTunnel() wasmtimer & Quad9 9.9.9.9 NXDOMAIN issue reproduction",
+    "at": "2026-12-30T07:17:00Z"
   },
   {
     "kind": "audit",
     "ref": "docker/airlock/docker-compose.airlock.yml",
-    "what": "Optional Tier-3 OS-level container airlock (internal: true no-default-route bridge + network_mode: none offline signer + 10-vector verify-escape.sh + tcpdump audit recipe)",
-    "at": "2026-12-23T15:45:00Z"
+    "what": "Optional Tier-3 OS-level container airlock (internal: true no-default-route bridge + network_mode: none offline signer + 17x4 run-escape-matrix.sh + iptables DROP :9001 blackhole recovery + tcpdump audit)",
+    "at": "2026-12-30T07:17:00Z"
   },
   {
     "kind": "audit",
     "chain": "docker-airlock-tcpdump",
     "ref": "evidence/airlock-escape-audit.json",
-    "what": "Live OS-level container airlock & dual-namespace tcpdump 4.99.5 packet capture: 11/11 agent escape PASS (117 pkts, 0 clearnet IPv4/IPv6), 11/11 offline-signer PASS, live BSC 97 block #150385223 over Nym, and 10,515 exit pkts strictly to Nym gateway :9001 (4,758 pkts) + validator.nymtech.net:443 (346 pkts), 0 non-Nym clearnet packets",
-    "at": "2026-12-24T17:42:07Z"
+    "what": "Live 17-vector x 4-tier OS container airlock & dual-namespace tcpdump 4.99.5 capture: Plain 16/17 leaked (77 ext pkts) -> Node Guard 8/17 leaked (37 ext pkts) -> Deadrop Airlock 0/17 leaked (111 internal + 33 blackout pkts, 0 clearnet IPv4/IPv6) -> Offline Signer 0/17; Vector 17 iptables DROP :9001 blackhole auto-rotated #2936 KR -> #2638 DE in 113s (0 clearnet pkts, recovered block #151451476); live BSC 97 block #151451201; exit capture 12,801 pkts strictly :9001 (5,502) + validator.nymtech.net:443 (437), 0 non-Nym clearnet packets",
+    "at": "2026-12-30T07:14:32Z"
   },
   {
     "kind": "test",
     "ref": "packages/nym-transport/test/privacy-hardening.test.ts",
-    "what": "@deadrop/nym-transport unit suite (72 tests across 8 files, incl. 2048B fixed-size padding, epoch-pinned pure-EOA k-anonymous decoy ring, Single-Account vs Cross-Account Multicall3 strict guard, opBNB Mainnet 204 RO + BEP-20 portfolio reads, ethers v6, and dual-RPC split)",
-    "at": "2026-12-24T17:43:00Z"
+    "what": "@deadrop/nym-transport unit suite (75 tests across 9 files, incl. eth_getCode/getStorageAt/getProof account partitioning, disjoint Read vs Broadcast fallback RPCs, fail-closed missing-node-id, Single-Account Multicall3, PancakeSwap V2 quote, register.ts wrap hook, and ethers v6)",
+    "at": "2026-12-30T07:05:08Z"
   },
   {
     "kind": "test",
     "ref": "apps/cli/test/proxy.test.ts",
-    "what": "@deadrop/cli suite (8 tests across 2 files, incl. deadrop proxy Read/Broadcast split, per-account Read lanes, --strict Single-Account Multicall3 allow vs Cross-Account Multicall3 block, opBNB Mainnet 204 RO, k-anon decoy ring, and 2048B padding)",
-    "at": "2026-12-24T17:43:00Z"
+    "what": "@deadrop/cli suite (13 tests across 2 files, incl. 4 P0 isolation counter-example tests: concurrent startup exit race rotation, directory/nodeId failure fail-closed, eth_getCode/getStorageAt/getProof lane partitioning, pre-dispatch txHash receipt pinning after broadcast timeout, plus opt-in --allow-mainnet-broadcast and deadrop wrap CLI parsing)",
+    "at": "2026-12-30T07:05:08Z"
   },
   {
     "kind": "test",
     "ref": "apps/mcp/test/mcp.test.ts",
     "what": "@deadrop/mcp zero-key dual-channel isolated MCP server suite (5 tests covering MCP handshake, 5 tools, opBNB Mainnet 204 RO, Single-Account vs Cross-Account Multicall3, zero-key privateKey refusal, and 5-dimension isolation verification)",
-    "at": "2026-12-24T17:43:00Z"
+    "at": "2026-12-30T07:05:08Z"
   },
   {
     "kind": "test",
@@ -163,7 +197,7 @@
   {
     "kind": "test",
     "ref": "apps/web/test/zero-external.test.ts",
-    "what": "Web static dist audit verifying strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 legacy UI or local-path remnants, and Cloudflare Pages <25 MiB chunk cap",
-    "at": "2026-12-23T15:45:00Z"
+    "what": "Web static dist & UI suite (8 tests across 3 files verifying v6 hero 3-column split, 1-RTT Multicall3, 9 Live Txs, 9-vector guard, strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 remnants, and Cloudflare Pages <25 MiB cap)",
+    "at": "2026-12-30T07:17:00Z"
   }
 ]

@@ -41,9 +41,11 @@ export type { NymProviderOptions } from './provider.ts';
 export {
   BNB_STACK_TOKENS,
   BNB_COMMON_SPENDERS,
+  PANCAKESWAP_V2_ROUTER_BSC,
   encodeSingleAccountMulticall3Portfolio,
   decodeSingleAccountMulticall3Portfolio,
   readAccountPortfolioOverNym,
+  readPancakeV2BnbUsdtQuoteOverNym,
 } from './bnb-stack.ts';
 export type {
   Bep20TokenInfo,
@@ -52,6 +54,7 @@ export type {
   TokenBalanceEntry,
   TokenAllowanceEntry,
   AccountPortfolioResult,
+  PancakeQuoteResult,
 } from './bnb-stack.ts';
 export {
   DEFAULT_PAD_BYTES,

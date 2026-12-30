@@ -9,8 +9,8 @@ export class EgressRefused extends Error {
 }
 
 export class ExitIsolationViolation extends EgressRefused {
-  readonly reasonKind: 'same-ip' | 'same-subnet24' | 'same-node-id';
-  constructor(reasonKind: 'same-ip' | 'same-subnet24' | 'same-node-id', detail: string) {
+  readonly reasonKind: 'same-ip' | 'same-subnet24' | 'same-node-id' | 'missing-node-id';
+  constructor(reasonKind: 'same-ip' | 'same-subnet24' | 'same-node-id' | 'missing-node-id', detail: string) {
     super('exit-isolation', `${reasonKind}: ${detail}`);
     this.name = 'ExitIsolationViolation';
     this.reasonKind = reasonKind;

@@ -1,5 +1,6 @@
 import './lib/buffer-polyfill.ts';
 import {
+  CHAIN_BSC,
   MemoryRouteLog,
   assertExitIsolated,
   attributeExitNode,
@@ -10,6 +11,8 @@ import {
   defaultRpcUrlsForRole,
   extractVerifiedEntryGateways,
   installBrowserGuard,
+  readAccountPortfolioOverNym,
+  readPancakeV2BnbUsdtQuoteOverNym,
   selectAlternativeIpr,
   waitBroadcastDelay,
   type ContextRole,
@@ -22,6 +25,19 @@ interface ReadFrameCmd {
   requestId: string;
   chainId: number;
   address: string;
+  excludeExitIps?: string[];
+  excludeNodeIds?: number[];
+}
+
+interface PortfolioFrameCmd {
+  type: 'deadrop:portfolio-check';
+  requestId: string;
+  chainId: number;
+  address: string;
+  includeAllowances?: boolean;
+  includePancakeQuote?: boolean;
+  excludeExitIps?: string[];
+  excludeNodeIds?: number[];
 }
 
 interface BroadcastFrameCmd {
@@ -40,7 +56,7 @@ interface LiveAuditFrameCmd {
   excludeNodeIds?: number[];
 }
 
-type FrameCmd = ReadFrameCmd | BroadcastFrameCmd | LiveAuditFrameCmd;
+type FrameCmd = ReadFrameCmd | PortfolioFrameCmd | BroadcastFrameCmd | LiveAuditFrameCmd;
 
 interface ChainProbeEntry {
   chainId: number;
@@ -311,13 +327,112 @@ window.addEventListener('message', async (ev: MessageEvent) => {
     return;
   }
 
+  if (msg.type === 'deadrop:portfolio-check') {
+    const emitProgress = (step: string) =>
+      reply({ type: 'deadrop:frame-progress', requestId: msg.requestId, step });
+
+    const routeLog = new MemoryRouteLog();
+    guard.open();
+    emitProgress('1/3 Booting isolated /tunnel-frame Nym WASM tunnel (Quad9 9.9.9.10)…');
+    const nodes = await fetchAndPinDirectory();
+    const excludeIps = msg.excludeExitIps ?? [];
+    const excludeNodeIds = msg.excludeNodeIds ?? [];
+    const preferredIpr =
+      excludeIps.length > 0 || excludeNodeIds.length > 0
+        ? selectAlternativeIpr(nodes, { ips: excludeIps, nodeIds: excludeNodeIds })?.iprAddress
+        : undefined;
+
+    const ctx = createTunnelContext({
+      role: 'readonly',
+      preferredIpr,
+      routeLog,
+      egress: createEgressPolicy({ mode: 'dapp', role: 'readonly' }),
+      backend: createNymBackend(),
+    });
+    try {
+      const t0 = performance.now();
+      await ctx.ready();
+      guard.seal();
+      const setupMs = Math.round(performance.now() - t0);
+      emitProgress('2/3 Resolving Nym exit & executing 1-RTT Single-Account Multicall3 over Nym…');
+      const ip = await withTimeout(ctx.exitIp(), 20_000, 'exitIp');
+      const exit = attributeExitNode(ip, nodes);
+
+      const prov = createNymProvider({
+        chainId: msg.chainId,
+        context: ctx,
+        perEndpointTimeoutMs: 12_000,
+        perEndpointRetries: 0,
+      });
+      const tRead = performance.now();
+      const portfolio = await withTimeout(
+        readAccountPortfolioOverNym(prov, {
+          chainId: msg.chainId,
+          account: msg.address as `0x${string}`,
+          includeAllowances: msg.includeAllowances !== false,
+        }),
+        25_000,
+        'Multicall3 portfolio',
+      );
+      const portfolioMs = Math.round(performance.now() - tRead);
+
+      let pancakeQuote = undefined;
+      if (msg.includePancakeQuote !== false && msg.chainId === CHAIN_BSC) {
+        try {
+          pancakeQuote = await withTimeout(readPancakeV2BnbUsdtQuoteOverNym(prov), 12_000, 'PancakeSwap V2 quote');
+        } catch {
+          // Non-fatal quote timeout
+        }
+      }
+
+      emitProgress('3/3 Closing ephemeral WASM tunnel & verifying IndexedDB wipe…');
+      await ctx.close(true);
+      const indexedDbWiped = await verifyIdbWiped(ctx.clientId);
+      reply({
+        type: 'deadrop:frame-result',
+        requestId: msg.requestId,
+        ok: true,
+        role: 'readonly',
+        clientId: ctx.clientId,
+        privacyConfig: ctx.privacyConfig,
+        rpcOperator: new URL(defaultRpcUrlsForRole(msg.chainId, 'readonly')[0]!).hostname,
+        verifiedGatewayCount: extractVerifiedEntryGateways(nodes).length,
+        setupMs,
+        portfolioMs,
+        exit,
+        portfolio,
+        pancakeQuote,
+        routeEntries: routeLog.entries.length,
+        indexedDbWiped,
+      });
+    } catch (err) {
+      await ctx.close(true).catch(() => {});
+      guard.seal();
+      reply({
+        type: 'deadrop:frame-result',
+        requestId: msg.requestId,
+        ok: false,
+        role: 'readonly',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
   if (msg.type === 'deadrop:read-account') {
     const routeLog = new MemoryRouteLog();
     guard.open();
     const nodes = await fetchAndPinDirectory();
+    const excludeIps = msg.excludeExitIps ?? [];
+    const excludeNodeIds = msg.excludeNodeIds ?? [];
+    const preferredIpr =
+      excludeIps.length > 0 || excludeNodeIds.length > 0
+        ? selectAlternativeIpr(nodes, { ips: excludeIps, nodeIds: excludeNodeIds })?.iprAddress
+        : undefined;
 
     const ctx = createTunnelContext({
       role: 'read',
+      preferredIpr,
       routeLog,
       egress: createEgressPolicy({ mode: 'dapp', role: 'read' }),
       backend: createNymBackend(),
@@ -327,7 +442,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
       await ctx.ready();
       guard.seal();
       const setupMs = Math.round(performance.now() - t0);
-      const ip = await ctx.exitIp();
+      const ip = await withTimeout(ctx.exitIp(), 20_000, 'exitIp');
       const exit = attributeExitNode(ip, nodes);
       const prov = createNymProvider({ chainId: msg.chainId, context: ctx, perEndpointTimeoutMs: 12_000, perEndpointRetries: 0 });
       const [balanceHex, nonceHex, gasPriceHex, blockHex] = (await Promise.all([
@@ -346,6 +461,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
         clientId: ctx.clientId,
         privacyConfig: ctx.privacyConfig,
         rpcOperator: new URL(defaultRpcUrlsForRole(msg.chainId, 'read')[0]!).hostname,
+        verifiedGatewayCount: extractVerifiedEntryGateways(nodes).length,
         setupMs,
         exit,
         balanceWei: BigInt(balanceHex).toString(),

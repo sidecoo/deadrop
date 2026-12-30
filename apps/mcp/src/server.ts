@@ -48,14 +48,14 @@ export const DEADROP_MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'deadrop_read_balance',
     description:
-      'Reads native BNB/tBNB balance and optional nonce strictly through an account-isolated Read Nym context (Quad9 9.9.9.10 + Read RPC operator + secret-salted epoch-pinned decoy ring & 2048B padding). Never shares a tunnel with Broadcast.',
+      'Reads native BNB/tBNB balance and optional nonce strictly through an account-isolated Read Nym context (Quad9 9.9.9.10 + Read RPC operator + 2048B padding; optional experimental decoy ring via kAnon). Never shares a tunnel with Broadcast.',
     inputSchema: {
       type: 'object',
       properties: {
         address: { type: 'string', description: '0x-prefixed 20-byte EVM address to query' },
         chainId: { type: 'number', enum: [97, 5611, 56, 204], default: 97 },
         includeNonce: { type: 'boolean', default: false },
-        kAnon: { type: 'number', minimum: 0, maximum: 32, default: 8 },
+        kAnon: { type: 'number', minimum: 0, maximum: 32, default: 0 },
       },
       required: ['address'],
       additionalProperties: false,
@@ -274,7 +274,7 @@ export class DeadropMcpServer {
         return formatToolResult({ ok: false, error: `Unsupported read chainId: ${chainId}` }, true);
       }
       const includeNonce = Boolean(rawArgs.includeNonce ?? false);
-      const kAnon = rawArgs.kAnon !== undefined ? Number(rawArgs.kAnon) : 8;
+      const kAnon = rawArgs.kAnon !== undefined ? Number(rawArgs.kAnon) : 0;
       if (!Number.isInteger(kAnon) || (kAnon !== 0 && (kAnon < 2 || kAnon > 32))) {
         this.#counts.blockedCalls += 1;
         return formatToolResult({ ok: false, error: `Invalid kAnon value: ${kAnon}` }, true);

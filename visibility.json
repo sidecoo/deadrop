@@ -1,7 +1,7 @@
 {
-  "version": 3,
+  "version": 4,
   "project": "deadrop",
-  "notes": "Network-layer selective visibility matrix for Deadrop dual-context Nym mixnet transport on BNB Smart Chain (97/56) and opBNB (5611). Read and Broadcast contexts use distinct Nym exit nodes (/24 + node_id), distinct non-Cloudflare DoH operators (9.9.9.10 vs 94.140.14.140), and distinct BNB RPC operators (PublicNode vs BNB Chain Official).",
+  "notes": "Network-layer selective visibility matrix for Deadrop per-account & dual-context Nym mixnet transport across BSC Mainnet (56), BSC Testnet (97), opBNB Mainnet (204 RO), and opBNB Testnet (5611). Separate wallet accounts get distinct Nym exits (/24 + verified node_id); Read and Broadcast contexts additionally use distinct non-Cloudflare DoH operators (9.9.9.10 vs 94.140.14.140) and disjoint BNB RPC operators (both primary and fallbacks). Inner HTTPS/TLS encrypts JSON-RPC payloads from Nym exit nodes.",
   "actors": [
     "public",
     "rpc_read",
@@ -15,24 +15,34 @@
   ],
   "facts": [
     {
-      "fact": "User origin IP address (direct echo masked /16 + salted SHA-256)",
+      "fact": "User origin IP address (direct echo masked /16 + salted SHA-256 in audit scripts only)",
       "visible_to": ["nym_bootstrap", "app_origin"],
-      "how": "Observed only by the static web origin (zero external CDNs/fonts) and Nym bootstrap endpoints (validator.nymtech.net + entry gateway WSS on port 9001). Hidden from all BNB RPCs, DoH resolvers, and Nym IPR exit nodes via 3-hop Sphinx encryption."
+      "how": "Observed only by the static web origin (zero external CDNs/fonts) and Nym bootstrap endpoints (validator.nymtech.net + entry gateway WSS on port 9001). Hidden from all BNB RPCs, DoH resolvers, and Nym IPR exit nodes via 3-hop Sphinx encryption. Post-app audit scripts separately contact api.ipify.org strictly in Phase 3 (baseline) after the app phase ends."
     },
     {
-      "fact": "Account balance / nonce / gas / state reads (Read Context)",
-      "visible_to": ["rpc_read", "nym_exit_read"],
-      "how": "Routed exclusively through Context A (Read) over Nym mixnet using Quad9 Unfiltered (9.9.9.10) DoH and Read-side RPC operator (PublicNode on chain 97; BNB Chain Official on chain 5611). Broadcast RPC operator never sees these reads."
+      "fact": "Account balance / nonce / code / storage / proof / Multicall3 reads (Read Context)",
+      "visible_to": ["rpc_read"],
+      "how": "Routed exclusively through per-account Read Context lanes over Nym mixnet using Quad9 Unfiltered (9.9.9.10) DoH and Read-side RPC operators (disjoint from Broadcast). Inner TLS (forceTls: true) hides plaintext RPC payloads from nym_exit_read, which observes only destination RPC IP, timing, and padded 2048B traffic patterns. Broadcast RPC never sees these reads."
     },
     {
-      "fact": "Signed transaction broadcast & receipt poll (Broadcast Context)",
-      "visible_to": ["public", "rpc_broadcast", "nym_exit_broadcast"],
-      "how": "Signed offline and broadcast (plus receipt polling) exclusively through Context B (Broadcast) over Nym mixnet using AdGuard Unfiltered (94.140.14.140) DoH and Broadcast-side RPC operator (BNB Chain Official on chain 97; PublicNode on chain 5611) after a bounded Poisson delay. Zero clearnet RPCs."
+      "fact": "Multi-wallet linkage (Account A vs Account B arriving at the same RPC)",
+      "visible_to": [],
+      "how": "Broken at the network layer: Account A and Account B receive distinct isolated Nym exits (disjoint IP, /24 subnet, and verified validator node_id, re-checked atomically at startup) across eth_getBalance, eth_getTransactionCount, eth_getCode, eth_getStorageAt, eth_getProof, eth_call, and eth_estimateGas. Residual scope: on-chain transfers between A and B remain publicly linkable on BNB Chain."
+    },
+    {
+      "fact": "Signed transaction broadcast (Broadcast Context)",
+      "visible_to": ["public", "rpc_broadcast"],
+      "how": "Signed offline and broadcast exclusively through sender-isolated Broadcast Context lanes over Nym mixnet using AdGuard Unfiltered (94.140.14.140) DoH and Broadcast-side RPC operators (disjoint from Read) after a bounded Poisson delay. Inner TLS hides plaintext tx bytes from nym_exit_broadcast until broadcast; once mined, the tx is public on BNB Chain."
+    },
+    {
+      "fact": "Post-broadcast receipt polling (eth_getTransactionReceipt / eth_getTransactionByHash)",
+      "visible_to": ["rpc_broadcast"],
+      "how": "TxHash is pre-computed locally via keccak256(rawTx) BEFORE dispatch and pinned to the sender's Broadcast lane, ensuring receipt polls stay on the Broadcast RPC/exit even if eth_sendRawTransaction times out. Read RPC never sees the receipt poll."
     },
     {
       "fact": "Network identity link between Read session and Broadcast session",
       "visible_to": [],
-      "how": "Broken across five network dimensions: distinct OS process / browser iframe, distinct /24 exit subnet & Nym node_id (enforced by assertExitIsolated), distinct DoH operators (Quad9 9.9.9.10 vs AdGuard 94.140.14.140), distinct RPC operators, and bounded Poisson delay reducing exact timing correlation. Honest application-layer note: on-chain EOA addresses remain public once broadcast, and colluding RPC operators could still correlate the same public address by payload."
+      "how": "Not directly visible to any single honest actor across five network dimensions: distinct OS process / browser /tunnel-frame iframe, distinct /24 exit subnet & verified node_id (fail-closed if missing), distinct DoH operators (9.9.9.10 vs 94.140.14.140), disjoint RPC operators (primary + fallbacks), and bounded Poisson delay. Honest residual note: colluding Read + Broadcast RPC operators (or public on-chain EOA matching) can still link the same public address at the application layer, and a global passive adversary controlling both entry and exit nodes remains out of scope."
     },
     {
       "fact": "DNS resolution of Read RPC hostnames",
@@ -46,18 +56,18 @@
     },
     {
       "fact": "WebSocket block subscription (newHeads)",
-      "visible_to": ["rpc_read", "nym_exit_read"],
-      "how": "Carried over @nymproject/mix-websocket (MixWebSocket) inside the Read tunnel; direct clearnet wss://:443 WebSockets are blocked by CSP (wss://*:9001) and the 7-vector browser guard."
+      "visible_to": ["rpc_read"],
+      "how": "Carried over @nymproject/mix-websocket (MixWebSocket) with TLS inside the Read tunnel; direct clearnet wss://:443 WebSockets are blocked by CSP (wss://*:9001) and the 9-vector browser guard (incl. SharedWorker & Trojan :9001 pinning)."
     },
     {
-      "fact": "On-chain DeadropEnvelope attestation & dispatch events",
+      "fact": "On-chain DeadropEnvelope & DeadropPQAttestor commitments (9 live txs incl. BSC Mainnet 56)",
       "visible_to": ["public"],
-      "how": "Public timestamp commitment anchor on BSC Testnet (97) and opBNB Testnet (5611). Stores only salted keccak256 commitments (readExitCommit, broadcastExitCommit) and reproducible reportHash — never plaintext client IPs or plaintext exit node_ids."
+      "how": "Public commitment anchors on BSC Testnet (97 · Hooke BEP-736 0x71) and opBNB Testnet (5611), plus live BSC Mainnet (56) dual-context self-transfer proof (0x28c366...db90). Contracts store only salted keccak256 commitments and reportHash — never plaintext client IPs or plaintext exit node_ids."
     },
     {
       "fact": "Private signing keys",
       "visible_to": [],
-      "how": "Kept strictly in local offline RAM/signer; never transmitted over RPC or any network transport."
+      "how": "Kept strictly in local offline RAM/wallet; never transmitted over RPC or accepted by @deadrop/nym-transport, deadrop proxy, or @deadrop/mcp."
     }
   ]
 }

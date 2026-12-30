@@ -32,9 +32,11 @@ services:
         "${DEADROP_CHAIN_ID:-97}",
         "--strict",
         "--k-anon",
-        "${DEADROP_K_ANON:-8}",
+        "${DEADROP_K_ANON:-0}",
         "--pad-bytes",
         "${DEADROP_PAD_BYTES:-2048}",
+        "--keepalive-ms",
+        "${DEADROP_KEEPALIVE_MS:-40000}",
         "--allow-lan"
       ]
     networks:

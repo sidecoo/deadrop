@@ -258,3 +258,52 @@ export async function readAccountPortfolioOverNym(
     plan,
   });
 }
+
+/** Canonical PancakeSwap V2 Router on BSC Mainnet (56) for read-only quote verification over Nym. */
+export const PANCAKESWAP_V2_ROUTER_BSC = '0x10ED43C718714eb63d5aA57B78B54704E256024E' as const;
+
+const PANCAKE_V2_QUOTE_ABI = parseAbi([
+  'function getAmountsOut(uint256 amountIn, address[] path) view returns (uint256[] amounts)',
+]);
+
+export interface PancakeQuoteResult {
+  chainId: number;
+  router: `0x${string}`;
+  amountInWbnb: string;
+  amountOutUsdt: string;
+  rawAmountOut: string;
+}
+
+/**
+ * Reads a live read-only PancakeSwap V2 `getAmountsOut(1 WBNB -> USDT)` quote on BSC Mainnet (56)
+ * strictly through a Nym EIP-1193 provider (zero keys, zero swaps, pure eth_call).
+ */
+export async function readPancakeV2BnbUsdtQuoteOverNym(
+  provider: EIP1193Provider,
+  amountInWei: bigint = 1_000_000_000_000_000_000n,
+): Promise<PancakeQuoteResult> {
+  const wbnb = BNB_STACK_TOKENS[CHAIN_BSC]![0]!.address;
+  const usdt = BNB_STACK_TOKENS[CHAIN_BSC]![1]!.address;
+  const data = encodeFunctionData({
+    abi: PANCAKE_V2_QUOTE_ABI,
+    functionName: 'getAmountsOut',
+    args: [amountInWei, [wbnb, usdt]],
+  });
+  const raw = (await provider.request({
+    method: 'eth_call',
+    params: [{ to: PANCAKESWAP_V2_ROUTER_BSC, data }, 'latest'],
+  } as never)) as `0x${string}`;
+  const amounts = decodeFunctionResult({
+    abi: PANCAKE_V2_QUOTE_ABI,
+    functionName: 'getAmountsOut',
+    data: raw,
+  }) as readonly bigint[];
+  const out = amounts[1] ?? 0n;
+  return {
+    chainId: CHAIN_BSC,
+    router: PANCAKESWAP_V2_ROUTER_BSC,
+    amountInWbnb: formatUnits(amountInWei, 18),
+    amountOutUsdt: Number(formatUnits(out, 18)).toFixed(2),
+    rawAmountOut: out.toString(),
+  };
+}

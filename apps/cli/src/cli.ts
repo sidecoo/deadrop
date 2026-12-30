@@ -31,7 +31,7 @@ import {
 import { DEFAULT_KEEPALIVE_MS, startDeadropProxy } from './proxy.ts';
 
 export interface ParsedCliArgs {
-  command: 'probe' | 'dual-check' | 'verify-bypass' | 'benchmark' | 'send' | 'proxy' | 'mainnet-proof' | 'help';
+  command: 'probe' | 'dual-check' | 'verify-bypass' | 'benchmark' | 'send' | 'proxy' | 'wrap' | 'mainnet-proof' | 'help';
   role: ContextRole;
   chainId: number;
   preferredIpr?: string;
@@ -52,19 +52,24 @@ export interface ParsedCliArgs {
   padBytes: number;
   keepaliveMs: number;
   allowLan: boolean;
+  allowMainnetBroadcast: boolean;
   yes: boolean;
   maxGasGwei: number;
+  wrapCommand?: string[];
 }
 
 export function parseCliArgs(argv: string[]): ParsedCliArgs {
-  const cmd = (argv[0] ?? 'help') as ParsedCliArgs['command'];
+  const dashDashIdx = argv.indexOf('--');
+  const flagArgs = dashDashIdx >= 0 ? argv.slice(0, dashDashIdx) : argv;
+  const wrapCommand = dashDashIdx >= 0 ? argv.slice(dashDashIdx + 1) : undefined;
+  const cmd = (flagArgs[0] ?? 'help') as ParsedCliArgs['command'];
   const get = (flag: string): string | undefined => {
-    const i = argv.indexOf(flag);
-    return i >= 0 ? argv[i + 1] : undefined;
+    const i = flagArgs.indexOf(flag);
+    return i >= 0 ? flagArgs[i + 1] : undefined;
   };
   const roleRaw = get('--role') ?? 'read';
   const role: ContextRole = roleRaw === 'broadcast' || roleRaw === 'readonly' ? roleRaw : 'read';
-  const strict = argv.includes('--no-strict') ? false : true;
+  const strict = flagArgs.includes('--no-strict') ? false : true;
   const parseNonNegInt = (raw: string | undefined, fallback: number, flag: string): number => {
     if (raw === undefined) return fallback;
     const n = Number(raw);
@@ -72,29 +77,31 @@ export function parseCliArgs(argv: string[]): ParsedCliArgs {
     return n;
   };
   return {
-    command: ['probe', 'dual-check', 'verify-bypass', 'benchmark', 'send', 'proxy', 'mainnet-proof', 'help'].includes(cmd) ? cmd : 'help',
+    command: ['probe', 'dual-check', 'verify-bypass', 'benchmark', 'send', 'proxy', 'wrap', 'mainnet-proof', 'help'].includes(cmd) ? cmd : 'help',
     role,
     chainId: parseNonNegInt(get('--chain'), cmd === 'mainnet-proof' ? 56 : role === 'broadcast' ? 5611 : 97, '--chain'),
     preferredIpr: get('--preferred-ipr'),
     outPath: get('--out'),
     runs: Math.max(1, parseNonNegInt(get('--runs'), 20, '--runs')),
     maxRetries: Math.max(1, parseNonNegInt(get('--retries'), 3, '--retries')),
-    negativeControl: argv.includes('--negative'),
-    negativeLive: argv.includes('--negative-live'),
-    includeWs: !argv.includes('--no-ws'),
-    skipBaseline: argv.includes('--skip-baseline'),
+    negativeControl: flagArgs.includes('--negative'),
+    negativeLive: flagArgs.includes('--negative-live'),
+    includeWs: !flagArgs.includes('--no-ws'),
+    skipBaseline: flagArgs.includes('--skip-baseline'),
     to: get('--to'),
     valueBnb: get('--value'),
     keyEnv: get('--key-env') ?? (cmd === 'mainnet-proof' ? 'DEADROP_MAINNET_PK' : 'DEADROP_TESTNET_PK'),
     proxyHost: get('--host') ?? '127.0.0.1',
-    proxyPort: parseNonNegInt(get('--port'), 8545, '--port'),
+    proxyPort: parseNonNegInt(get('--port'), cmd === 'wrap' ? 0 : 8545, '--port'),
     strict,
-    kAnon: parseNonNegInt(get('--k-anon'), 8, '--k-anon'),
+    kAnon: parseNonNegInt(get('--k-anon'), 0, '--k-anon'),
     padBytes: parseNonNegInt(get('--pad-bytes'), 2048, '--pad-bytes'),
     keepaliveMs: parseNonNegInt(get('--keepalive-ms'), DEFAULT_KEEPALIVE_MS, '--keepalive-ms'),
-    allowLan: argv.includes('--allow-lan'),
-    yes: argv.includes('--yes'),
+    allowLan: flagArgs.includes('--allow-lan'),
+    allowMainnetBroadcast: flagArgs.includes('--allow-mainnet-broadcast'),
+    yes: flagArgs.includes('--yes'),
     maxGasGwei: Number(get('--max-gas-gwei') ?? '5'),
+    wrapCommand,
   };
 }
 
@@ -415,6 +422,7 @@ async function runVerifyBypass(negative: boolean, negativeLive: boolean, guard?:
         padBytes: 0,
         keepaliveMs: 0,
         allowLan: false,
+        allowMainnetBroadcast: false,
         yes: false,
         maxGasGwei: 5,
       },
@@ -653,8 +661,10 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
         '  send           --chain <97|5611> --to <0xAddr> --value <tBNB> [--key-env DEADROP_TESTNET_PK]',
         '                 Agent one-liner: Read (Nym) -> Offline Sign -> Broadcast + Receipt (isolated Nym exit)',
         '  proxy          [--host 127.0.0.1] [--port 8545] [--chain 97|5611|56|204] [--strict|--no-strict]',
-        '                 [--k-anon 8] [--pad-bytes 2048] [--keepalive-ms 40000] [--allow-lan]',
-        '                 Zero-modification local JSON-RPC proxy (MetaMask / Noir Wallet 2.3.0 / cast)',
+        '                 [--allow-mainnet-broadcast] [--k-anon 0] [--pad-bytes 2048] [--keepalive-ms 40000] [--allow-lan]',
+        '                 Zero-modification local JSON-RPC proxy (MetaMask / Noir Wallet 2.3.0 / Rabby / cast)',
+        '  wrap           [--chain 97|5611|56|204] [--port 0] [--strict] [--allow-mainnet-broadcast] -- <cmd> [args...]',
+        '                 Zero-code-change wrapper: boots isolated dual-context proxy + preloads Node --import hook',
         '  mainnet-proof  [--yes] [--key-env DEADROP_MAINNET_PK] [--max-gas-gwei 5] [--out evidence/mainnet-proof.json]',
         '                 Opt-in BSC Mainnet (56) 0-value self-transfer over dual-context Nym (dry-run without --yes)',
         '  benchmark      [--runs 20] [--out <file>]     Multi-run subprocess reliability & latency benchmark',
@@ -699,6 +709,7 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
       port: args.proxyPort,
       chainId: args.chainId,
       strict: args.strict,
+      allowMainnetBroadcast: args.allowMainnetBroadcast,
       kAnon: args.kAnon,
       padBytes: args.padBytes,
       keepaliveMs: args.keepaliveMs,
@@ -711,6 +722,7 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
           url: running.url,
           chainId: running.chainId,
           strict: running.strict,
+          allowMainnetBroadcast: running.allowMainnetBroadcast,
           kAnon: running.kAnon,
           padBytes: running.padBytes,
         },
@@ -726,6 +738,69 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
       process.once('SIGTERM', stop);
     });
     return 0;
+  }
+
+  if (args.command === 'wrap') {
+    if (!args.wrapCommand || args.wrapCommand.length === 0) {
+      console.error('Error: `deadrop wrap` requires a command after `--`, e.g. `deadrop wrap -- node my-agent.mjs`');
+      return 1;
+    }
+    const running = await startDeadropProxy({
+      host: args.proxyHost,
+      port: args.proxyPort,
+      chainId: args.chainId,
+      strict: args.strict,
+      allowMainnetBroadcast: args.allowMainnetBroadcast,
+      kAnon: args.kAnon,
+      padBytes: args.padBytes,
+      keepaliveMs: args.keepaliveMs,
+      allowLan: false,
+    });
+    const registerUrl = new URL('../../../packages/nym-transport/src/register.ts', import.meta.url).href;
+    const [cmd, ...cmdArgs] = args.wrapCommand;
+    const existingNodeOpts = process.env.NODE_OPTIONS ? `${process.env.NODE_OPTIONS} ` : '';
+    const childEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      DEADROP_PROXY_URL: running.url,
+      DEADROP_CHAIN_ID: String(args.chainId),
+      BSC_RPC_URL: running.url,
+      OPBNB_RPC_URL: running.url,
+      ETH_RPC_URL: running.url,
+      NODE_OPTIONS: `${existingNodeOpts}--import=${registerUrl}`,
+    };
+    try {
+      const exitCode = await new Promise<number>((resolveCode) => {
+        const child = spawn(cmd!, cmdArgs, {
+          stdio: 'inherit',
+          env: childEnv,
+          windowsHide: true,
+        });
+        child.on('error', (err) => {
+          console.error(`[deadrop wrap] failed to spawn "${cmd}":`, err.message);
+          resolveCode(1);
+        });
+        child.on('close', (code) => resolveCode(code ?? 1));
+      });
+      const proxyStats = running.stats();
+      const lanes = running.lanes();
+      console.error(
+        `[deadrop wrap] Routing Summary: ${JSON.stringify({
+          chainId: running.chainId,
+          proxyUrl: running.url,
+          totalRequests: proxyStats.totalRequests,
+          readRequests: proxyStats.readRequests,
+          broadcastRequests: proxyStats.broadcastRequests,
+          blockedRequests: proxyStats.blockedRequests,
+          paddedPayloads: proxyStats.paddedPayloads,
+          activeLanes: lanes.length,
+          readLanes: lanes.filter((l) => l.role === 'read').length,
+          broadcastLanes: lanes.filter((l) => l.role === 'broadcast').length,
+        })}`,
+      );
+      return exitCode;
+    } finally {
+      await running.close();
+    }
   }
 
   if (args.command === 'dual-check') {

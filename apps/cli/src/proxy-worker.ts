@@ -2,6 +2,7 @@
 // Communicates with the parent proxy orchestrator via newline-delimited JSON on stdin/stdout.
 import { createInterface } from 'node:readline';
 import {
+  CHAIN_BSC,
   MemoryRouteLog,
   NodeBypassMonitor,
   assertExitIsolated,
@@ -25,12 +26,14 @@ interface WorkerInit {
   preferredIpr?: string;
   peerExits?: ExitIdentity[];
   broadcastDelayMeanMs?: number;
+  allowMainnetBroadcast?: boolean;
 }
 
 const init = JSON.parse(process.argv[2] ?? '{}') as WorkerInit;
 const role: ContextRole = init.role === 'broadcast' || init.role === 'readonly' ? init.role : 'read';
 const chainId = Number(init.chainId ?? 97);
 const padBytes = Number(init.padBytes ?? 2048);
+const allowMainnetBroadcast = init.allowMainnetBroadcast === true && role === 'broadcast' && chainId === CHAIN_BSC;
 
 const send = (msg: Record<string, unknown>) => {
   process.stdout.write(JSON.stringify(msg) + '\n');
@@ -45,13 +48,24 @@ try {
   const res = await fetch('https://validator.nymtech.net/api/v1/nym-nodes/described', {
     signal: AbortSignal.timeout(20_000),
   });
-  if (res.ok) {
-    const j = (await res.json()) as { data?: NymDescribedNodeRaw[] };
-    nodes = j.data ?? [];
-    guard.syncVerifiedGateways(extractVerifiedEntryGateways(nodes));
+  if (!res.ok) {
+    throw new Error(`Nym validator directory returned HTTP ${res.status}`);
   }
-} catch {
-  // Non-fatal; guard learns entry gateway on setup socket
+  const j = (await res.json()) as { data?: NymDescribedNodeRaw[] };
+  nodes = j.data ?? [];
+  if (nodes.length === 0) {
+    throw new Error('Nym validator directory returned 0 described nodes');
+  }
+  guard.syncVerifiedGateways(extractVerifiedEntryGateways(nodes));
+} catch (err) {
+  // Fail-closed: never start a worker without verified Nym directory node_id attribution
+  monitor.stop();
+  guard.uninstall();
+  send({
+    type: 'fatal',
+    error: `missing-node-id: Nym validator directory unavailable (${String((err as Error)?.message ?? err)}); refusing fail-open worker startup`,
+  });
+  process.exit(1);
 }
 
 const routeLog = new MemoryRouteLog();
@@ -71,11 +85,14 @@ try {
   const setupMs = Date.now() - t0;
   const ip = await ctx.exitIp();
   const exit = attributeExitNode(ip, nodes);
-  if (init.peerExits && init.peerExits.length > 0) {
-    assertExitIsolated(exit, init.peerExits);
-  }
+  // Fail-closed: require verified node_id attribution AND strict IP / /24 / node_id isolation
+  assertExitIsolated(exit, init.peerExits ?? [], { requireNodeId: true });
   const rpcUrl = defaultRpcUrlsForRole(chainId, role)[0] ?? '';
-  const provider = createNymProvider({ chainId, context: ctx });
+  const provider = createNymProvider({
+    chainId,
+    context: ctx,
+    allowMainnetBroadcast,
+  });
 
   send({
     type: 'ready',

@@ -1,6 +1,7 @@
 import visibilityData from '../../../../visibility.json';
 import evidenceData from '../../../../evidence.json';
 import airlockAuditData from '../../../../evidence/airlock-escape-audit.json';
+import mainnetProofData from '../../../../evidence/mainnet-proof.json';
 import type { ExitIdentity } from '../lib/nym-bridge.ts';
 
 export interface VisibilityFact {
@@ -28,6 +29,7 @@ export interface EvidenceEntry {
 export const VISIBILITY = visibilityData as VisibilityMatrix;
 export const EVIDENCE = evidenceData as EvidenceEntry[];
 export const AIRLOCK_AUDIT = airlockAuditData;
+export const MAINNET_PROOF = mainnetProofData;
 
 export const SOURCE_IP_PROOF = {
   redactedClientIp: '203.0.113.7',
@@ -181,10 +183,16 @@ export const LIVE_WORKFLOWS = [
     notes: 'Nym heads [149405167, 149405168] vs direct [149405183, 149405184]',
   },
   {
-    workflow: '5. BSC Mainnet (56) Read-Only Block Query (+ opBNB 204 RO supported)',
+    workflow: '5. BSC Mainnet (56) Read-Only Block Query (+ opBNB 204 RO Single-Account Multicall3)',
     directSummary: '272 / 578 / 581 ms',
     nymSummary: '573 / 914 / 8,614 ms',
     notes: '3 samples each; live block #140277017 verified via Nym (0 keys, 0 funds)',
+  },
+  {
+    workflow: '6. BSC Mainnet (56) 5-Dimension Dual-Context Self-Transfer (0x28c366…db90)',
+    directSummary: '~289 ms RPC baseline',
+    nymSummary: 'Read 15,732 ms (AU #2578) · Broadcast 7,277 ms + Receipt 1,436 ms (NL #3278)',
+    notes: 'Live Chain 56 block #141,472,498 · 0.0000021 BNB fee · 898 ms Poisson delay · 2048B pad · 0 clearnet bypasses',
   },
 ] as const;
 
@@ -298,15 +306,17 @@ export const DEPLOYMENT_PROOF: {
   }>;
 } = {
   deployer: '0x1996DF38B51d2976e6D10Eb0cB92b6C6a6426C45',
-  chains: [97, 5611],
-  totalOnChainTxs: 8,
+  chains: [56, 97, 5611],
+  totalOnChainTxs: 9,
   readDoh: 'Quad9 Unfiltered (9.9.9.10)',
   broadcastDoh: 'AdGuard Unfiltered (94.140.14.140)',
   readRpcOperators: {
+    '56': 'bsc-rpc.publicnode.com',
     '97': 'bsc-testnet-rpc.publicnode.com',
     '5611': 'opbnb-testnet-rpc.bnbchain.org',
   },
   broadcastRpcOperators: {
+    '56': 'bsc-dataseed.bnbchain.org',
     '97': 'data-seed-prebsc-1-s1.bnbchain.org',
     '5611': 'opbnb-testnet-rpc.publicnode.com',
   },
@@ -340,6 +350,17 @@ export const DEPLOYMENT_PROOF: {
     matchedDirectory: true,
   },
   rows: [
+    {
+      chainId: 56,
+      chainLabel: 'BSC Mainnet (56)',
+      action: 'dual-context self-transfer (AU #2578 -> NL #3278)',
+      rpcOperator: 'bsc-dataseed.bnbchain.org',
+      txHash: '0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90',
+      blockNumber: 141472498,
+      gasUsed: '21,000',
+      status: 'Confirmed · 5-Dim Isolated (0.0000021 BNB)',
+      explorerUrl: 'https://bscscan.com/tx/0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90',
+    },
     {
       chainId: 97,
       chainLabel: 'BSC Testnet (97 · Hooke)',
@@ -453,7 +474,12 @@ export const CONSIDERED_NOT_DONE = [
   {
     pattern: 'In-process ESM query-string WASM reloads',
     rationale:
-      '@nymproject/mix-fetch binds to a bare-specifier @nymproject/mix-tunnel singleton and disconnectMixTunnel() can retain long-lived wasmtimer handles in Node. Subprocess-isolated retries (Node) and same-origin /tunnel-frame.html iframes (browser) guarantee clean state and zero leaked timers.',
+      '@nymproject/mix-fetch binds to a bare-specifier @nymproject/mix-tunnel singleton and disconnectMixTunnel() can retain long-lived wasmtimer handles in Node. Subprocess-isolated retries (Node) and same-origin /tunnel-frame iframes (browser) guarantee clean state and zero leaked timers.',
+  },
+  {
+    pattern: 'Experimental decoy rings disabled by default (--k-anon 0)',
+    rationale:
+      'Decoy rings only wrap eth_getBalance and eth_getTransactionCount (other wallet calls like eth_estimateGas or balanceOf still reveal the real address, and proxy restarts re-salt). Deadrop keeps kAnon=0 by default and relies on per-account isolated Nym exits as the primary defense against RPC wallet clustering.',
   },
   {
     pattern: 'Service Worker asset caching (sw.js)',

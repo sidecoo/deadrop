@@ -1,0 +1,116 @@
+{
+  "generatedAt": "2026-12-30T07:20:13.455Z",
+  "packageName": "@bnb-chain/mcp",
+  "packageVersion": "1.6.2",
+  "serverInfo": {
+    "name": "BNBChain MCP Server",
+    "version": "1.0.0"
+  },
+  "wrappingMethod": "deadrop wrap (node --import=packages/nym-transport/src/register.ts -> local dual-context deadrop proxy)",
+  "unmodifiedUpstreamServer": true,
+  "chainId": 97,
+  "totalToolsExposed": 49,
+  "sampleTools": [
+    "register_erc8004_agent",
+    "set_erc8004_agent_uri",
+    "get_erc8004_agent",
+    "get_erc8004_agent_wallet",
+    "get_block_by_hash",
+    "get_block_by_number",
+    "get_latest_block",
+    "is_contract",
+    "read_contract",
+    "write_contract",
+    "get_chain_info",
+    "get_supported_networks",
+    "get_erc20_token_info",
+    "get_native_balance",
+    "get_erc20_balance"
+  ],
+  "callsExecuted": [
+    {
+      "tool": "get_latest_block",
+      "arguments": {
+        "network": "bsc-testnet"
+      },
+      "elapsedMs": 61133,
+      "isError": false,
+      "outputPreview": "{\n  \"number\": \"151452175\",\n  \"hash\": \"0xe357072f33377ff2d6fd5ee51b92d2129f1fff78cd63597f07afa0ca92ba9a37\",\n  \"timestamp\": \"1798615170\",\n  \"gasUsed\": \"0\",\n  \"gasLimit\": \"100783914\",\n  \"transactionCount\": 0,\n  \"transactionHashes\": [],\n  \"hasMoreTransactions\": false\n}"
+    },
+    {
+      "tool": "get_transaction",
+      "arguments": {
+        "network": "bsc-testnet",
+        "txHash": "0xdf0588a34c99b5fae7f81b79d4de0e37d2616c5973280b0282741c16b847d916"
+      },
+      "elapsedMs": 3275,
+      "isError": false,
+      "outputPreview": "{\n  \"type\": \"legacy\",\n  \"chainId\": 97,\n  \"nonce\": 10,\n  \"gasPrice\": \"200000000\",\n  \"gas\": \"850000\",\n  \"to\": \"0x6eea3a2a9922c2fea4e4eb3743cd1baf826346de\",\n  \"value\": \"0\",\n  \"input\": \"0x615601fed1d1f854c571ec6235f207f9f8cc0f2e81effca15a03aac8479213708ec5323b449bf6b5706a2ae5a4ed0ba64ced626125c9e76ec932bff717585b9f0f8d0d56c0d50d6fcee5e08b008a66955f201c5f494dc72b87606a555327f305aba14f39000000000000000000000000000000000000"
+    },
+    {
+      "tool": "is_contract",
+      "arguments": {
+        "network": "bsc-testnet",
+        "address": "0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De"
+      },
+      "elapsedMs": 38110,
+      "isError": false,
+      "outputPreview": "{\n  \"address\": \"0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De\",\n  \"network\": \"bsc-testnet\",\n  \"isContract\": true,\n  \"type\": \"Contract\"\n}"
+    }
+  ],
+  "proxyStats": {
+    "totalRequests": 3,
+    "readRequests": 3,
+    "broadcastRequests": 0,
+    "blockedRequests": 0,
+    "decoyQueriesEmitted": 0,
+    "paddedPayloads": 3
+  },
+  "activeNymLanes": [
+    {
+      "role": "read",
+      "chainId": 97,
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "rpcOperator": "bsc-testnet-rpc.publicnode.com",
+      "exit": {
+        "ip": "176.126.70.33",
+        "subnet24": "176.126.70.0/24",
+        "nodeId": 1785,
+        "hostname": "nym-exit.sweden.turquoiselab.io",
+        "ed25519": "DaeCkWRWFtxzkX5ZYeWshqEGbARCFMqBMrpZ43T3k3PF",
+        "iprAddress": "BZi27XwJ9LdSrzReKHKdFxKx5vnH1NPyfoH5Uvf1wbJL.BqKBXv3rSpYQ5Zd4Vi91QfmrKG8jPfxXfQTnR9U6nk1K@DaeCkWRWFtxzkX5ZYeWshqEGbARCFMqBMrpZ43T3k3PF",
+        "matchedDirectory": true
+      },
+      "requestsServed": 2
+    },
+    {
+      "role": "read",
+      "chainId": 97,
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "rpcOperator": "bsc-testnet-rpc.publicnode.com",
+      "exit": {
+        "ip": "85.137.170.131",
+        "subnet24": "85.137.170.0/24",
+        "nodeId": 2941,
+        "hostname": "gw-se-02.nym.aethergate.org",
+        "location": "SE",
+        "ed25519": "J4FegtCGLtrybiNno2BKVpmHrgVe4X9tGgPS2rBGdDbk",
+        "iprAddress": "68CEaHav5aXmY7LGsj5WKUkysAkkCDQeUU6FjXmke6mq.6YkKY7UsDesHGxmXytkEPuNPETHk9NdU4qa9hnLyYRYf@J4FegtCGLtrybiNno2BKVpmHrgVe4X9tGgPS2rBGdDbk",
+        "matchedDirectory": true
+      },
+      "requestsServed": 1
+    }
+  ],
+  "registerHookSummary": {
+    "proxyUrl": "http://127.0.0.1:57001",
+    "redirectedRpcCalls": 3,
+    "redirectedBroadcastCalls": 0,
+    "redirectedReadCalls": 3,
+    "blockedDirectCalls": 0,
+    "redirectedHosts": [
+      "data-seed-prebsc-1-s1.binance.org:8545"
+    ],
+    "blockedTargets": []
+  },
+  "zeroDirectClearnetVerified": true
+}

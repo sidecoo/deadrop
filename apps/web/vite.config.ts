@@ -12,6 +12,14 @@ export default defineConfig({
     {
       name: 'deadrop-browser-node-shims',
       enforce: 'pre',
+      configureServer(server) {
+        server.middlewares.use((req, _res, next) => {
+          if (req.url === '/tunnel-frame') {
+            req.url = '/tunnel-frame.html';
+          }
+          next();
+        });
+      },
       resolveId(id) {
         if (id === 'node:fs/promises' || id === 'node:path' || id === 'fs/promises' || id === 'fs' || id === 'path') {
           return resolve(__dirname, 'src/lib/node-shim.ts');

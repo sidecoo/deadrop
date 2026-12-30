@@ -21,4 +21,4 @@ USER node
 
 EXPOSE 8545
 
-CMD ["node", "apps/cli/src/main.ts", "proxy", "--host", "0.0.0.0", "--port", "8545", "--chain", "97", "--strict", "--k-anon", "8", "--pad-bytes", "2048", "--allow-lan"]
+CMD ["node", "apps/cli/src/main.ts", "proxy", "--host", "0.0.0.0", "--port", "8545", "--chain", "97", "--strict", "--k-anon", "0", "--pad-bytes", "2048", "--keepalive-ms", "40000", "--allow-lan"]

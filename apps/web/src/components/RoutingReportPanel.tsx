@@ -7,6 +7,7 @@ import {
   DEPLOYMENT_PROOF,
   DIRECT_BASELINES,
   LIVE_WORKFLOWS,
+  MAINNET_PROOF,
   OUTBOUND_FLOWS,
   PQ_ATTESTATION_PROOF,
   SOURCE_IP_PROOF,
@@ -16,9 +17,9 @@ type ReportTab = 'part1' | 'part2' | 'part3' | 'part4' | 'tradeoffs';
 
 const TABS: ReadonlyArray<{ id: ReportTab; label: string }> = [
   { id: 'part1', label: 'Part 1 · Outbound Flows' },
-  { id: 'part2', label: 'Part 2 · Source IP & Echo Proof' },
+  { id: 'part2', label: 'Part 2 · Source IP & Mainnet 56 Proof' },
   { id: 'part3', label: 'Part 3 · Bypass & Airlock tcpdump' },
-  { id: 'part4', label: 'Part 4 · 5 Workflows & 20-Run Bench' },
+  { id: 'part4', label: 'Part 4 · 6 Workflows & 20-Run Bench' },
   { id: 'tradeoffs', label: 'Considered & Intentionally Not Done' },
 ];
 
@@ -45,7 +46,7 @@ export function RoutingReportPanel() {
               Nym Routing Report — 4-Part Verification Checklist (<code>docs/ROUTING-REPORT.md</code>)
             </h2>
             <p className="panel-subtitle">
-              Structured 1:1 against Nym&apos;s official Routing Report checklist using live measured artifacts (<code>@nymproject/mix-fetch@3.1.2</code>, <code>mix-tunnel@0.3.7</code>, <code>mix-websocket@0.3.7</code>): outbound inventory, live direct vs mixnet echo IP comparison, 3-layer bypass verification with live remote negative control, and 4 real BNB workflows + 20-run dual-DoH benchmark.
+              Structured 1:1 against Nym&apos;s official Routing Report checklist using live measured artifacts (<code>@nymproject/mix-fetch@3.1.2</code>, <code>mix-tunnel@0.3.7</code>, <code>mix-websocket@0.3.7</code>): outbound inventory, live direct vs mixnet echo IP comparison, BSC Mainnet (56) 5-dimension dual-context proof, 3-layer bypass verification with live remote negative control, and 6 real BNB workflows + 20-run dual-DoH benchmark.
             </p>
           </div>
           <span className="badge badge--deposit">
@@ -124,6 +125,28 @@ export function RoutingReportPanel() {
                     <td className="mono">salted SHA-256 committed</td>
                     <td>None (Clearnet Baseline — strictly post-app)</td>
                     <td className="mono">OS Resolver</td>
+                  </tr>
+                  <tr>
+                    <th>BSC Mainnet (56) · Read Context</th>
+                    <td className="mono">{MAINNET_PROOF.readContext.exit.ip}</td>
+                    <td className="mono">{MAINNET_PROOF.readContext.exit.subnet24}</td>
+                    <td className="mono">
+                      nym-node #{MAINNET_PROOF.readContext.exit.nodeId} ({MAINNET_PROOF.readContext.exit.location})
+                    </td>
+                    <td className="mono">
+                      {MAINNET_PROOF.readContext.dohOperator} · {MAINNET_PROOF.readContext.rpcOperator}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>BSC Mainnet (56) · Broadcast Context (tx 0x28c366…db90)</th>
+                    <td className="mono">{MAINNET_PROOF.broadcastContext.exit.ip}</td>
+                    <td className="mono">{MAINNET_PROOF.broadcastContext.exit.subnet24}</td>
+                    <td className="mono">
+                      nym-node #{MAINNET_PROOF.broadcastContext.exit.nodeId} ({MAINNET_PROOF.broadcastContext.exit.location})
+                    </td>
+                    <td className="mono">
+                      {MAINNET_PROOF.broadcastContext.dohOperator} · {MAINNET_PROOF.broadcastContext.rpcOperator}
+                    </td>
                   </tr>
                   <tr>
                     <th>Read Context (100%-Nym Deploy)</th>
@@ -251,7 +274,7 @@ export function RoutingReportPanel() {
             <div className="callout callout--deposit" style={{ marginTop: '0.85rem' }}>
               <strong>Layer 4 · Live OS Container Airlock &amp; Dual-Namespace <code>tcpdump</code> Proof (<code>evidence/airlock-escape-audit.json</code>):</strong>{' '}
               Executed in isolated Docker containers (<code>internal: true</code> bridge, zero default route + <code>network_mode: none</code> offline signer).{' '}
-              <strong>Agent escape suite</strong>: 0/16 leaks ({AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} packets captured by <code>tcpdump 4.99.5</code>, <strong>0 external IPv4/IPv6 clearnet packets</strong> — vs Plain Control &amp; In-Process Node Guard in the interactive Escape Matrix).{' '}
+              <strong>Agent escape suite</strong>: 0/{(AIRLOCK_AUDIT as { matrix?: { totalVectors?: number } }).matrix?.totalVectors ?? 17} leaks ({AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} packets captured by <code>tcpdump 4.99.5</code>, <strong>0 external IPv4/IPv6 clearnet packets</strong> — vs Plain Control &amp; In-Process Node Guard in the interactive Escape Matrix, plus <code>iptables DROP :9001</code> silent-tunnel-death auto-recovery).{' '}
               <strong>Exit gateway capture</strong>: {AIRLOCK_AUDIT.packetCapture.exitNamespace.totalPacketsCaptured.toLocaleString()} packets captured during live BSC Testnet <code>eth_blockNumber</code> (<code>#{AIRLOCK_AUDIT.liveNymRpcFromAirlockedAgent.blockNumber?.toLocaleString()}</code>) — external destinations strictly limited to Nym Entry Gateway <code>:9001</code> ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['9001']} pkts) and declared bootstrap <code>validator.nymtech.net:443</code> ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['443']} pkts), with <strong>0 non-Nym clearnet packets</strong>.
             </div>
 

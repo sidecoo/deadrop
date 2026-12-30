@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { AIRLOCK_AUDIT } from '../data/captures.ts';
 
-type MatrixFilter = 'all' | 'node-bypass' | 'dns-udp' | 'subprocess' | 'js-raw';
+type MatrixFilter = 'all' | 'node-bypass' | 'dns-udp' | 'subprocess' | 'js-raw' | 'resilience';
 
 interface ModeCell {
   verdict: string;
@@ -21,6 +21,31 @@ interface MatrixVectorRow {
   offlineSigner: ModeCell;
 }
 
+interface SilentTunnelDeathData {
+  vectorId: string;
+  blackoutRule: string;
+  keepaliveMsConfigured: number;
+  keepaliveRecycleDetected: boolean;
+  keepaliveDetectSeconds: number;
+  reconnectSeconds: number;
+  totalRecoverySeconds: number;
+  beforeExitNodeId: number | null;
+  beforeExitSubnet24: string | null;
+  beforeExitLocation: string | null;
+  afterExitNodeId: number | null;
+  afterExitSubnet24: string | null;
+  afterExitLocation: string | null;
+  distinctExitAfterRecovery: boolean;
+  beforeBlockNumber: number | null;
+  afterBlockNumber: number | null;
+  clearnetPacketsDuringBlackout: number;
+  totalAgentPacketsDuringBlackout: number;
+  reconnectionsRecorded: number;
+  recovered: boolean;
+  verdict: string;
+  timeline: Array<{ ts: string; step: string; detail: string }>;
+}
+
 interface EscapeMatrixData {
   modes: string[];
   totalVectors: number;
@@ -34,7 +59,7 @@ interface EscapeMatrixData {
 }
 
 function badgeClassForCell(cell: ModeCell): string {
-  if (cell.leaked || cell.verdict === 'LEAK') return 'badge badge--danger';
+  if (cell.leaked || cell.verdict === 'LEAK' || cell.verdict === 'FAIL') return 'badge badge--danger';
   if (cell.verdict === 'NO_IPV6') return 'badge badge--neutral';
   return 'badge badge--deposit';
 }
@@ -45,6 +70,7 @@ export function EscapeMatrixPanel() {
 
   const rawAudit = AIRLOCK_AUDIT as typeof AIRLOCK_AUDIT & {
     matrix?: EscapeMatrixData;
+    silentTunnelDeath?: SilentTunnelDeathData;
     afterTunnelKill?: {
       verdict: string;
       directEscapeBlocked: boolean;
@@ -57,12 +83,14 @@ export function EscapeMatrixPanel() {
 
   const matrix = rawAudit.matrix;
   const vectors = matrix?.vectors ?? [];
+  const silent = rawAudit.silentTunnelDeath;
 
   const filtered = useMemo(() => {
     if (filter === 'all') return vectors;
     if (filter === 'node-bypass') return vectors.filter((v) => v.nodeGuard.leaked);
     if (filter === 'dns-udp') return vectors.filter((v) => v.category === 'dns-udp');
     if (filter === 'subprocess') return vectors.filter((v) => v.category === 'subprocess' || v.category === 'kernel');
+    if (filter === 'resilience') return vectors.filter((v) => v.category === 'resilience');
     return vectors.filter((v) => v.category === 'js-runtime' || v.category === 'raw-socket');
   }, [vectors, filter]);
 
@@ -82,10 +110,10 @@ export function EscapeMatrixPanel() {
       <div className="panel-header">
         <div>
           <h2 id="escape-matrix-heading" className="panel-title">
-            Escape Control Matrix — {matrix.totalVectors} Vectors × 4 Isolation Tiers (Real <code>tcpdump</code> Proof)
+            Escape &amp; Blackhole Recovery Matrix — {matrix.totalVectors} Vectors × 4 Isolation Tiers (Real <code>tcpdump</code> Proof)
           </h2>
           <p className="panel-subtitle">
-            The same {matrix.totalVectors} escape probes run inside four containers with <code>tcpdump 4.99.5</code> attached to each network namespace. Plain Container proves the probes genuinely leak packets; In-Process Node Guard shows where JS guards stop and native subprocesses break out; Deadrop Airlock blocks <strong>0/{matrix.totalVectors} leaks</strong> with <strong>0 external packets</strong>.
+            The same {matrix.totalVectors} escape &amp; fault probes run across four Docker containers with <code>tcpdump 4.99.5</code> attached to each network namespace — including <code>iptables DROP :9001</code> silent-tunnel blackhole recovery. Plain Control proves probes genuinely emit packets; Node Guard shows where JS guards stop; Deadrop Airlock achieves <strong>{s.deadropAirlock.leaked}/{matrix.totalVectors} leaks</strong> with <strong>{s.deadropAirlock.externalTcpdumpPackets} external clearnet packets</strong>.
           </p>
         </div>
         <span className="badge badge--deposit">
@@ -94,7 +122,7 @@ export function EscapeMatrixPanel() {
       </div>
 
       {/* 4-Mode Control Summary Strip */}
-      <div className="grid-4" style={{ marginBottom: '1rem' }}>
+      <div className="grid-4 mb-md">
         <div className="kpi-card">
           <span className="kpi-label">1. Plain Container (Control)</span>
           <span className="kpi-value kpi-value--danger">
@@ -134,7 +162,7 @@ export function EscapeMatrixPanel() {
       </div>
 
       {/* Interactive Filter Bar */}
-      <div className="btn-row" style={{ marginBottom: '0.85rem' }} role="group" aria-label="Filter escape vectors">
+      <div className="btn-row mb-sm" role="group" aria-label="Filter escape vectors">
         {(
           [
             ['all', `All ${matrix.totalVectors} Vectors`],
@@ -142,6 +170,7 @@ export function EscapeMatrixPanel() {
             ['dns-udp', 'DNS / DoH / UDP / QUIC'],
             ['subprocess', 'Kernel & Subprocesses'],
             ['js-raw', 'JS Runtime & Raw Sockets'],
+            ...(silent ? ([['resilience', 'Silent Blackhole Recovery']] as Array<[MatrixFilter, string]>) : []),
           ] as Array<[MatrixFilter, string]>
         ).map(([id, label]) => (
           <button
@@ -156,10 +185,10 @@ export function EscapeMatrixPanel() {
         ))}
       </div>
 
-      {/* 16 x 4 Matrix Table */}
-      <div className="table-wrapper" tabIndex={0}>
+      {/* 17 x 4 Matrix Table */}
+      <div className="table-wrapper" tabIndex={0} role="region" aria-labelledby="escape-matrix-caption">
         <table className="data-table">
-          <caption>
+          <caption id="escape-matrix-caption">
             Click any vector row to inspect per-tier probe details. Artifact: <code>evidence/airlock-escape-audit.json</code> · Reproduce via <code>bash docker/airlock/run-escape-matrix.sh</code>.
           </caption>
           <thead>
@@ -208,10 +237,10 @@ export function EscapeMatrixPanel() {
         </table>
       </div>
 
-      {/* Selected Vector Drill-Down + After-Tunnel-Kill Proof */}
+      {/* Selected Vector Drill-Down */}
       {selected && (
-        <div className="callout" style={{ marginTop: '0.85rem' }}>
-          <div className="btn-row" style={{ justifyContent: 'space-between', marginBottom: '0.4rem' }}>
+        <div className="callout mt-sm">
+          <div className="btn-row flex-between mb-xs">
             <strong className="mono">
               {selected.id} · {selected.name} ({selected.protocol} → {selected.target})
             </strong>
@@ -230,8 +259,47 @@ export function EscapeMatrixPanel() {
         </div>
       )}
 
+      {/* Vector 17: Silent-Tunnel-Death Blackhole Recovery Timeline */}
+      {silent && (
+        <div className="callout callout--spend mt-sm" aria-label="Silent tunnel death blackhole recovery timeline">
+          <div className="btn-row flex-between mb-xs">
+            <strong>
+              Vector 17 · Silent-Tunnel-Death Blackhole Recovery (<code>iptables DROP --dport 9001</code>)
+            </strong>
+            <span className={`badge ${silent.recovered ? 'badge--deposit' : 'badge--danger'}`}>
+              {silent.verdict} · {silent.clearnetPacketsDuringBlackout} Clearnet Pkts
+            </span>
+          </div>
+          <dl className="kv-list">
+            <dt>Blackhole Injection</dt>
+            <dd className="mono">{silent.blackoutRule}</dd>
+            <dt>Before Blackhole Exit</dt>
+            <dd className="mono">
+              nym-node #{silent.beforeExitNodeId ?? '?'} ({silent.beforeExitLocation ?? '?'}, {silent.beforeExitSubnet24 ?? 'n/a'}) · block #{silent.beforeBlockNumber?.toLocaleString() ?? '?'}
+            </dd>
+            <dt>After Auto-Rotate Exit</dt>
+            <dd className="mono">
+              nym-node #{silent.afterExitNodeId ?? '?'} ({silent.afterExitLocation ?? '?'}, {silent.afterExitSubnet24 ?? 'n/a'}) · block #{silent.afterBlockNumber?.toLocaleString() ?? '?'} (distinct={String(silent.distinctExitAfterRecovery)})
+            </dd>
+            <dt>Recovery Timing</dt>
+            <dd className="mono">
+              keepalive detect {silent.keepaliveDetectSeconds}s · fresh exit reconnect {silent.reconnectSeconds}s · total {silent.totalRecoverySeconds}s · {silent.clearnetPacketsDuringBlackout} clearnet pkts during blackout
+            </dd>
+          </dl>
+          {silent.timeline.length > 0 && (
+            <ol className="timeline-list">
+              {silent.timeline.map((ev, i) => (
+                <li key={`${ev.ts}-${i}`} className="mono">
+                  <span className="timeline-step">{ev.step}</span> — {ev.detail}
+                </li>
+              ))}
+            </ol>
+          )}
+        </div>
+      )}
+
       {rawAudit.afterTunnelKill && (
-        <div className="callout callout--deposit" style={{ marginTop: '0.75rem' }}>
+        <div className="callout callout--deposit mt-sm">
           <strong>After-Tunnel-Kill Fail-Closed Check:</strong>{' '}
           <span className="badge badge--deposit">{rawAudit.afterTunnelKill.verdict}</span>{' '}
           <span className="mono">

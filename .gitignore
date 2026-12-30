@@ -12,3 +12,4 @@ broadcast/*/31337/
 anvil-state*.json
 .state/
 .work/
+.wrangler/

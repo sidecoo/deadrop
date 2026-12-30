@@ -1,0 +1,37 @@
+{
+  "generatedAt": "2026-12-30T07:08:53.000Z",
+  "command": "node apps/cli/src/main.ts wrap --chain 97 -- node examples/unmodified-viem-agent.mjs",
+  "targetScript": "examples/unmodified-viem-agent.mjs",
+  "deadropImportsInTarget": 0,
+  "configuredPublicRpcInTarget": "https://bsc-testnet-rpc.publicnode.com",
+  "chainId": 97,
+  "liveOutput": {
+    "blockNumber": 151450679,
+    "accountA": "0x1996DF38B51d2976e6D10Eb0cB92b6C6a6426C45",
+    "balanceTbnb": "0.0023598263",
+    "plantedClearnetFetch": "BLOCKED (EgressRefused: egress refused: example.com:443: blocked by the fetch guard (not a tunnel host))"
+  },
+  "nymLanesOpened": [
+    { "role": "read", "chainId": 97, "nodeId": 2702, "subnet24": "195.133.51.0/24", "location": "SK" },
+    { "role": "read", "chainId": 97, "nodeId": 2457, "subnet24": "167.179.17.0/24", "location": "KH" }
+  ],
+  "registerHookSummary": {
+    "redirectedRpcCalls": 2,
+    "redirectedBroadcastCalls": 0,
+    "redirectedReadCalls": 2,
+    "blockedDirectCalls": 1,
+    "redirectedHosts": ["bsc-testnet-rpc.publicnode.com"],
+    "blockedTargets": ["fetch:example.com:443"]
+  },
+  "proxySummary": {
+    "totalRequests": 2,
+    "readRequests": 2,
+    "broadcastRequests": 0,
+    "blockedRequests": 0,
+    "paddedPayloads": 2,
+    "activeLanes": 2,
+    "readLanes": 2,
+    "broadcastLanes": 0
+  },
+  "zeroDirectClearnetVerified": true
+}

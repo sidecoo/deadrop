@@ -9,26 +9,25 @@ export const CHAIN_OPBNB_TESTNET = 5611;
 /**
  * Role-separated public BNB Chain RPC endpoints verified over Nym mixnet (see docs/ROUTING-REPORT.md).
  *
- * Read and Broadcast contexts default to DISTINCT RPC operators so no single RPC provider observes
- * both account balance/nonce preparation and the subsequent signed `eth_sendRawTransaction`:
- * - Chain 97: Read = PublicNode (`bsc-testnet-rpc.publicnode.com`), Broadcast = BNB Chain Official (`data-seed-prebsc-1-s1.bnbchain.org:8545`)
- * - Chain 5611: Read = BNB Chain Official (`opbnb-testnet-rpc.bnbchain.org`), Broadcast = PublicNode (`opbnb-testnet-rpc.publicnode.com`)
+ * Read and Broadcast contexts default to DISJOINT RPC operators (both primary AND fallbacks!) so
+ * even under RPC failover no single operator observes both reads and broadcasts on the same chain:
+ * - Chain 97:   Read = PublicNode / Thirdweb;          Broadcast = BNB Chain Official (seed 1 & 2) / dRPC
+ * - Chain 5611: Read = BNB Chain Official / dRPC;      Broadcast = PublicNode
+ * - Chain 56:   Read = PublicNode / Defibit;           Broadcast = BNB Chain Official / Ninicoin
+ * - Chain 204:  Read-Only (broadcast hard-refused)
  */
 export const ROLE_RPC_URLS: Record<'read' | 'broadcast', Record<number, string[]>> = {
   read: {
     [CHAIN_BSC_TESTNET]: [
       'https://bsc-testnet-rpc.publicnode.com',
       'https://97.rpc.thirdweb.com',
-      'https://bsc-testnet.drpc.org',
     ],
     [CHAIN_OPBNB_TESTNET]: [
       'https://opbnb-testnet-rpc.bnbchain.org',
-      'https://opbnb-testnet-rpc.publicnode.com',
       'https://opbnb-testnet.drpc.org',
     ],
     [CHAIN_BSC]: [
       'https://bsc-rpc.publicnode.com',
-      'https://bsc-dataseed.bnbchain.org',
       'https://bsc-dataseed1.defibit.io',
     ],
     [CHAIN_OPBNB]: [
@@ -40,21 +39,18 @@ export const ROLE_RPC_URLS: Record<'read' | 'broadcast', Record<number, string[]
   broadcast: {
     [CHAIN_BSC_TESTNET]: [
       'https://data-seed-prebsc-1-s1.bnbchain.org:8545',
-      'https://97.rpc.thirdweb.com',
+      'https://data-seed-prebsc-2-s1.bnbchain.org:8545',
       'https://bsc-testnet.drpc.org',
     ],
     [CHAIN_OPBNB_TESTNET]: [
       'https://opbnb-testnet-rpc.publicnode.com',
-      'https://opbnb-testnet.drpc.org',
     ],
     [CHAIN_BSC]: [
       'https://bsc-dataseed.bnbchain.org',
       'https://bsc-dataseed1.ninicoin.io',
-      'https://bsc-dataseed1.defibit.io',
     ],
     [CHAIN_OPBNB]: [
       'https://opbnb-mainnet-rpc.bnbchain.org',
-      'https://opbnb-rpc.publicnode.com',
     ],
   },
 };

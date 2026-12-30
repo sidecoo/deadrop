@@ -538,6 +538,135 @@ pre,
   color: var(--danger-ink);
 }
 
+.kpi-value--mainnet {
+  color: var(--ctx-mainnet-ink);
+}
+
+/* v6 3-Column Comparison Cards (modern-web-guidance `card` compliant: <article> + container-type: inline-size) */
+.compare-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.compare-card {
+  container-type: inline-size;
+  background: var(--bg-inset);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.compare-card--danger {
+  border-top: 3px solid var(--danger);
+}
+
+.compare-card--spend {
+  border-top: 3px solid var(--ctx-spend);
+}
+
+.compare-card--deposit {
+  border-top: 3px solid var(--ctx-deposit);
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.06), var(--bg-inset) 52%);
+}
+
+.compare-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.compare-card-foot {
+  margin-top: auto;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--border);
+  font-size: 0.76rem;
+  color: var(--fg-secondary);
+}
+
+@container (width < 320px) {
+  .compare-card .kv-list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
+  }
+}
+
+.failure-panel {
+  margin-top: 0.9rem;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--ctx-spend-border);
+  background: var(--bg-elevated);
+}
+
+.ledger-bar {
+  margin-top: 0.9rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-inset);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  font-size: 0.82rem;
+}
+
+.timeline-list {
+  margin: 0.65rem 0 0;
+  padding-left: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  color: var(--fg-secondary);
+}
+
+.timeline-step {
+  color: var(--fg-primary);
+  font-weight: 600;
+}
+
+.flex-between {
+  justify-content: space-between;
+}
+
+.kv-contents {
+  display: contents;
+}
+
+.mt-sm {
+  margin-top: 0.75rem;
+}
+
+.mt-md {
+  margin-top: 1rem;
+}
+
+.mb-xs {
+  margin-bottom: 0.4rem;
+}
+
+.mb-sm {
+  margin-bottom: 0.8rem;
+}
+
+.mb-md {
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 1080px) {
+  .compare-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .kpi-note {
   font-size: 0.78rem;
   color: var(--fg-secondary);

@@ -44,16 +44,18 @@ const portfolio = await readAccountPortfolioOverNym(nymProvider, {
 });
 await readCtx.close(true);`;
 
-const PROXY_MCP_SNIPPET = `# 1. Zero-modification local wallet proxy (Noir Wallet / MetaMask / Rabby / cast)
-#    Allows single-account Multicall3 BEP-20 reads; hard-blocks cross-account Multicall3
-node apps/cli/src/main.ts proxy --port 8545 --chain 97 --strict --k-anon 8 --pad-bytes 2048
+const PROXY_MCP_SNIPPET = `# 1. Zero-code-change wrapper for ANY unmodified viem/ethers agent or official @bnb-chain/mcp
+node apps/cli/src/main.ts wrap --chain 97 -- node examples/unmodified-viem-agent.mjs
 
-# 2. Zero-key dual-channel MCP server for autonomous AI agents (5 tools, BSC 97/56 + opBNB 5611/204 RO)
+# 2. Zero-modification local wallet proxy (MetaMask / Noir Wallet 2.3.0 / Rabby / cast)
+#    Default mainnet read-only; pass --allow-mainnet-broadcast to opt in on BSC Chain 56
+node apps/cli/src/main.ts proxy --port 8545 --chain 56 --strict --pad-bytes 2048 --allow-mainnet-broadcast
+
+# 3. Zero-key dual-channel MCP server for autonomous agents (5 tools, BSC 97/56 + opBNB 5611/204 RO)
 DEADROP_CHAIN_ID=97 DEADROP_PAD_BYTES=2048 node apps/mcp/src/main.ts
 
-# 3. Optional Tier-3 OS Container Airlock (zero default route + verified tcpdump 0 clearnet egress)
-docker compose -f docker/airlock/docker-compose.airlock.yml up -d --build
-docker exec deadrop-airlock-agent /usr/local/bin/verify-escape.sh`;
+# 4. Optional Tier-3 OS Container Airlock (17x4 tcpdump + iptables DROP :9001 blackhole recovery)
+bash docker/airlock/run-escape-matrix.sh`;
 
 export function VisibilitySdkPanel() {
   const [selectedFact, setSelectedFact] = useState<{ fact: VisibilityFact; actor: string } | null>(null);
@@ -82,7 +84,7 @@ export function VisibilitySdkPanel() {
               <code>@deadrop/nym-transport</code> exposes a standard EIP-1193 <code>request(&#123; method, params &#125;)</code> provider supporting BSC Testnet (97), opBNB Testnet (5611), BSC Mainnet (56 RO), and <strong>opBNB Mainnet (204 RO)</strong> with Single-Account <code>Multicall3</code> BEP-20 portfolio reads and zero direct clearnet fallback.
             </p>
           </div>
-          <span className="badge badge--deposit">105 Tests · Ethers v6 + Proxy + MCP + Foundry</span>
+          <span className="badge badge--deposit">113+ Tests · Ethers v6 + Proxy + Wrap + MCP + Foundry</span>
         </div>
 
         <div className="grid-2">

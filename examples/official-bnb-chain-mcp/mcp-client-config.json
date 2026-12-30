@@ -1,0 +1,31 @@
+{
+  "mcpServers": {
+    "bnbchain-official-over-deadrop": {
+      "command": "node",
+      "args": [
+        "apps/cli/src/main.ts",
+        "wrap",
+        "--chain",
+        "97",
+        "--strict",
+        "--pad-bytes",
+        "2048",
+        "--",
+        "npx",
+        "-y",
+        "@bnb-chain/mcp@1.6.2"
+      ],
+      "env": {
+        "BSC_RPC_URL": "http://127.0.0.1:8545"
+      }
+    },
+    "deadrop-zero-key-mcp": {
+      "command": "node",
+      "args": ["apps/mcp/src/main.ts"],
+      "env": {
+        "DEADROP_CHAIN_ID": "97",
+        "DEADROP_PAD_BYTES": "2048"
+      }
+    }
+  }
+}

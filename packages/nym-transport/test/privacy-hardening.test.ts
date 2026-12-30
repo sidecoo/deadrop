@@ -298,4 +298,36 @@ describe('N1 Privacy Hardening: 2048B Padding, Epoch-Pinned Decoy Rings, and Str
     expect(decoded.tokens[1]?.formatted).toBe('250');
     expect(decoded.allowances).toHaveLength(tokens.length * spenders.length);
   });
+
+  it('recognizes eth_getCode, eth_getStorageAt, and eth_getProof account addresses and enforces disjoint Read vs Broadcast fallback RPCs', async () => {
+    expect(inspectRpcAccountLinkage('eth_getCode', [ALICE, 'latest']).accounts).toEqual([ALICE]);
+    expect(inspectRpcAccountLinkage('eth_getStorageAt', [BOB, '0x0', 'latest']).accounts).toEqual([BOB]);
+    expect(inspectRpcAccountLinkage('eth_getProof', [ALICE, ['0x0'], 'latest']).accounts).toEqual([ALICE]);
+
+    const cross = evaluateStrictLinkagePolicy([
+      { method: 'eth_getCode', params: [ALICE, 'latest'] },
+      { method: 'eth_getProof', params: [BOB, ['0x0'], 'latest'] },
+    ]);
+    expect(cross.allowed).toBe(false);
+    expect(cross.code).toBe('cross_account_batch');
+
+    // Verify Read vs Broadcast RPC endpoint lists are completely disjoint across all broadcast-capable chains (97, 5611, 56)
+    const { ROLE_RPC_URLS, assertExitIsolated } = await import('../src/index.ts');
+    for (const chainId of [97, 5611, 56]) {
+      const readHosts = new Set((ROLE_RPC_URLS.read[chainId] ?? []).map((u) => new URL(u).hostname));
+      const bcastHosts = new Set((ROLE_RPC_URLS.broadcast[chainId] ?? []).map((u) => new URL(u).hostname));
+      for (const h of bcastHosts) {
+        expect(readHosts.has(h), `Chain ${chainId} shares RPC host ${h} across Read & Broadcast`).toBe(false);
+      }
+    }
+
+    // Verify requireNodeId fails closed when directory attribution is missing
+    expect(() =>
+      assertExitIsolated(
+        { ip: '198.51.100.1', subnet24: '198.51.100.0/24', matchedDirectory: false },
+        [],
+        { requireNodeId: true },
+      ),
+    ).toThrow(/missing-node-id/);
+  });
 });

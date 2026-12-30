@@ -3,11 +3,13 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { dirname, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { recoverTransactionAddress, type TransactionSerialized } from 'viem';
+import { keccak256, recoverTransactionAddress, type Hex, type TransactionSerialized } from 'viem';
 import {
   CHAIN_BSC,
   CHAIN_OPBNB,
   DEFAULT_PAD_BYTES,
+  ExitIsolationViolation,
+  assertExitIsolated,
   defaultDohForRole,
   defaultRpcUrlsForRole,
   evaluateStrictLinkagePolicy,
@@ -71,9 +73,11 @@ export interface DeadropProxyOptions {
   chainId?: number;
   /** Allow binding a non-loopback address (e.g. `0.0.0.0` inside Docker airlock internal network). Default: false. */
   allowLan?: boolean;
-  /** Strict anti-clustering mode: blocks Multicall3, cross-account batches, and mixed read+broadcast batches. Default: true. */
+  /** Explicit opt-in allowing `eth_sendRawTransaction` on BSC Mainnet (Chain 56). opBNB (204) remains read-only. Default: false. */
+  allowMainnetBroadcast?: boolean;
+  /** Strict anti-clustering mode: allows verified single-account Multicall3 reads while blocking cross-account Multicall3, cross-account batches, and mixed read+broadcast batches. Default: true. */
   strict?: boolean;
-  /** Epoch-pinned decoy ring size for balance/nonce reads (`0` disables, `2..64` enables). Default: 8. */
+  /** Experimental opt-in decoy ring size for balance/nonce reads (`0` disables, `2..64` enables). Default: 0 (disabled). */
   kAnon?: number;
   /** Fixed-size JSON-RPC padding bucket in bytes (`0` disables, integer >= 64 enables; default `2048`). */
   padBytes?: number;
@@ -104,13 +108,30 @@ export interface ProxyStats {
   paddedPayloads: number;
 }
 
+export interface WorkerSpawnInit {
+  role: 'read' | 'broadcast';
+  chainId: number;
+  padBytes: number;
+  preferredIpr?: string;
+  peerExits: ExitIdentity[];
+  allowMainnetBroadcast: boolean;
+}
+
+export interface SpawnedWorkerProcess {
+  stdin: { write(chunk: string): unknown };
+  stdout: NodeJS.ReadableStream;
+  stderr?: { resume(): void };
+  kill(): unknown;
+  on(event: 'exit', listener: (code: number | null) => void): unknown;
+}
+
 interface WorkerHandle {
   workerKey: string;
   laneId: string;
   chainId: number;
   role: 'read' | 'broadcast';
   pinnedAccount?: string;
-  child: ChildProcessWithoutNullStreams;
+  child: SpawnedWorkerProcess;
   exit: ExitIdentity;
   dohOperator: string;
   rpcOperator: string;
@@ -129,6 +150,7 @@ const DISPATCH_TIMEOUT_MS = 45_000;
 const KEEPALIVE_TIMEOUT_MS = 22_000;
 const FAILED_EXIT_TTL_MS = 15 * 60_000;
 const MAX_TX_LANE_MAP = 256;
+const MAX_ISOLATION_RETRIES = 3;
 
 function isTransportOrTimeoutFailure(err: unknown): boolean {
   const e = err as { code?: number; message?: string };
@@ -158,18 +180,43 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
   readonly #padBytes: number;
   readonly #keepaliveMs: number;
   readonly #dispatchTimeoutMs: number;
+  readonly #startupTimeoutMs: number;
+  readonly #allowMainnetBroadcast: boolean;
+  readonly #loadDirectoryFn?: () => Promise<NymDescribedNodeRaw[]>;
+  readonly #spawnWorkerFn?: (init: WorkerSpawnInit) => SpawnedWorkerProcess;
   readonly #workers = new Map<string, Promise<WorkerHandle>>();
   readonly #readyWorkers = new Map<string, WorkerHandle>();
-  readonly #spawningChildren = new Set<ChildProcessWithoutNullStreams>();
+  readonly #spawningChildren = new Set<SpawnedWorkerProcess>();
   readonly #failedExits: Array<{ ip: string; nodeId?: number; failedAt: number }> = [];
   readonly #laneReconnections = new Map<string, number>();
   #directoryCache: NymDescribedNodeRaw[] | null = null;
   #closed = false;
 
-  constructor(opts: { chainId?: number; padBytes: number; keepaliveMs?: number; dispatchTimeoutMs?: number }) {
+  constructor(opts: {
+    chainId?: number;
+    padBytes: number;
+    keepaliveMs?: number;
+    dispatchTimeoutMs?: number;
+    startupTimeoutMs?: number;
+    allowMainnetBroadcast?: boolean;
+    loadDirectory?: () => Promise<NymDescribedNodeRaw[]>;
+    spawnWorker?: (init: WorkerSpawnInit) => SpawnedWorkerProcess;
+  }) {
     this.#padBytes = opts.padBytes;
     this.#keepaliveMs = opts.keepaliveMs ?? DEFAULT_KEEPALIVE_MS;
     this.#dispatchTimeoutMs = opts.dispatchTimeoutMs ?? DISPATCH_TIMEOUT_MS;
+    this.#startupTimeoutMs = opts.startupTimeoutMs ?? 120_000;
+    this.#allowMainnetBroadcast = opts.allowMainnetBroadcast === true;
+    this.#loadDirectoryFn = opts.loadDirectory;
+    this.#spawnWorkerFn = opts.spawnWorker;
+  }
+
+  #emitLaneEvent(event: Record<string, unknown>): void {
+    try {
+      process.stderr.write(`[deadrop-proxy] ${JSON.stringify({ ts: new Date().toISOString(), ...event })}\n`);
+    } catch {
+      // ignore
+    }
   }
 
   #pruneFailedExits(): void {
@@ -194,7 +241,17 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
     this.#recordFailedExit(failedExit ?? handle?.exit);
     this.#readyWorkers.delete(workerKey);
     this.#workers.delete(workerKey);
-    this.#laneReconnections.set(workerKey, (this.#laneReconnections.get(workerKey) ?? 0) + 1);
+    const reconnections = (this.#laneReconnections.get(workerKey) ?? 0) + 1;
+    this.#laneReconnections.set(workerKey, reconnections);
+    this.#emitLaneEvent({
+      event: 'lane_recycled',
+      role: handle?.role,
+      chainId: handle?.chainId,
+      reason,
+      previousNodeId: (failedExit ?? handle?.exit)?.nodeId ?? null,
+      previousSubnet24: (failedExit ?? handle?.exit)?.subnet24 ?? null,
+      reconnections,
+    });
     if (handle) {
       for (const [, p] of handle.pending) {
         clearTimeout(p.timer);
@@ -257,20 +314,208 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
   }
 
   async #loadDirectory(): Promise<NymDescribedNodeRaw[]> {
-    if (this.#directoryCache) return this.#directoryCache;
+    if (this.#directoryCache && this.#directoryCache.length > 0) return this.#directoryCache;
+    if (this.#loadDirectoryFn) {
+      const nodes = await this.#loadDirectoryFn();
+      if (nodes.length > 0) this.#directoryCache = nodes;
+      return nodes;
+    }
     try {
       const res = await fetch('https://validator.nymtech.net/api/v1/nym-nodes/described', {
         signal: AbortSignal.timeout(20_000),
       });
       if (res.ok) {
         const j = (await res.json()) as { data?: NymDescribedNodeRaw[] };
-        this.#directoryCache = j.data ?? [];
-        return this.#directoryCache;
+        if (j.data && j.data.length > 0) {
+          this.#directoryCache = j.data;
+          return this.#directoryCache;
+        }
       }
     } catch {
-      // fall through
+      // fall through to fail-closed check
     }
     return [];
+  }
+
+  async #spawnSingleAttempt(
+    workerKey: string,
+    chainId: number,
+    laneId: string,
+    role: 'read' | 'broadcast',
+    pinnedAccount: string | undefined,
+    nodes: readonly NymDescribedNodeRaw[],
+    promiseRef: () => Promise<WorkerHandle>,
+  ): Promise<WorkerHandle> {
+    this.#pruneFailedExits();
+    const peerExits = [...this.#readyWorkers.values()]
+      .filter((w) => w.workerKey !== workerKey)
+      .map((w) => w.exit);
+    const excludeIps = [...peerExits.map((e) => e.ip), ...this.#failedExits.map((e) => e.ip)];
+    const excludeNodeIds = [
+      ...peerExits.map((e) => e.nodeId),
+      ...this.#failedExits.map((e) => e.nodeId),
+    ].filter((n): n is number => n !== undefined);
+    const preferredIpr =
+      excludeIps.length > 0 || excludeNodeIds.length > 0
+        ? selectAlternativeIpr(nodes, { ips: excludeIps, nodeIds: excludeNodeIds })?.iprAddress
+        : undefined;
+
+    const initObj: WorkerSpawnInit = {
+      role,
+      chainId,
+      padBytes: this.#padBytes,
+      preferredIpr,
+      peerExits,
+      allowMainnetBroadcast: this.#allowMainnetBroadcast && role === 'broadcast' && chainId === CHAIN_BSC,
+    };
+
+    const child: SpawnedWorkerProcess = this.#spawnWorkerFn
+      ? this.#spawnWorkerFn(initObj)
+      : spawn(process.execPath, [resolve(dirname(fileURLToPath(import.meta.url)), 'proxy-worker.ts'), JSON.stringify(initObj)], {
+          stdio: ['pipe', 'pipe', 'pipe'],
+          windowsHide: true,
+        });
+    this.#spawningChildren.add(child);
+    // Drain stderr continuously so verbose Nym WASM logs can never fill the pipe buffer and deadlock the child
+    child.stderr?.resume();
+
+    const pending = new Map<
+      string,
+      { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
+    >();
+    const rl = createInterface({ input: child.stdout, crlfDelay: Infinity });
+
+    return new Promise<WorkerHandle>((resolveReady, rejectReady) => {
+      let settled = false;
+      const failStartup = (err: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        this.#spawningChildren.delete(child);
+        rejectReady(err);
+      };
+
+      const timer = setTimeout(() => {
+        try {
+          child.kill();
+        } catch {
+          // ignore
+        }
+        failStartup(new Error(`Nym worker lane "${workerKey}" (${role}) timed out during tunnel setup`));
+      }, this.#startupTimeoutMs);
+
+      rl.on('line', (line) => {
+        if (!line.trim()) return;
+        let msg: Record<string, unknown>;
+        try {
+          msg = JSON.parse(line);
+        } catch {
+          return;
+        }
+        if (msg.type === 'ready' && !settled) {
+          const candidateExit = msg.exit as ExitIdentity | undefined;
+          // Race-condition defense: re-verify isolation against ALL currently ready peer workers
+          // atomically right before registering this worker!
+          const livePeers = [...this.#readyWorkers.values()]
+            .filter((w) => w.workerKey !== workerKey)
+            .map((w) => w.exit);
+          try {
+            if (!candidateExit || typeof candidateExit.ip !== 'string') {
+              throw new ExitIsolationViolation('missing-node-id', 'worker ready payload missing exit identity');
+            }
+            assertExitIsolated(candidateExit, livePeers, { requireNodeId: true });
+          } catch (isoErr) {
+            this.#recordFailedExit(candidateExit);
+            failStartup(isoErr instanceof Error ? isoErr : new Error(String(isoErr)));
+            try {
+              child.stdin.write(JSON.stringify({ type: 'shutdown' }) + '\n');
+            } catch {
+              // ignore
+            }
+            try {
+              child.kill();
+            } catch {
+              // ignore
+            }
+            return;
+          }
+
+          settled = true;
+          clearTimeout(timer);
+          this.#spawningChildren.delete(child);
+          const handle: WorkerHandle = {
+            workerKey,
+            laneId,
+            chainId,
+            role,
+            pinnedAccount,
+            child,
+            exit: candidateExit,
+            dohOperator: String(msg.dohOperator ?? defaultDohForRole(role).operator),
+            rpcOperator: String(msg.rpcOperator ?? ''),
+            requestsServed: 0,
+            lastActivityAt: Date.now(),
+            consecutiveFailures: 0,
+            keepalivesSent: 0,
+            reconnections: this.#laneReconnections.get(workerKey) ?? 0,
+            pending,
+            reqSeq: 0,
+          };
+          this.#readyWorkers.set(workerKey, handle);
+          this.#startKeepalive(handle);
+          this.#emitLaneEvent({
+            event: 'lane_ready',
+            role,
+            chainId,
+            nodeId: handle.exit.nodeId ?? null,
+            subnet24: handle.exit.subnet24 ?? null,
+            location: handle.exit.location ?? null,
+            reconnections: handle.reconnections,
+          });
+          resolveReady(handle);
+          return;
+        }
+        if (msg.type === 'fatal') {
+          failStartup(new Error(String(msg.error ?? 'worker fatal error')));
+          return;
+        }
+        if ((msg.type === 'rpc_result' || msg.type === 'keepalive_result') && typeof msg.id === 'string') {
+          const p = pending.get(msg.id);
+          if (!p) return;
+          clearTimeout(p.timer);
+          pending.delete(msg.id);
+          if (msg.ok) {
+            p.resolve(msg.result ?? msg.chainId);
+          } else {
+            const err = new Error(String(msg.message ?? 'RPC worker error')) as Error & { code?: number; data?: unknown };
+            err.code = typeof msg.code === 'number' ? msg.code : -32603;
+            err.data = msg.data;
+            p.reject(err);
+          }
+        }
+      });
+
+      child.on('exit', (code) => {
+        clearTimeout(timer);
+        this.#spawningChildren.delete(child);
+        const current = this.#readyWorkers.get(workerKey);
+        if (current?.child === child) {
+          if (current.keepaliveTimer) clearInterval(current.keepaliveTimer);
+          this.#readyWorkers.delete(workerKey);
+        }
+        if (this.#workers.get(workerKey) === promiseRef()) {
+          this.#workers.delete(workerKey);
+        }
+        if (!settled) {
+          failStartup(new Error(`Nym worker lane "${workerKey}" exited before ready (code=${code})`));
+        }
+        for (const [, p] of pending) {
+          clearTimeout(p.timer);
+          p.reject(new Error(`Nym worker lane "${workerKey}" exited unexpectedly (code=${code})`));
+        }
+        pending.clear();
+      });
+    });
   }
 
   async #getOrSpawnWorker(
@@ -283,136 +528,35 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
     const existing = this.#workers.get(workerKey);
     if (existing) return existing;
 
-    const promise = (async () => {
-      this.#pruneFailedExits();
+    let promise!: Promise<WorkerHandle>;
+    promise = (async () => {
       const nodes = await this.#loadDirectory();
-      const peerExits = [...this.#readyWorkers.values()].map((w) => w.exit);
-      const excludeIps = [...peerExits.map((e) => e.ip), ...this.#failedExits.map((e) => e.ip)];
-      const excludeNodeIds = [
-        ...peerExits.map((e) => e.nodeId),
-        ...this.#failedExits.map((e) => e.nodeId),
-      ].filter((n): n is number => n !== undefined);
-      const preferredIpr =
-        excludeIps.length > 0 || excludeNodeIds.length > 0
-          ? selectAlternativeIpr(nodes, { ips: excludeIps, nodeIds: excludeNodeIds })?.iprAddress
-          : undefined;
-
-      const workerScript = resolve(dirname(fileURLToPath(import.meta.url)), 'proxy-worker.ts');
-      const initPayload = JSON.stringify({
-        role,
-        chainId,
-        padBytes: this.#padBytes,
-        preferredIpr,
-        peerExits,
-      });
-
-      const child = spawn(process.execPath, [workerScript, initPayload], {
-        stdio: ['pipe', 'pipe', 'pipe'],
-        windowsHide: true,
-      });
-      this.#spawningChildren.add(child);
-      // Drain stderr continuously so verbose Nym WASM logs can never fill the pipe buffer and deadlock the child
-      child.stderr.resume();
-
-      const pending = new Map<
-        string,
-        { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }
-      >();
-      const rl = createInterface({ input: child.stdout, crlfDelay: Infinity });
-
-      const readyHandle = await new Promise<WorkerHandle>((resolveReady, rejectReady) => {
-        let settled = false;
-        const failStartup = (err: Error) => {
-          if (settled) return;
-          settled = true;
-          clearTimeout(timer);
-          this.#spawningChildren.delete(child);
-          rejectReady(err);
-        };
-
-        const timer = setTimeout(() => {
-          child.kill();
-          failStartup(new Error(`Nym worker lane "${workerKey}" (${role}) timed out during tunnel setup`));
-        }, 120_000);
-
-        rl.on('line', (line) => {
-          if (!line.trim()) return;
-          let msg: Record<string, unknown>;
-          try {
-            msg = JSON.parse(line);
-          } catch {
-            return;
-          }
-          if (msg.type === 'ready' && !settled) {
-            settled = true;
-            clearTimeout(timer);
-            this.#spawningChildren.delete(child);
-            const handle: WorkerHandle = {
-              workerKey,
-              laneId,
-              chainId,
+      if (nodes.length === 0) {
+        throw new ExitIsolationViolation(
+          'missing-node-id',
+          'Nym validator directory unavailable; refusing fail-open worker startup without node_id verification',
+        );
+      }
+      let lastErr: unknown;
+      for (let attempt = 0; attempt < MAX_ISOLATION_RETRIES; attempt++) {
+        try {
+          return await this.#spawnSingleAttempt(workerKey, chainId, laneId, role, pinnedAccount, nodes, () => promise);
+        } catch (err) {
+          lastErr = err;
+          if (err instanceof ExitIsolationViolation && err.reasonKind !== 'missing-node-id' && attempt + 1 < MAX_ISOLATION_RETRIES) {
+            this.#emitLaneEvent({
+              event: 'exit_collision_rotated',
               role,
-              pinnedAccount,
-              child,
-              exit: msg.exit as ExitIdentity,
-              dohOperator: String(msg.dohOperator ?? defaultDohForRole(role).operator),
-              rpcOperator: String(msg.rpcOperator ?? ''),
-              requestsServed: 0,
-              lastActivityAt: Date.now(),
-              consecutiveFailures: 0,
-              keepalivesSent: 0,
-              reconnections: this.#laneReconnections.get(workerKey) ?? 0,
-              pending,
-              reqSeq: 0,
-            };
-            this.#readyWorkers.set(workerKey, handle);
-            this.#startKeepalive(handle);
-            resolveReady(handle);
-            return;
+              chainId,
+              reason: err.reasonKind,
+              attempt: attempt + 1,
+            });
+            continue;
           }
-          if (msg.type === 'fatal') {
-            failStartup(new Error(String(msg.error ?? 'worker fatal error')));
-            return;
-          }
-          if ((msg.type === 'rpc_result' || msg.type === 'keepalive_result') && typeof msg.id === 'string') {
-            const p = pending.get(msg.id);
-            if (!p) return;
-            clearTimeout(p.timer);
-            pending.delete(msg.id);
-            if (msg.ok) {
-              p.resolve(msg.result ?? msg.chainId);
-            } else {
-              const err = new Error(String(msg.message ?? 'RPC worker error')) as Error & { code?: number; data?: unknown };
-              err.code = typeof msg.code === 'number' ? msg.code : -32603;
-              err.data = msg.data;
-              p.reject(err);
-            }
-          }
-        });
-
-        child.on('exit', (code) => {
-          clearTimeout(timer);
-          this.#spawningChildren.delete(child);
-          const current = this.#readyWorkers.get(workerKey);
-          if (current?.child === child) {
-            if (current.keepaliveTimer) clearInterval(current.keepaliveTimer);
-            this.#readyWorkers.delete(workerKey);
-          }
-          if (this.#workers.get(workerKey) === promise) {
-            this.#workers.delete(workerKey);
-          }
-          if (!settled) {
-            failStartup(new Error(`Nym worker lane "${workerKey}" exited before ready (code=${code})`));
-          }
-          for (const [, p] of pending) {
-            clearTimeout(p.timer);
-            p.reject(new Error(`Nym worker lane "${workerKey}" exited unexpectedly (code=${code})`));
-          }
-          pending.clear();
-        });
-      });
-
-      return readyHandle;
+          throw err;
+        }
+      }
+      throw lastErr instanceof Error ? lastErr : new Error(String(lastErr));
     })();
 
     this.#workers.set(workerKey, promise);
@@ -457,8 +601,19 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
     paddedBody: string;
     padBytes: number;
   }): Promise<unknown> {
-    if (opts.role === 'broadcast' && (opts.chainId === CHAIN_BSC || opts.chainId === CHAIN_OPBNB) && opts.method === 'eth_sendRawTransaction') {
-      throw Object.assign(new Error(`Mainnet chain ${opts.chainId} is read-only; eth_sendRawTransaction is refused`), { code: 4200 });
+    if (
+      opts.role === 'broadcast' &&
+      opts.method === 'eth_sendRawTransaction' &&
+      ((opts.chainId === CHAIN_BSC && !this.#allowMainnetBroadcast) || opts.chainId === CHAIN_OPBNB)
+    ) {
+      throw Object.assign(
+        new Error(
+          opts.chainId === CHAIN_BSC
+            ? 'Mainnet chain 56 is read-only by default; pass --allow-mainnet-broadcast to opt in'
+            : `Mainnet chain ${opts.chainId} is read-only; eth_sendRawTransaction is refused`,
+        ),
+        { code: 4200 },
+      );
     }
     const workerKey = `${opts.chainId}:${opts.laneId}`;
     const canRetryAfterRotate = opts.method !== 'eth_sendRawTransaction';
@@ -534,6 +689,7 @@ export interface RunningDeadropProxy {
   port: number;
   chainId: number;
   strict: boolean;
+  allowMainnetBroadcast: boolean;
   kAnon: number;
   padBytes: number;
   stats(): ProxyStats;
@@ -597,8 +753,9 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
     throw new Error(`Refusing non-loopback proxy bind "${host}" without --allow-lan`);
   }
   const chainId = opts.chainId ?? 97;
+  const allowMainnetBroadcast = opts.allowMainnetBroadcast === true && chainId === CHAIN_BSC;
   const strict = opts.strict ?? true;
-  const kAnon = opts.kAnon ?? 8;
+  const kAnon = opts.kAnon ?? 0;
   if (!Number.isInteger(kAnon) || (kAnon !== 0 && (kAnon < 2 || kAnon > 64))) {
     throw new RangeError(`kAnon must be 0 or an integer in [2, 64] (got ${kAnon})`);
   }
@@ -613,7 +770,9 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
   const maxReadLanes = Math.max(1, opts.maxReadLanes ?? 4);
   const maxBroadcastLanes = Math.max(1, opts.maxBroadcastLanes ?? 4);
   const ringSalt = opts.ringSalt ?? generateLocalRingSalt();
-  const router = opts.router ?? new SubprocessNymProxyRouter({ chainId, padBytes, keepaliveMs });
+  const router =
+    opts.router ??
+    new SubprocessNymProxyRouter({ chainId, padBytes, keepaliveMs, allowMainnetBroadcast });
 
   const accountReadLanes = new Map<string, string>();
   const accountBroadcastLanes = new Map<string, string>();
@@ -691,14 +850,21 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
       }
     }
 
-    // Broadcast path: enforce mainnet read-only guard (BSC 56 & opBNB 204) & per-account Broadcast lane isolation
+    // Broadcast path: enforce mainnet read-only guard by default (opt-in --allow-mainnet-broadcast for BSC 56 only; opBNB 204 stays read-only)
     if (inspection.isBroadcast) {
-      if (chainId === CHAIN_BSC || chainId === CHAIN_OPBNB) {
+      if ((chainId === CHAIN_BSC && !allowMainnetBroadcast) || chainId === CHAIN_OPBNB) {
         stats.blockedRequests += 1;
-        return makeRpcError(id, 4200, `Mainnet chain ${chainId} is read-only in Deadrop proxy; eth_sendRawTransaction refused`);
+        return makeRpcError(
+          id,
+          4200,
+          chainId === CHAIN_BSC
+            ? 'Mainnet chain 56 is read-only by default in Deadrop proxy; pass --allow-mainnet-broadcast to opt in'
+            : `Mainnet chain ${chainId} is read-only in Deadrop proxy; eth_sendRawTransaction refused`,
+        );
       }
       stats.broadcastRequests += 1;
-      const recoveredSender = await tryRecoverSenderFromRawTx(params[0]);
+      const rawTxParam = params[0];
+      const recoveredSender = await tryRecoverSenderFromRawTx(rawTxParam);
       let bcastLane: { laneId: string; pinnedAccount?: string };
       try {
         bcastLane = resolveBroadcastLane(recoveredSender);
@@ -706,6 +872,15 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
         stats.blockedRequests += 1;
         const err = e as { code?: number; message?: string };
         return makeRpcError(id, err.code ?? -32010, String(err.message ?? e));
+      }
+      // Pre-compute and register the deterministic txHash BEFORE dispatch so even if eth_sendRawTransaction
+      // times out after entering the mempool, subsequent receipt polls NEVER fall back to a Read lane!
+      if (typeof rawTxParam === 'string' && /^0x[0-9a-fA-F]+$/.test(rawTxParam) && rawTxParam.length % 2 === 0) {
+        try {
+          rememberBroadcastTx(keccak256(rawTxParam as Hex), bcastLane);
+        } catch {
+          // ignore malformed hex
+        }
       }
       const rawBody = JSON.stringify({ jsonrpc: '2.0', id: 1, method: req.method, params });
       const paddedBody = padBytes >= 64 ? padJsonRpcBody(rawBody, padBytes) : rawBody;
@@ -848,6 +1023,7 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
           status: 'ok',
           chainId,
           strict,
+          allowMainnetBroadcast,
           kAnon,
           padBytes,
           keepaliveMs,
@@ -969,6 +1145,7 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
     port: actualPort,
     chainId,
     strict,
+    allowMainnetBroadcast,
     kAnon,
     padBytes,
     stats: () => ({ ...stats }),

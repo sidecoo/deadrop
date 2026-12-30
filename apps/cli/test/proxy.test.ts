@@ -1,15 +1,26 @@
+import { PassThrough } from 'node:stream';
 import { describe, expect, it } from 'vitest';
-import { encodeFunctionData, parseAbi } from 'viem';
+import { encodeFunctionData, keccak256, parseAbi, type Hex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import {
   BNB_COMMON_SPENDERS,
   BNB_STACK_TOKENS,
+  CHAIN_BSC,
   CHAIN_OPBNB,
   MULTICALL3_ADDRESS,
   encodeSingleAccountMulticall3Portfolio,
+  type ExitIdentity,
+  type NymDescribedNodeRaw,
 } from '../../../packages/nym-transport/src/index.ts';
 import { parseCliArgs } from '../src/cli.ts';
-import { startDeadropProxy, type LaneSnapshot, type ProxyRouterBackend } from '../src/proxy.ts';
+import {
+  SubprocessNymProxyRouter,
+  startDeadropProxy,
+  type LaneSnapshot,
+  type ProxyRouterBackend,
+  type SpawnedWorkerProcess,
+  type WorkerSpawnInit,
+} from '../src/proxy.ts';
 
 const ALICE_KEY = '0x0000000000000000000000000000000000000000000000000000000000000001' as const;
 const BOB_KEY = '0x0000000000000000000000000000000000000000000000000000000000000002' as const;
@@ -107,11 +118,23 @@ describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
       maxGasGwei: 3,
       keyEnv: 'DEADROP_MAINNET_PK',
     });
-    expect(parseCliArgs(['proxy', '--no-strict', '--k-anon', '0', '--allow-lan'])).toMatchObject({
+    expect(parseCliArgs(['proxy', '--no-strict', '--k-anon', '0', '--allow-lan', '--allow-mainnet-broadcast'])).toMatchObject({
       command: 'proxy',
       strict: false,
       kAnon: 0,
       allowLan: true,
+      allowMainnetBroadcast: true,
+    });
+    expect(parseCliArgs(['proxy'])).toMatchObject({
+      command: 'proxy',
+      kAnon: 0, // Experimental decoy ring disabled by default
+      allowMainnetBroadcast: false,
+    });
+    expect(parseCliArgs(['wrap', '--chain', '97', '--', 'node', 'examples/unmodified-viem-agent.mjs'])).toMatchObject({
+      command: 'wrap',
+      chainId: 97,
+      proxyPort: 0,
+      wrapCommand: ['node', 'examples/unmodified-viem-agent.mjs'],
     });
     expect(() => parseCliArgs(['proxy', '--k-anon', 'abc'])).toThrow(/Invalid integer/);
   });
@@ -343,6 +366,354 @@ describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
       expect(calls).toHaveLength(1); // zero upstream dispatches for blocked cross-account multicall
     } finally {
       await proxy.close();
+    }
+  });
+
+  // =========================================================================
+  // P0 Regression Counter-Example Tests (4 Isolation Vulnerabilities + Mainnet Opt-In)
+  // =========================================================================
+
+  it('[P0 #1 Race Counter-Example] detects concurrent worker exit collision at ready time and forces rotation to a distinct exit', async () => {
+    const sampleNodes: NymDescribedNodeRaw[] = [
+      {
+        node_id: 1001,
+        description: {
+          host_information: { ip_address: ['45.10.20.1'], hostname: 'exit-a.nym.test' },
+          declared_role: { exit_ipr: true, entry: true },
+          auxiliary_details: { location: 'DE' },
+          ip_packet_router: { address: 'ipr-a@keyA' },
+        },
+      },
+      {
+        node_id: 2002,
+        description: {
+          host_information: { ip_address: ['91.226.40.2'], hostname: 'exit-b.nym.test' },
+          declared_role: { exit_ipr: true, entry: true },
+          auxiliary_details: { location: 'NL' },
+          ip_packet_router: { address: 'ipr-b@keyB' },
+        },
+      },
+    ];
+    const exitA: ExitIdentity = { ip: '45.10.20.1', subnet24: '45.10.20.0/24', nodeId: 1001, location: 'DE', matchedDirectory: true };
+    const exitB: ExitIdentity = { ip: '91.226.40.2', subnet24: '91.226.40.0/24', nodeId: 2002, location: 'NL', matchedDirectory: true };
+
+    const spawnRecords: Array<{ role: string; exit: ExitIdentity; killed: boolean }> = [];
+    let spawnCount = 0;
+
+    // Simulate concurrent startup race:
+    // Spawn #1 (lane A) gets exitA (ready in 10ms)
+    // Spawn #2 (lane B, launched concurrently while lane A is not yet ready!) ALSO gets exitA (ready in 25ms)
+    // Router MUST reject Spawn #2 on re-check, kill it, and Spawn #3 rotates to exitB!
+    const router = new SubprocessNymProxyRouter({
+      chainId: 97,
+      padBytes: 2048,
+      keepaliveMs: 0,
+      loadDirectory: async () => sampleNodes,
+      spawnWorker: (init: WorkerSpawnInit): SpawnedWorkerProcess => {
+        spawnCount += 1;
+        const mySpawn = spawnCount;
+        const chosenExit = mySpawn <= 2 ? exitA : exitB;
+        const stdout = new PassThrough();
+        const rec = { role: init.role, exit: chosenExit, killed: false };
+        spawnRecords.push(rec);
+        const exitListeners: Array<(c: number | null) => void> = [];
+
+        setTimeout(() => {
+          if (rec.killed) return;
+          stdout.write(
+            JSON.stringify({
+              type: 'ready',
+              role: init.role,
+              chainId: init.chainId,
+              exit: chosenExit,
+              dohOperator: init.role === 'broadcast' ? 'AdGuard' : 'Quad9',
+              rpcOperator: 'rpc.test',
+            }) + '\n',
+          );
+        }, mySpawn === 1 ? 10 : 25);
+
+        return {
+          stdout,
+          stdin: {
+            write(chunk: string) {
+              const msg = JSON.parse(chunk.trim()) as { id?: string; type: string };
+              if (msg.type === 'rpc') {
+                stdout.write(JSON.stringify({ type: 'rpc_result', id: msg.id, ok: true, result: '0x61' }) + '\n');
+              }
+            },
+          },
+          kill() {
+            rec.killed = true;
+            stdout.end();
+            for (const fn of exitListeners) fn(0);
+          },
+          on(_ev, fn) {
+            exitListeners.push(fn);
+          },
+        };
+      },
+    });
+
+    try {
+      // Launch two lanes concurrently before either is ready
+      const [r1, r2] = await Promise.all([
+        router.dispatch({
+          role: 'read',
+          laneId: 'read:acct-a',
+          pinnedAccount: ALICE,
+          chainId: 97,
+          method: 'eth_chainId',
+          params: [],
+          paddedBody: '{}',
+          padBytes: 0,
+        }),
+        router.dispatch({
+          role: 'read',
+          laneId: 'read:acct-b',
+          pinnedAccount: BOB,
+          chainId: 97,
+          method: 'eth_chainId',
+          params: [],
+          paddedBody: '{}',
+          padBytes: 0,
+        }),
+      ]);
+      expect(r1).toBe('0x61');
+      expect(r2).toBe('0x61');
+      // Spawn #2 collided with Spawn #1's exitA and was killed; Spawn #3 rotated to exitB
+      expect(spawnRecords).toHaveLength(3);
+      expect(spawnRecords[1]?.killed).toBe(true);
+      const activeLanes = router.listLanes();
+      expect(activeLanes).toHaveLength(2);
+      expect(activeLanes[0]?.exit?.nodeId).not.toBe(activeLanes[1]?.exit?.nodeId);
+      expect(activeLanes[0]?.exit?.subnet24).not.toBe(activeLanes[1]?.exit?.subnet24);
+    } finally {
+      await router.close();
+    }
+  });
+
+  it('[P0 #2 Directory Failure Counter-Example] fails closed when Nym validator directory is empty or worker exit lacks nodeId', async () => {
+    // Case A: Directory returns empty -> must reject startup fail-closed
+    const emptyDirRouter = new SubprocessNymProxyRouter({
+      chainId: 97,
+      padBytes: 2048,
+      keepaliveMs: 0,
+      loadDirectory: async () => [],
+    });
+    await expect(
+      emptyDirRouter.dispatch({
+        role: 'read',
+        laneId: 'read:acct-a',
+        chainId: 97,
+        method: 'eth_blockNumber',
+        params: [],
+        paddedBody: '{}',
+        padBytes: 0,
+      }),
+    ).rejects.toThrow(/missing-node-id|directory unavailable/i);
+    await emptyDirRouter.close();
+
+    // Case B: Worker reports an unattributed exit (nodeId undefined, matchedDirectory false) -> must reject fail-closed
+    const unattributedRouter = new SubprocessNymProxyRouter({
+      chainId: 97,
+      padBytes: 2048,
+      keepaliveMs: 0,
+      loadDirectory: async () => [
+        {
+          node_id: 1001,
+          description: {
+            host_information: { ip_address: ['45.10.20.1'] },
+            declared_role: { exit_ipr: true },
+            ip_packet_router: { address: 'ipr@k' },
+          },
+        },
+      ],
+      spawnWorker: (init: WorkerSpawnInit): SpawnedWorkerProcess => {
+        const stdout = new PassThrough();
+        setTimeout(() => {
+          stdout.write(
+            JSON.stringify({
+              type: 'ready',
+              role: init.role,
+              chainId: init.chainId,
+              exit: { ip: '198.51.100.77', subnet24: '198.51.100.0/24', matchedDirectory: false },
+            }) + '\n',
+          );
+        }, 5);
+        return { stdout, stdin: { write() {} }, kill() { stdout.end(); }, on() {} };
+      },
+    });
+    await expect(
+      unattributedRouter.dispatch({
+        role: 'read',
+        laneId: 'read:acct-a',
+        chainId: 97,
+        method: 'eth_blockNumber',
+        params: [],
+        paddedBody: '{}',
+        padBytes: 0,
+      }),
+    ).rejects.toThrow(/missing-node-id/i);
+    await unattributedRouter.close();
+  });
+
+  it('[P0 #3 Account Leak Counter-Example] partitions eth_getCode, eth_getStorageAt, and eth_getProof into per-account Read lanes (never read:global)', async () => {
+    const { router, calls } = createMockRouter();
+    const proxy = await startDeadropProxy({
+      host: '127.0.0.1',
+      port: 0,
+      chainId: 97,
+      strict: true,
+      kAnon: 0,
+      padBytes: 2048,
+      router,
+    });
+    try {
+      await postRpc(proxy.url, { jsonrpc: '2.0', id: 30, method: 'eth_getCode', params: [ALICE, 'latest'] });
+      await postRpc(proxy.url, { jsonrpc: '2.0', id: 31, method: 'eth_getStorageAt', params: [BOB, '0x0', 'latest'] });
+      await postRpc(proxy.url, { jsonrpc: '2.0', id: 32, method: 'eth_getProof', params: [ALICE, ['0x0'], 'latest'] });
+
+      expect(calls).toHaveLength(3);
+      // None of these account-bearing calls may ever fall through to read:global!
+      expect(calls.every((c) => c.laneId !== 'read:global')).toBe(true);
+      expect(calls[0]?.pinnedAccount).toBe(ALICE);
+      expect(calls[1]?.pinnedAccount).toBe(BOB);
+      expect(calls[2]?.pinnedAccount).toBe(ALICE);
+      expect(calls[0]?.laneId).toBe(calls[2]?.laneId);
+      expect(calls[0]?.laneId).not.toBe(calls[1]?.laneId);
+
+      // Cross-account batch mixing eth_getCode(ALICE) + eth_getStorageAt(BOB) must be blocked in --strict mode
+      const crossBatch = await (
+        await postRpc(proxy.url, [
+          { jsonrpc: '2.0', id: 33, method: 'eth_getCode', params: [ALICE, 'latest'] },
+          { jsonrpc: '2.0', id: 34, method: 'eth_getStorageAt', params: [BOB, '0x0', 'latest'] },
+        ])
+      ).json();
+      expect(crossBatch[0].error?.data?.code).toBe('cross_account_batch');
+      expect(calls).toHaveLength(3);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  it('[P0 #4 Broadcast Timeout Counter-Example] pre-registers txHash from rawTx before dispatch so receipt polling stays on Broadcast lane after timeout', async () => {
+    const calls: RecordedDispatch[] = [];
+    const timeoutRouter: ProxyRouterBackend = {
+      async dispatch(opts) {
+        calls.push({
+          role: opts.role,
+          laneId: opts.laneId,
+          pinnedAccount: opts.pinnedAccount,
+          chainId: opts.chainId,
+          method: opts.method,
+          params: opts.params,
+          paddedBytes: new TextEncoder().encode(opts.paddedBody).byteLength,
+        });
+        if (opts.method === 'eth_sendRawTransaction') {
+          throw new Error('Nym worker lane timed out servicing eth_sendRawTransaction');
+        }
+        if (opts.method === 'eth_getTransactionReceipt') {
+          return { blockNumber: '0x999', status: '0x1', gasUsed: '0x5208' };
+        }
+        return '0x1';
+      },
+      listLanes: () => [],
+      async close() {},
+    };
+
+    const proxy = await startDeadropProxy({
+      host: '127.0.0.1',
+      port: 0,
+      chainId: 97,
+      strict: true,
+      kAnon: 0,
+      padBytes: 2048,
+      router: timeoutRouter,
+    });
+
+    try {
+      const signedRawTx = await ALICE_ACC.signTransaction({
+        chainId: 97,
+        to: '0x000000000000000000000000000000000000dEaD',
+        value: 1n,
+        nonce: 0,
+        gas: 21_000n,
+        gasPrice: 1_000_000_000n,
+        type: 'legacy',
+      });
+      const expectedHash = keccak256(signedRawTx as Hex);
+
+      // 1. Broadcast times out (returns JSON-RPC error, no txHash in response)
+      const bcastRes = await (
+        await postRpc(proxy.url, { jsonrpc: '2.0', id: 40, method: 'eth_sendRawTransaction', params: [signedRawTx] })
+      ).json();
+      expect(bcastRes.error).toBeDefined();
+
+      // 2. Wallet subsequently polls eth_getTransactionReceipt(expectedHash)
+      const rcptRes = await (
+        await postRpc(proxy.url, { jsonrpc: '2.0', id: 41, method: 'eth_getTransactionReceipt', params: [expectedHash] })
+      ).json();
+      expect(rcptRes.result?.status).toBe('0x1');
+
+      // 3. Receipt lookup MUST have stayed on Alice's exact Broadcast lane (NEVER leaked to Read lane!)
+      expect(calls).toHaveLength(2);
+      expect(calls[0]?.role).toBe('broadcast');
+      expect(calls[1]?.role).toBe('broadcast');
+      expect(calls[1]?.laneId).toBe(calls[0]?.laneId);
+      expect(calls[1]?.pinnedAccount).toBe(ALICE);
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  it('supports opt-in --allow-mainnet-broadcast strictly for BSC Mainnet (56) while keeping opBNB (204) read-only', async () => {
+    const { router, calls } = createMockRouter();
+    const proxy56 = await startDeadropProxy({
+      host: '127.0.0.1',
+      port: 0,
+      chainId: CHAIN_BSC,
+      strict: true,
+      allowMainnetBroadcast: true,
+      kAnon: 0,
+      padBytes: 2048,
+      router,
+    });
+    const proxy204 = await startDeadropProxy({
+      host: '127.0.0.1',
+      port: 0,
+      chainId: CHAIN_OPBNB,
+      strict: true,
+      allowMainnetBroadcast: true, // opBNB 204 must STILL remain read-only!
+      kAnon: 0,
+      padBytes: 2048,
+      router,
+    });
+    try {
+      const signed56 = await ALICE_ACC.signTransaction({
+        chainId: 56,
+        to: BOB as `0x${string}`,
+        value: 0n,
+        nonce: 0,
+        gas: 21_000n,
+        gasPrice: 100_000_000n,
+        type: 'legacy',
+      });
+      const ok56 = await (
+        await postRpc(proxy56.url, { jsonrpc: '2.0', id: 50, method: 'eth_sendRawTransaction', params: [signed56] })
+      ).json();
+      expect(ok56.error).toBeUndefined();
+      expect(ok56.result).toMatch(/^0x[0-9a-f]{64}$/);
+      expect(calls[0]?.chainId).toBe(56);
+      expect(calls[0]?.role).toBe('broadcast');
+      expect(calls[0]?.pinnedAccount).toBe(ALICE);
+
+      const refused204 = await (
+        await postRpc(proxy204.url, { jsonrpc: '2.0', id: 51, method: 'eth_sendRawTransaction', params: [signed56] })
+      ).json();
+      expect(refused204.error?.code).toBe(4200);
+    } finally {
+      await proxy56.close();
+      await proxy204.close();
     }
   });
 });

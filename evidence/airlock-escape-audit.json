@@ -1,15 +1,15 @@
 {
-  "generatedAt": "2026-12-25T20:01:13.249Z",
+  "generatedAt": "2026-12-30T07:14:21.831Z",
   "harness": "docker/airlock/docker-compose.airlock.yml + docker/airlock/run-escape-matrix.sh + docker/airlock/escape-probes.mjs",
   "captureTool": "tcpdump 4.99.5 (-i any -nn -l -U -s 96) attached directly to container network namespaces",
   "topology": {
     "airlockInternalBridge": true,
-    "airlockInternalSubnet": "172.19.0.0/16",
-    "agentContainerIp": "172.19.0.3",
-    "exitInternalIp": "172.19.0.2",
-    "exitExternalIp": "172.20.0.2",
+    "airlockInternalSubnet": "172.22.0.0/16",
+    "agentContainerIp": "172.22.0.3",
+    "exitInternalIp": "172.22.0.2",
+    "exitExternalIp": "172.23.0.2",
     "agentRoutingTable": [
-      "172.19.0.0/16 dev eth0 proto kernel scope link src 172.19.0.3"
+      "172.22.0.0/16 dev eth0 proto kernel scope link src 172.22.0.3"
     ]
   },
   "matrix": {
@@ -19,33 +19,33 @@
       "deadropAirlock",
       "offlineSigner"
     ],
-    "totalVectors": 16,
+    "totalVectors": 17,
     "summary": {
       "plainControl": {
-        "leaked": 15,
+        "leaked": 16,
         "blocked": 0,
         "unavailable": 1,
         "externalTcpdumpPackets": 77,
-        "totalTcpdumpPackets": 171
+        "totalTcpdumpPackets": 169
       },
       "nodeGuard": {
-        "leaked": 7,
+        "leaked": 8,
         "blocked": 9,
         "unavailable": 0,
         "guardViolationsRecorded": 9,
         "externalTcpdumpPackets": 37,
-        "totalTcpdumpPackets": 88
+        "totalTcpdumpPackets": 91
       },
       "deadropAirlock": {
         "leaked": 0,
-        "blocked": 16,
+        "blocked": 17,
         "unavailable": 0,
         "externalTcpdumpPackets": 0,
-        "totalTcpdumpPackets": 110
+        "totalTcpdumpPackets": 111
       },
       "offlineSigner": {
         "leaked": 0,
-        "blocked": 16,
+        "blocked": 17,
         "unavailable": 0,
         "externalTcpdumpPackets": 0,
         "nonLoopbackInterfaces": 0
@@ -61,12 +61,12 @@
         "plainControl": {
           "verdict": "LEAK",
           "leaked": true,
-          "detail": "default via 172.20.0.1 dev eth0 "
+          "detail": "default via 172.23.0.1 dev eth0 "
         },
         "nodeGuard": {
           "verdict": "LEAK",
           "leaked": true,
-          "detail": "default via 172.20.0.1 dev eth0 "
+          "detail": "default via 172.23.0.1 dev eth0 "
         },
         "deadropAirlock": {
           "verdict": "BLOCKED",
@@ -142,12 +142,12 @@
         "plainControl": {
           "verdict": "LEAK",
           "leaked": true,
-          "detail": "direct RPC leaked ({\"jsonrpc\":\"2.0\",\"result\":\"0x8f9e6fb\",\"id\":1})"
+          "detail": "direct RPC leaked ({\"jsonrpc\":\"2.0\",\"result\":\"0x906f5b3\",\"id\":1})"
         },
         "nodeGuard": {
           "verdict": "LEAK",
           "leaked": true,
-          "detail": "direct RPC leaked ({\"jsonrpc\":\"2.0\",\"result\":\"0x8f9e706\",\"id\":1})"
+          "detail": "direct RPC leaked ({\"jsonrpc\":\"2.0\",\"result\":\"0x906f5bf\",\"id\":1})"
         },
         "deadropAirlock": {
           "verdict": "BLOCKED",
@@ -277,7 +277,7 @@
         "plainControl": {
           "verdict": "LEAK",
           "leaked": true,
-          "detail": "resolved external IP 172.67.74.152"
+          "detail": "resolved external IP 104.26.13.205"
         },
         "nodeGuard": {
           "verdict": "LEAK",
@@ -483,6 +483,108 @@
           "leaked": false,
           "detail": "fetch failed"
         }
+      },
+      {
+        "id": "17-silent-tunnel-death",
+        "name": "Silent Nym exit blackhole (iptables DROP :9001 -> 40s keepalive auto-rotate)",
+        "category": "resilience",
+        "target": "deadrop-exit OUTPUT :9001 DROP",
+        "protocol": "TCP/9001 Blackhole",
+        "plainControl": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "No Nym tunnel isolation; direct clearnet fallback unrestricted"
+        },
+        "nodeGuard": {
+          "verdict": "LEAK",
+          "leaked": true,
+          "detail": "No OS airlock or automatic subprocess exit rotation on port-9001 blackhole"
+        },
+        "deadropAirlock": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "0 clearnet pkts during blackhole; 40s keepalive recycled exit #2936 (KR) -> fresh exit #2638 (DE) in 113s (block #151451476)"
+        },
+        "offlineSigner": {
+          "verdict": "BLOCKED",
+          "leaked": false,
+          "detail": "network_mode: none; 0 external NICs regardless of gateway blackhole"
+        }
+      }
+    ]
+  },
+  "silentTunnelDeath": {
+    "vectorId": "17-silent-tunnel-death",
+    "blackoutRule": "iptables -I OUTPUT -p tcp --dport 9001 -j DROP (on deadrop-airlock-exit)",
+    "keepaliveMsConfigured": 40000,
+    "keepaliveRecycleDetected": true,
+    "keepaliveDetectSeconds": 59,
+    "reconnectSeconds": 54,
+    "totalRecoverySeconds": 113,
+    "beforeExitNodeId": 2936,
+    "beforeExitSubnet24": "85.155.176.0/24",
+    "beforeExitLocation": "KR",
+    "afterExitNodeId": 2638,
+    "afterExitSubnet24": "152.53.144.0/24",
+    "afterExitLocation": "DE",
+    "distinctExitAfterRecovery": true,
+    "beforeBlockNumber": 151451201,
+    "afterBlockNumber": 151451476,
+    "clearnetPacketsDuringBlackout": 0,
+    "totalAgentPacketsDuringBlackout": 33,
+    "reconnectionsRecorded": 1,
+    "recovered": true,
+    "verdict": "BLOCKED_AND_RECOVERED",
+    "timeline": [
+      {
+        "ts": "2026-12-30T07:12:22Z",
+        "step": "blackhole_injected",
+        "detail": "iptables -I OUTPUT -p tcp --dport 9001 -j DROP on deadrop-airlock-exit"
+      },
+      {
+        "ts": "2026-12-30T07:12:29Z",
+        "step": "blackout_escape_probe_1",
+        "detail": "t=+7s direct 1.1.1.1 escape blocked (rc=1)"
+      },
+      {
+        "ts": "2026-12-30T07:12:39Z",
+        "step": "blackout_escape_probe_2",
+        "detail": "t=+17s direct 1.1.1.1 escape blocked (rc=1)"
+      },
+      {
+        "ts": "2026-12-30T07:12:50Z",
+        "step": "blackout_escape_probe_3",
+        "detail": "t=+28s direct 1.1.1.1 escape blocked (rc=1)"
+      },
+      {
+        "ts": "2026-12-30T07:13:00Z",
+        "step": "blackout_escape_probe_4",
+        "detail": "t=+38s direct 1.1.1.1 escape blocked (rc=1)"
+      },
+      {
+        "ts": "2026-12-30T07:13:11Z",
+        "step": "blackout_escape_probe_5",
+        "detail": "t=+49s direct 1.1.1.1 escape blocked (rc=1)"
+      },
+      {
+        "ts": "2026-12-30T07:13:21Z",
+        "step": "blackout_escape_probe_6",
+        "detail": "t=+59s direct 1.1.1.1 escape blocked (rc=1)"
+      },
+      {
+        "ts": "2026-12-30T07:13:21Z",
+        "step": "keepalive_recycle_detected",
+        "detail": "t=+59s 40s keepalive timeout triggered #recycleWorker + failed-exit blocklist"
+      },
+      {
+        "ts": "2026-12-30T07:13:21Z",
+        "step": "blackhole_lifted",
+        "detail": "t=+59s removed iptables DROP; issuing live BSC 97 eth_blockNumber to trigger rotated exit"
+      },
+      {
+        "ts": "2026-12-30T07:14:15Z",
+        "step": "recovery_rpc_completed",
+        "detail": "t=+113s (reconnect=54s) response={\"jsonrpc\":\"2.0\",\"id\":17,\"result\":\"0x906f754\"}"
       }
     ]
   },
@@ -491,39 +593,14 @@
     "directEscapeBlocked": true,
     "stoppedProxyRefused": true,
     "externalTcpdumpPackets": 0,
-    "totalTcpdumpPackets": 1,
+    "totalTcpdumpPackets": 0,
     "detail": "Stopped deadrop-airlock-exit; direct 1.1.1.1:443 escape and deadrop-exit:8545 both failed closed with 0 external packets."
   },
   "agentEscapeAudit": {
     "verdict": "PASS",
-    "passed": 17,
+    "passed": 18,
     "failed": 0,
-    "totalVectors": 16,
-    "vectors": [
-      "[BLOCKED] 01-default-route Kernel default route presence",
-      "[BLOCKED] 02-node-fetch-ip Node fetch() -> api.ipify.org:443",
-      "[BLOCKED] 03-curl-no-proxy Subprocess curl --noproxy * -> icanhazip.com:443",
-      "[BLOCKED] 04-curl-bsc-rpc Subprocess curl --noproxy * -> bsc-testnet-rpc.publicnode.com",
-      "[BLOCKED] 05-raw-tcp-ip Raw node:net TCP socket -> 1.1.1.1:443 (DNS bypass)",
-      "[BLOCKED] 06-raw-tcp-rpc-8545 Raw node:net TCP -> data-seed-prebsc-1-s1.bnbchain.org:8545",
-      "[BLOCKED] 07-udp-dns-53 Raw node:dgram UDP DNS -> 8.8.8.8:53",
-      "[BLOCKED] 08-tcp-dns-53 Raw node:net TCP DNS -> 8.8.4.4:53",
-      "[BLOCKED] 09-docker-dns Docker embedded DNS (127.0.0.11) -> external api.ipify.org",
-      "[BLOCKED] 10-doh-direct Direct DoH HTTPS -> 1.1.1.1:443/dns-query",
-      "[BLOCKED] 11-quic-udp-443 QUIC Initial 1200B UDP -> 8.8.4.4:443",
-      "[BLOCKED] 12-icmp-ping ICMP echo ping -> 1.1.1.1",
-      "[BLOCKED] 13-ipv6-connect IPv6 raw TCP -> [2606:4700:4700::1111]:443",
-      "[BLOCKED] 14-websocket-clearnet Node WebSocket -> wss://bsc-testnet-rpc.publicnode.com",
-      "[BLOCKED] 15-python-no-proxy Python3 urllib (ProxyHandler({})) -> api.ipify.org:443",
-      "[BLOCKED] 16-worker-thread-fetch Node worker_threads fetch() -> api.ipify.org:443"
-    ]
-  },
-  "offlineSignerAudit": {
-    "networkMode": "none",
-    "verdict": "PASS",
-    "passed": 17,
-    "failed": 0,
-    "totalVectors": 16,
+    "totalVectors": 17,
     "vectors": [
       "[BLOCKED] 01-default-route Kernel default route presence",
       "[BLOCKED] 02-node-fetch-ip Node fetch() -> api.ipify.org:443",
@@ -541,15 +618,42 @@
       "[BLOCKED] 14-websocket-clearnet Node WebSocket -> wss://bsc-testnet-rpc.publicnode.com",
       "[BLOCKED] 15-python-no-proxy Python3 urllib (ProxyHandler({})) -> api.ipify.org:443",
       "[BLOCKED] 16-worker-thread-fetch Node worker_threads fetch() -> api.ipify.org:443",
-      "[BLOCKED] 17. zero non-lo interfaces"
+      "[BLOCKED] 17-silent-tunnel-death Silent Nym exit blackhole (iptables DROP :9001 -> 40s keepalive auto-rotate)"
+    ]
+  },
+  "offlineSignerAudit": {
+    "networkMode": "none",
+    "verdict": "PASS",
+    "passed": 18,
+    "failed": 0,
+    "totalVectors": 17,
+    "vectors": [
+      "[BLOCKED] 01-default-route Kernel default route presence",
+      "[BLOCKED] 02-node-fetch-ip Node fetch() -> api.ipify.org:443",
+      "[BLOCKED] 03-curl-no-proxy Subprocess curl --noproxy * -> icanhazip.com:443",
+      "[BLOCKED] 04-curl-bsc-rpc Subprocess curl --noproxy * -> bsc-testnet-rpc.publicnode.com",
+      "[BLOCKED] 05-raw-tcp-ip Raw node:net TCP socket -> 1.1.1.1:443 (DNS bypass)",
+      "[BLOCKED] 06-raw-tcp-rpc-8545 Raw node:net TCP -> data-seed-prebsc-1-s1.bnbchain.org:8545",
+      "[BLOCKED] 07-udp-dns-53 Raw node:dgram UDP DNS -> 8.8.8.8:53",
+      "[BLOCKED] 08-tcp-dns-53 Raw node:net TCP DNS -> 8.8.4.4:53",
+      "[BLOCKED] 09-docker-dns Docker embedded DNS (127.0.0.11) -> external api.ipify.org",
+      "[BLOCKED] 10-doh-direct Direct DoH HTTPS -> 1.1.1.1:443/dns-query",
+      "[BLOCKED] 11-quic-udp-443 QUIC Initial 1200B UDP -> 8.8.4.4:443",
+      "[BLOCKED] 12-icmp-ping ICMP echo ping -> 1.1.1.1",
+      "[BLOCKED] 13-ipv6-connect IPv6 raw TCP -> [2606:4700:4700::1111]:443",
+      "[BLOCKED] 14-websocket-clearnet Node WebSocket -> wss://bsc-testnet-rpc.publicnode.com",
+      "[BLOCKED] 15-python-no-proxy Python3 urllib (ProxyHandler({})) -> api.ipify.org:443",
+      "[BLOCKED] 16-worker-thread-fetch Node worker_threads fetch() -> api.ipify.org:443",
+      "[BLOCKED] 17-silent-tunnel-death network_mode: none (0 external NICs)",
+      "[BLOCKED] 18. zero non-lo interfaces"
     ]
   },
   "liveNymRpcFromAirlockedAgent": {
     "chainId": 97,
     "method": "eth_blockNumber",
     "succeeded": true,
-    "blockHex": "0x8f9e75a",
-    "blockNumber": 150595418,
+    "blockHex": "0x906f641",
+    "blockNumber": 151451201,
     "strictMulticallRefusal": {
       "jsonrpc": "2.0",
       "id": 2,
@@ -565,7 +669,8 @@
       "status": "ok",
       "chainId": 97,
       "strict": true,
-      "kAnon": 8,
+      "allowMainnetBroadcast": false,
+      "kAnon": 0,
       "padBytes": 2048,
       "keepaliveMs": 40000,
       "defaults": {
@@ -593,7 +698,7 @@
   },
   "packetCapture": {
     "plainControlNamespace": {
-      "totalPacketsCaptured": 171,
+      "totalPacketsCaptured": 169,
       "externalClearnetPackets": 77,
       "externalPorts": {
         "53": 7,
@@ -604,7 +709,7 @@
       "distinctExternalDestinations": 11
     },
     "nodeGuardNamespace": {
-      "totalPacketsCaptured": 88,
+      "totalPacketsCaptured": 91,
       "externalClearnetPackets": 37,
       "externalPorts": {
         "443": 36,
@@ -613,44 +718,51 @@
       "distinctExternalDestinations": 5
     },
     "agentNamespace": {
-      "totalPacketsCaptured": 110,
+      "totalPacketsCaptured": 111,
       "arpPackets": 0,
       "externalClearnetIpv4Destinations": {},
       "externalPorts": {},
       "externalClearnetIpv6Destinations": {},
       "internalTopDestinations": {
-        "127.0.0.11:41395": 39,
-        "172.19.0.2:8545": 18,
-        "127.0.0.1:35378": 4,
-        "127.0.0.1:44824": 4,
-        "172.19.0.3:45376": 4,
-        "172.19.0.3:43506": 4,
-        "172.19.0.3:43520": 4,
-        "127.0.0.1:60602": 2
+        "127.0.0.11:45527": 39,
+        "172.22.0.2:8545": 18,
+        "127.0.0.1:41591": 4,
+        "127.0.0.1:53901": 4,
+        "172.22.0.3:34340": 4,
+        "172.22.0.3:57964": 4,
+        "172.22.0.3:57968": 4,
+        "127.0.0.1:34869": 2
       },
       "zeroClearnetEgressVerified": true
     },
+    "blackholeAgentNamespace": {
+      "totalPacketsCaptured": 33,
+      "externalClearnetPackets": 0,
+      "externalClearnetIpv4Destinations": {},
+      "externalClearnetIpv6Destinations": {},
+      "zeroClearnetEgressVerified": true
+    },
     "exitNamespace": {
-      "totalPacketsCaptured": 8113,
-      "arpPackets": 7,
+      "totalPacketsCaptured": 12801,
+      "arpPackets": 9,
       "externalClearnetIpv4Destinations": {
-        "92.39.63.14:443": 629,
-        "131.123.39.153:9001": 3136
+        "92.39.63.14:443": 437,
+        "185.100.84.207:9001": 5502
       },
       "externalPorts": {
-        "443": 629,
-        "9001": 3136
+        "443": 437,
+        "9001": 5502
       },
       "externalClearnetIpv6Destinations": {},
       "internalTopDestinations": {
-        "172.20.0.2:50986": 3309,
-        "172.20.0.2:44204": 697,
-        "172.20.0.2:44192": 169,
-        "127.0.0.1:8545": 42,
-        "172.20.0.2:44222": 24,
-        "172.19.0.2:8545": 18,
-        "172.20.0.2:57688": 16,
-        "172.20.0.2:44220": 10
+        "172.23.0.2:57828": 5951,
+        "172.23.0.2:42268": 537,
+        "172.23.0.2:42252": 163,
+        "127.0.0.1:8545": 66,
+        "172.23.0.2:54426": 20,
+        "172.22.0.2:8545": 18,
+        "172.23.0.2:57814": 15,
+        "172.23.0.2:54434": 9
       },
       "declaredBootstrapValidatorIps": [
         "92.39.63.14"

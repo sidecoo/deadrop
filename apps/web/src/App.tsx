@@ -6,7 +6,9 @@ import { RoutingReportPanel } from './components/RoutingReportPanel.tsx';
 import { VisibilitySdkPanel } from './components/VisibilitySdkPanel.tsx';
 import {
   armBrowserLeakGuard,
+  collectBrowserResourceLedger,
   disarmBrowserLeakGuard,
+  type BrowserResourceLedger,
   type GuardViolation,
   type LiveBrowserAuditResult,
 } from './lib/nym-bridge.ts';
@@ -18,12 +20,16 @@ export function App() {
   const [inspectedRole, setInspectedRole] = useState<'read' | 'broadcast'>('read');
   const [liveAudit, setLiveAudit] = useState<LiveBrowserAuditResult | null>(null);
   const [guardViolations, setGuardViolations] = useState<GuardViolation[]>([]);
+  const [resourceLedger, setResourceLedger] = useState<BrowserResourceLedger>(() =>
+    collectBrowserResourceLedger(),
+  );
 
   useEffect(() => {
     armBrowserLeakGuard((v) => {
       setGuardViolations((prev) => [...prev, v]);
     });
     const cleanupForms = installFormValidationA11y(document);
+    setResourceLedger(collectBrowserResourceLedger());
     return () => {
       disarmBrowserLeakGuard();
       cleanupForms();
@@ -31,16 +37,26 @@ export function App() {
   }, []);
 
   const activeContext: ActiveContextBanner = useMemo(() => {
+    const observedDirectLeaks = resourceLedger.directExternalCount;
     if (liveAudit) {
       return {
         isLive: true,
         role: liveAudit.role,
         clientId: liveAudit.clientId,
         dohOperator: liveAudit.privacyConfig.dohOperator,
-        gateway: 'nym-gateway:9001',
+        gateway:
+          liveAudit.verifiedGatewayCount > 0
+            ? `${liveAudit.verifiedGatewayCount} pinned :9001 gateways`
+            : liveAudit.exit.hostname
+              ? `${liveAudit.exit.hostname}:9001`
+              : 'verified :9001',
         exitIp: liveAudit.exit.ip,
-        exitNodeLabel: liveAudit.exit.nodeId !== undefined ? `nym-node #${liveAudit.exit.nodeId}` : 'verified',
+        exitNodeLabel:
+          liveAudit.exit.nodeId !== undefined
+            ? `nym-node #${liveAudit.exit.nodeId} (${liveAudit.exit.location ?? '?'})`
+            : 'verified',
         guardViolations: guardViolations.length,
+        observedDirectLeaks,
       };
     }
     if (inspectedRole === 'broadcast') {
@@ -51,8 +67,9 @@ export function App() {
         dohOperator: DEPLOYMENT_PROOF.broadcastDoh,
         gateway: 'idle (0 packets)',
         exitIp: 'Idle · 0 Packets Sent',
-        exitNodeLabel: 'Click Run Live Audit',
+        exitNodeLabel: 'Click Run Live Split or Audit',
         guardViolations: guardViolations.length,
+        observedDirectLeaks,
       };
     }
     return {
@@ -62,10 +79,11 @@ export function App() {
       dohOperator: DEPLOYMENT_PROOF.readDoh,
       gateway: 'idle (0 packets)',
       exitIp: 'Idle · 0 Packets Sent',
-      exitNodeLabel: 'Click Run Live Audit',
+      exitNodeLabel: 'Click Run Live Split or Audit',
       guardViolations: guardViolations.length,
+      observedDirectLeaks,
     };
-  }, [liveAudit, inspectedRole, guardViolations.length]);
+  }, [liveAudit, inspectedRole, guardViolations.length, resourceLedger.directExternalCount]);
 
   return (
     <div className="app-shell">
@@ -74,20 +92,28 @@ export function App() {
       <main className="main-content">
         <section className="hero-card" aria-label="Product overview">
           <h2 className="hero-headline">
-            When you check your balance and when you send a transaction, the network sees two strangers.
+            Your RPC knows which wallets are yours. Deadrop makes each one a stranger.
           </h2>
           <p className="hero-lead">
-            Wallets normally send balance lookups and signed transactions from the same IP, DNS resolver, and RPC server. Deadrop splits reads and broadcasts across separate Nym mixnet exits, separate DNS operators, and separate BNB Chain RPCs — in your browser, local wallet proxy, or zero-internet container.
+            Standard wallets — and even a single Nym tunnel — send every address through one IP, letting RPCs cluster your accounts. Deadrop gives each wallet its own isolated Nym exit (<code>/24</code> &amp; <code>node_id</code>) and splits balance reads from transaction broadcasts across separate Nym exits, separate DNS resolvers, and disjoint BNB Chain RPC providers — in your browser, local wallet proxy, <code>deadrop wrap</code>, or zero-internet container.
           </p>
           <div className="btn-row">
+            <span className="badge badge--mainnet">{DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs (incl. BSC Mainnet 56)</span>
             <span className="badge badge--deposit">0 Direct RPCs</span>
-            <span className="badge badge--deposit">BSC &amp; opBNB Live</span>
-            <span className="badge badge--spend">Reload-Free Exit Hot-Swap</span>
-            <span className="badge badge--neutral">16-Vector Airlock Verified</span>
+            <span className="badge badge--spend">1-RTT Single-Account Multicall3</span>
+            <span className="badge badge--neutral">17×4 Airlock + Blackhole Recovery</span>
           </div>
         </section>
 
-        {section === 'live-audit' && <LiveAuditPanel onAuditComplete={setLiveAudit} />}
+        {section === 'live-audit' && (
+          <LiveAuditPanel
+            onAuditComplete={(res) => {
+              setLiveAudit(res);
+              setResourceLedger(collectBrowserResourceLedger());
+            }}
+            onLedgerChange={setResourceLedger}
+          />
+        )}
         {section === 'dual-context' && (
           <DualContextPanel activeRole={inspectedRole} onSelectRole={setInspectedRole} />
         )}

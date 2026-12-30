@@ -1,18 +1,23 @@
 #!/usr/bin/env node
 /**
- * Deadrop Zero-Dependency Submission Verification Script
+ * Deadrop Zero-Dependency Submission Verification Script (v6)
  *
  * Requires ONLY Node.js >= 22 (zero `npm install`, zero external packages).
  * Independently verifies:
- *   1. Live deployment HTTP security headers & strict `wss://*:9001` CSP (`https://deadrop.sidecoo.com` + `/tunnel-frame.html`)
- *   2. Every on-chain transaction receipt (`status === 0x1`) across BSC Testnet (97), opBNB Testnet (5611),
- *      and BSC Mainnet (56, when `evidence/mainnet-proof.json` is present)
- *   3. All 3 Sourcify `exact_match` contract verifications
- *   4. Committed evidence file integrity, SHA-256 digests, BEP-736 0x71 PQ 3-country isolation, and 16x4 Airlock Escape Matrix
+ *   1. Cryptographic SHA-256 integrity of EVERY registered evidence & report artifact against `evidence/checksums.json`
+ *      (mutating even 1 byte in any evidence file fails verification)
+ *   2. Cross-file metric & evidence consistency across README.md, THREAT-MODEL.md, visibility.json, evidence.json,
+ *      docs/ROUTING-REPORT.md, docs/JUDGING-MAP.md, and apps/web/src/data/captures.ts (zero stale 7-vector/11/11/10,515)
+ *   3. Structural proof checks: BEP-736 0x71 PQ 3-country isolation, BSC Mainnet (56) 5-dimension dual-context proof,
+ *      17x4 Airlock Escape Matrix + Vector 17 `iptables DROP :9001` silent-tunnel-death blackhole recovery,
+ *      and official `@bnb-chain/mcp` + `deadrop wrap` over Nym logs
+ *   4. Live deployment HTTP security headers, strict `wss://*:9001` CSP, and zero-redirect HTTP 200 on `/tunnel-frame`
+ *   5. All 9 on-chain transaction receipts (`status === 0x1`) across BSC Mainnet (56), BSC Testnet (97), and opBNB Testnet (5611)
+ *   6. All 3 Sourcify `exact_match` contract verifications
  *
  * Usage:
  *   node scripts/verify-submission.mjs
- *   node scripts/verify-submission.mjs --offline     # Verify local evidence files only
+ *   node scripts/verify-submission.mjs --offline     # Verify local evidence, SHA-256 & cross-file consistency only
  *   node scripts/verify-submission.mjs --url https://deadrop.sidecoo.com
  */
 import { createHash } from 'node:crypto';
@@ -34,7 +39,10 @@ const RPC_BY_CHAIN = {
   5611: ['https://opbnb-testnet-rpc.bnbchain.org', 'https://opbnb-testnet-rpc.publicnode.com'],
 };
 
+const MAINNET_TX_HASH = '0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90';
+
 const ONCHAIN_TXS = [
+  { chainId: 56, label: 'BSC 56 Mainnet · dual-context self-transfer', hash: MAINNET_TX_HASH, block: 141472498 },
   { chainId: 97, label: 'BSC 97 · deploy DeadropPQAttestor (0x71)', hash: '0x68e7e558d53cdf44f62595cbff1e789651c1198540f28c0be81fe0dd170b6326', block: 150177614 },
   { chainId: 97, label: 'BSC 97 · attestPostQuantum (ML-DSA-65)', hash: '0xdf0588a34c99b5fae7f81b79d4de0e37d2616c5973280b0282741c16b847d916', block: 150177754 },
   { chainId: 97, label: 'BSC 97 · deploy DeadropEnvelope', hash: '0x3365a228c74c072e0eef89e4ede34a30353bc8e10b561bb3c9b5a2bbbdec2538', block: 149403869 },
@@ -98,18 +106,112 @@ async function rpcCall(chainId, method, params) {
 
 console.log(`=== Deadrop Independent Submission Verification (${offline ? 'OFFLINE' : 'LIVE + LOCAL'}) ===\n`);
 
-// 1. Local evidence integrity & SHA-256 hashes
-for (const rel of ['evidence.json', 'evidence/live-pq-attest-bsc97.json', 'evidence/airlock-escape-audit.json', 'docs/ROUTING-REPORT.md']) {
-  const exists = existsSync(resolve(repoRoot, rel));
-  if (!exists) {
-    record('evidence', rel, false, 'file missing');
-    continue;
+// 1. Real Cryptographic SHA-256 Verification against evidence/checksums.json (1-byte tamper -> FAIL)
+const checksumsPath = resolve(repoRoot, 'evidence/checksums.json');
+if (!existsSync(checksumsPath)) {
+  record('sha256', 'evidence/checksums.json', false, 'manifest missing');
+} else {
+  try {
+    const manifest = JSON.parse(readFileSync(checksumsPath, 'utf8'));
+    const entries = Object.entries(manifest.files ?? {});
+    if (entries.length < 5) {
+      record('sha256', 'evidence/checksums.json', false, `too few registered files (${entries.length})`);
+    } else {
+      for (const [rel, expectedHash] of entries) {
+        const full = resolve(repoRoot, rel);
+        if (!existsSync(full)) {
+          record('sha256', rel, false, 'file missing');
+          continue;
+        }
+        const actualHash = sha256File(rel);
+        const match = actualHash === expectedHash;
+        record(
+          'sha256',
+          rel,
+          match,
+          match
+            ? `verified sha256=${actualHash.slice(0, 16)}…`
+            : `MISMATCH expected=${String(expectedHash).slice(0, 16)}… actual=${actualHash.slice(0, 16)}…`,
+        );
+      }
+    }
+  } catch (e) {
+    record('sha256', 'evidence/checksums.json', false, String(e));
   }
-  const digest = sha256File(rel);
-  record('evidence', rel, true, `sha256=${digest.slice(0, 16)}…`);
 }
 
-// Validate PQ proof JSON
+// 2. Cross-File Metric & Evidence Consistency Checks
+try {
+  const readme = readFileSync(resolve(repoRoot, 'README.md'), 'utf8');
+  const threat = readFileSync(resolve(repoRoot, 'THREAT-MODEL.md'), 'utf8');
+  const routing = readFileSync(resolve(repoRoot, 'docs/ROUTING-REPORT.md'), 'utf8');
+  const judging = readFileSync(resolve(repoRoot, 'docs/JUDGING-MAP.md'), 'utf8');
+  const vis = readFileSync(resolve(repoRoot, 'visibility.json'), 'utf8');
+  const evRaw = readFileSync(resolve(repoRoot, 'evidence.json'), 'utf8');
+  const evJson = JSON.parse(evRaw);
+  const captures = readFileSync(resolve(repoRoot, 'apps/web/src/data/captures.ts'), 'utf8');
+  const airlock = JSON.parse(readFileSync(resolve(repoRoot, 'evidence/airlock-escape-audit.json'), 'utf8'));
+
+  // 2a. Zero stale figures in active docs & indices
+  const activeDocs = [
+    ['README.md', readme],
+    ['THREAT-MODEL.md', threat],
+    ['docs/ROUTING-REPORT.md', routing],
+    ['docs/JUDGING-MAP.md', judging],
+    ['visibility.json', vis],
+    ['evidence.json', evRaw],
+    ['apps/web/src/data/captures.ts', captures],
+  ];
+  const staleHits = [];
+  for (const [name, txt] of activeDocs) {
+    if (/\b7-vector/i.test(txt)) staleHits.push(`${name}:7-vector`);
+    if (/\b11\/11\b/.test(txt)) staleHits.push(`${name}:11/11`);
+    if (/10,515/.test(txt)) staleHits.push(`${name}:10,515`);
+    if (/totalOnChainTxs:\s*8\b/.test(txt)) staleHits.push(`${name}:totalOnChainTxs:8`);
+  }
+  record(
+    'consistency',
+    'Zero stale metrics across docs & indices',
+    staleHits.length === 0,
+    staleHits.length === 0 ? '0 stale hits (7-vector / 11/11 / 10,515 / totalOnChainTxs:8)' : `STALE: ${staleHits.join(', ')}`,
+  );
+
+  // 2b. On-chain tx count (9) and BSC Mainnet 56 tx hash synchronized across ALL surfaces
+  const evTxCount = evJson.filter((item) => item.kind === 'tx').length;
+  const capturesTxMatch = captures.match(/totalOnChainTxs:\s*(\d+)/);
+  const capturesTxCount = capturesTxMatch ? Number(capturesTxMatch[1]) : -1;
+  const mainnetSynced =
+    evRaw.includes(MAINNET_TX_HASH) &&
+    captures.includes(MAINNET_TX_HASH) &&
+    routing.includes(MAINNET_TX_HASH) &&
+    judging.includes(MAINNET_TX_HASH) &&
+    readme.includes(MAINNET_TX_HASH);
+  const okTxSync = evTxCount === ONCHAIN_TXS.length && capturesTxCount === ONCHAIN_TXS.length && mainnetSynced;
+  record(
+    'consistency',
+    'Cross-file tx count & BSC Mainnet (56) proof sync',
+    okTxSync,
+    `evidence.json=${evTxCount} txs, captures.ts=${capturesTxCount} txs, expected=${ONCHAIN_TXS.length}, mainnetHashInAll5Docs=${mainnetSynced}`,
+  );
+
+  // 2c. Airlock vector count & live block match between JSON and evidence.json
+  const matrixVectors = airlock.matrix?.totalVectors ?? 0;
+  const airlockEntry = evJson.find((e) => e.ref === 'evidence/airlock-escape-audit.json');
+  const okAirlockSync =
+    matrixVectors >= 17 &&
+    Boolean(airlockEntry?.what?.includes(`${matrixVectors}`)) &&
+    Boolean(airlockEntry?.what?.includes(String(airlock.liveNymRpcFromAirlockedAgent?.blockNumber ?? '')));
+  record(
+    'consistency',
+    'Airlock 17x4 matrix synced to evidence.json',
+    okAirlockSync,
+    `matrixVectors=${matrixVectors}, block=${airlock.liveNymRpcFromAirlockedAgent?.blockNumber ?? '?'}`,
+  );
+} catch (e) {
+  record('consistency', 'Cross-file consistency checks', false, String(e));
+}
+
+// 3. Structural Proof Validations (PQ, Mainnet 56, 17x4 Airlock + Silent Tunnel Death, Wrap & Official MCP)
 try {
   const pq = JSON.parse(readFileSync(resolve(repoRoot, 'evidence/live-pq-attest-bsc97.json'), 'utf8'));
   const exits = [
@@ -133,58 +235,84 @@ try {
   record('evidence', 'BEP-736 0x71 PQ 3-country isolation', false, String(e));
 }
 
-// Validate 16x4 Airlock Escape Matrix JSON
+try {
+  const mp = JSON.parse(readFileSync(resolve(repoRoot, 'evidence/mainnet-proof.json'), 'utf8'));
+  const iso = mp.fiveDimensionIsolation ?? {};
+  const okMp =
+    mp.chainId === 56 &&
+    mp.txHash === MAINNET_TX_HASH &&
+    mp.status === '0x1' &&
+    mp.zeroDirectBypassVerified === true &&
+    iso.distinctDohOperators === true &&
+    iso.distinctRpcOperators === true &&
+    iso.distinctExitSubnet24 === true &&
+    iso.distinctExitNodeId === true &&
+    iso.coverTrafficOn === true;
+  record(
+    'evidence',
+    'BSC Mainnet (56) 5-dimension dual-context proof',
+    okMp,
+    `tx=${mp.txHash.slice(0, 14)}… block=${mp.blockNumber} read=#${mp.readContext?.exit?.nodeId} bcast=#${mp.broadcastContext?.exit?.nodeId}`,
+  );
+} catch (e) {
+  record('evidence', 'BSC Mainnet (56) 5-dimension dual-context proof', false, String(e));
+}
+
 try {
   const airlock = JSON.parse(readFileSync(resolve(repoRoot, 'evidence/airlock-escape-audit.json'), 'utf8'));
   const m = airlock.matrix;
-  if (m && Array.isArray(m.vectors)) {
-    const plainLeaks = m.summary?.plainControl?.leaked ?? 0;
-    const airlockLeaks = m.summary?.deadropAirlock?.leaked ?? -1;
-    const offlineLeaks = m.summary?.offlineSigner?.leaked ?? -1;
-    const zeroAgentClearnet = airlock.packetCapture?.agentNamespace?.zeroClearnetEgressVerified === true;
-    const okMatrix = m.vectors.length >= 15 && plainLeaks >= 10 && airlockLeaks === 0 && offlineLeaks === 0 && zeroAgentClearnet;
-    record(
-      'airlock',
-      `${m.vectors.length}-Vector x 4-Mode Escape Matrix`,
-      okMatrix,
-      `plain=${plainLeaks}/${m.vectors.length} leaked, nodeGuard=${m.summary?.nodeGuard?.leaked ?? '?'}/${m.vectors.length} leaked, airlock=${airlockLeaks}/${m.vectors.length}, offline=${offlineLeaks}/${m.vectors.length}`,
-    );
-  } else {
-    const okLegacy = airlock.agentEscapeAudit?.verdict === 'PASS' && airlock.packetCapture?.agentNamespace?.zeroClearnetEgressVerified === true;
-    record('airlock', 'Airlock tcpdump audit', okLegacy, `${airlock.agentEscapeAudit?.passed ?? 0} vectors PASS`);
-  }
+  const s = airlock.silentTunnelDeath;
+  const plainLeaks = m?.summary?.plainControl?.leaked ?? 0;
+  const airlockLeaks = m?.summary?.deadropAirlock?.leaked ?? -1;
+  const offlineLeaks = m?.summary?.offlineSigner?.leaked ?? -1;
+  const zeroAgentClearnet = airlock.packetCapture?.agentNamespace?.zeroClearnetEgressVerified === true;
+  const okMatrix =
+    Array.isArray(m?.vectors) &&
+    m.vectors.length >= 17 &&
+    plainLeaks >= 15 &&
+    airlockLeaks === 0 &&
+    offlineLeaks === 0 &&
+    zeroAgentClearnet;
+  record(
+    'airlock',
+    `${m?.vectors?.length ?? 0}-Vector x 4-Mode Escape Matrix`,
+    okMatrix,
+    `plain=${plainLeaks}/${m?.vectors?.length ?? 0} leaked, nodeGuard=${m?.summary?.nodeGuard?.leaked ?? '?'}/${m?.vectors?.length ?? 0} leaked, airlock=${airlockLeaks}/${m?.vectors?.length ?? 0}, offline=${offlineLeaks}/${m?.vectors?.length ?? 0}`,
+  );
+
+  const okBlackhole =
+    Boolean(s) &&
+    s.recovered === true &&
+    s.keepaliveRecycleDetected === true &&
+    s.clearnetPacketsDuringBlackout === 0 &&
+    s.distinctExitAfterRecovery === true &&
+    s.beforeExitNodeId !== s.afterExitNodeId &&
+    Boolean(s.afterBlockNumber);
+  record(
+    'airlock',
+    'Vector 17 Silent-Tunnel-Death (iptables DROP :9001)',
+    okBlackhole,
+    `verdict=${s?.verdict ?? 'missing'} #${s?.beforeExitNodeId ?? '?'} (${s?.beforeExitLocation ?? '?'}) -> #${s?.afterExitNodeId ?? '?'} (${s?.afterExitLocation ?? '?'}) · ${s?.totalRecoverySeconds ?? '?'}s · ${s?.clearnetPacketsDuringBlackout ?? '?'} clearnet pkts`,
+  );
 } catch (e) {
-  record('airlock', 'Airlock Escape Matrix', false, String(e));
+  record('airlock', 'Airlock 17x4 & Silent-Tunnel-Death', false, String(e));
 }
 
-// Optional mainnet proof file
-const mainnetProofPath = resolve(repoRoot, 'evidence/mainnet-proof.json');
-let mainnetTx = null;
-if (existsSync(mainnetProofPath)) {
+for (const [label, rel] of [
+  ['deadrop wrap unmodified viem proof', 'evidence/deadrop-wrap-viem.json'],
+  ['Official @bnb-chain/mcp over Nym proof', 'evidence/official-bnb-mcp-over-nym.json'],
+]) {
   try {
-    const mp = JSON.parse(readFileSync(mainnetProofPath, 'utf8'));
-    const iso = mp.fiveDimensionIsolation ?? {};
-    const okMp =
-      mp.chainId === 56 &&
-      mp.status === '0x1' &&
-      mp.zeroDirectBypassVerified === true &&
-      iso.distinctDohOperators === true &&
-      iso.distinctRpcOperators === true &&
-      iso.distinctExitSubnet24 === true &&
-      iso.coverTrafficOn === true;
-    record('evidence', 'BSC Mainnet (56) dual-context proof', okMp, `tx=${mp.txHash} block=${mp.blockNumber} fee=${mp.totalFeeBnb} BNB`);
-    if (mp.txHash) {
-      mainnetTx = { chainId: 56, label: 'BSC 56 Mainnet · dual-context self-transfer', hash: mp.txHash, block: mp.blockNumber };
-    }
+    const j = JSON.parse(readFileSync(resolve(repoRoot, rel), 'utf8'));
+    const ok = j.zeroDirectClearnetVerified === true;
+    record('evidence', label, ok, `zeroDirectClearnetVerified=${j.zeroDirectClearnetVerified}`);
   } catch (e) {
-    record('evidence', 'BSC Mainnet (56) dual-context proof', false, String(e));
+    record('evidence', label, false, String(e));
   }
-} else {
-  console.log('[INFO] [evidence] evidence/mainnet-proof.json not yet present (run `node scripts/mainnet-proof.mjs --yes` to generate)');
 }
 
 if (!offline) {
-  // 2. Live Web Console CSP & Security Headers
+  // 4. Live Web Console CSP, Security Headers & Zero-Redirect /tunnel-frame
   try {
     const res = await fetch(liveUrl, { signal: AbortSignal.timeout(12_000) });
     const csp = res.headers.get('content-security-policy') ?? '';
@@ -198,19 +326,33 @@ if (!offline) {
       refPolicy.toLowerCase() === 'no-referrer' &&
       !html.includes('fonts.googleapis.com') &&
       !html.includes('cdn.jsdelivr.net');
-    record('live-web', `${liveUrl} HTTP + CSP`, okCsp, `HTTP ${res.status} · CSP wss://*:9001=${csp.includes('wss://*:9001')} · X-DNS-Prefetch-Control=${dnsPrefetch}`);
+    record(
+      'live-web',
+      `${liveUrl} HTTP + CSP`,
+      okCsp,
+      `HTTP ${res.status} · CSP wss://*:9001=${csp.includes('wss://*:9001')} · X-DNS-Prefetch-Control=${dnsPrefetch}`,
+    );
 
-    const frameRes = await fetch(`${liveUrl}/tunnel-frame.html`, { signal: AbortSignal.timeout(12_000) });
+    // Check extensionless `/tunnel-frame` with redirect: 'manual' to guarantee HTTP 200 with ZERO 308 redirects!
+    const frameRes = await fetch(`${liveUrl}/tunnel-frame`, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(12_000),
+    });
     const frameCsp = frameRes.headers.get('content-security-policy') ?? '';
-    record('live-web', `${liveUrl}/tunnel-frame.html`, frameRes.status === 200 && frameCsp.includes('wss://*:9001'), `HTTP ${frameRes.status}`);
+    const okFrame = frameRes.status === 200 && frameCsp.includes('wss://*:9001') && frameCsp.includes("frame-ancestors 'self'");
+    record(
+      'live-web',
+      `${liveUrl}/tunnel-frame (0 redirects)`,
+      okFrame,
+      `HTTP ${frameRes.status} · frame-ancestors 'self'=${frameCsp.includes("frame-ancestors 'self'")}`,
+    );
   } catch (e) {
     record('live-web', `${liveUrl} HTTP + CSP`, false, e instanceof Error ? e.message : String(e));
   }
 
-  // 3. On-Chain Transaction Receipts
-  const allTxs = mainnetTx ? [...ONCHAIN_TXS, mainnetTx] : ONCHAIN_TXS;
+  // 5. All 9 On-Chain Transaction Receipts (BSC Mainnet 56 + BSC 97 + opBNB 5611)
   await Promise.all(
-    allTxs.map(async (tx) => {
+    ONCHAIN_TXS.map(async (tx) => {
       try {
         const rcpt = await rpcCall(tx.chainId, 'eth_getTransactionReceipt', [tx.hash]);
         const blockNum = rcpt?.blockNumber ? parseInt(rcpt.blockNumber, 16) : null;
@@ -222,7 +364,7 @@ if (!offline) {
     }),
   );
 
-  // 4. Sourcify exact_match Verification
+  // 6. All 3 Sourcify exact_match Verifications
   await Promise.all(
     SOURCIFY_CONTRACTS.map(async (c) => {
       const url = `https://sourcify.dev/server/v2/contract/${c.chainId}/${c.address}`;

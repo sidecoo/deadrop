@@ -78,10 +78,24 @@ export function attributeExitNode(exitIp: string, nodes: readonly NymDescribedNo
  * Enforces strong cross-context exit isolation:
  * refuses if the current context shares an exact IP, an IPv4 `/24` subnet, OR a Nym `node_id`
  * with any peer context exit.
+ *
+ * When `opts.requireNodeId` is `true` (default in strict proxy/worker isolation), missing Nym
+ * validator directory attribution (`matchedDirectory === false` or `nodeId === undefined`) fails
+ * closed with `missing-node-id` rather than skipping `node_id` comparison.
  */
-export function assertExitIsolated(current: ExitIdentity, peers: readonly ExitIdentity[]): void {
+export function assertExitIsolated(
+  current: ExitIdentity,
+  peers: readonly ExitIdentity[],
+  opts?: { requireNodeId?: boolean },
+): void {
   const curIp = current.ip.trim();
   const curSub = current.subnet24 ?? ipv4Subnet24(curIp);
+  if (opts?.requireNodeId && (!current.matchedDirectory || current.nodeId === undefined)) {
+    throw new ExitIsolationViolation(
+      'missing-node-id',
+      `exit ${curIp} lacks verified Nym validator node_id attribution; refusing fail-open startup`,
+    );
+  }
   for (const peer of peers) {
     const peerIp = peer.ip.trim();
     if (curIp === peerIp) {
@@ -92,6 +106,12 @@ export function assertExitIsolated(current: ExitIdentity, peers: readonly ExitId
       throw new ExitIsolationViolation(
         'same-subnet24',
         `exit ${curIp} (${curSub}) shares /24 subnet with peer exit ${peerIp}`,
+      );
+    }
+    if (opts?.requireNodeId && peer.nodeId === undefined) {
+      throw new ExitIsolationViolation(
+        'missing-node-id',
+        `peer exit ${peerIp} lacks verified Nym validator node_id attribution; refusing fail-open comparison`,
       );
     }
     if (current.nodeId !== undefined && peer.nodeId !== undefined && current.nodeId === peer.nodeId) {

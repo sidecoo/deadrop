@@ -32,15 +32,19 @@ function mountApp(): HTMLDivElement {
 }
 
 describe('Deadrop Web Console UI', () => {
-  it('renders Live Browser Nym Audit, Dual-Context Proof, 4-Part Routing Report, and Threat Model / SDK tabs', () => {
+  it('renders Live Privacy Console, 3-Column RPC Split, 1-RTT Multicall3, Dual-Context 9 Txs, 4-Part Routing Report, and SDK tabs', () => {
     const container = mountApp();
     expect(container.textContent).toContain('Deadrop');
-    expect(container.textContent).toContain('When you check your balance and when you send a transaction, the network sees two strangers.');
-    expect(container.textContent).toContain('Escape Control Matrix');
-    expect(container.textContent).toContain('8 Live Txs');
+    expect(container.textContent).toContain('Your RPC knows which wallets are yours. Deadrop makes each one a stranger.');
+    expect(container.textContent).toContain('What Your RPC Sees');
+    expect(container.textContent).toContain('Test Connection Failure (Fail-Closed)');
+    expect(container.textContent).toContain('Private BNB Portfolio');
+    expect(container.textContent).toContain('One-Click Judge Testnet Send');
+    expect(container.textContent).toContain('Blackhole Recovery Matrix');
+    expect(container.textContent).toContain('9 Live Txs');
     expect(container.textContent).toContain('ML-DSA-65 Live');
     expect(container.textContent).toContain('Live In-Browser Nym Mixnet Audit');
-    expect(container.textContent).toContain('Idle · 0 Packets Sent (Click Run Live Audit)');
+    expect(container.textContent).toContain('Idle · 0 Packets Sent');
     expect(container.querySelector('header')?.textContent).not.toContain('128.127.180.224');
     expect(container.querySelector('a[href="https://youtu.be/JQ-FSk4iGnQ"]')).toBeTruthy();
     expect(container.textContent).toContain('Quad9 Unfiltered');
@@ -57,8 +61,9 @@ describe('Deadrop Web Console UI', () => {
       });
     };
 
-    navTo('Dual-Context & On-Chain Proof');
+    navTo('Dual-Context & 9 On-Chain Txs');
     expect(container.textContent).toContain('Dual-Context Network Isolation');
+    expect(container.textContent).toContain('BSC Mainnet (56)');
     expect(container.textContent).toContain('DeadropEnvelope.sol');
 
     const subnetBtn = Array.from(container.querySelectorAll('button')).find((b) =>

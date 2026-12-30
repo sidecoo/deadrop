@@ -7,6 +7,7 @@ const isOrchestrator =
   argv[0] === 'benchmark' ||
   argv[0] === 'verify-bypass' ||
   argv[0] === 'proxy' ||
+  argv[0] === 'wrap' ||
   argv[0] === 'send' ||
   argv[0] === 'mainnet-proof' ||
   argv[0] === 'help' ||
