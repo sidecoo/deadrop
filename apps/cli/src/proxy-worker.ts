@@ -3,6 +3,7 @@
 import { createInterface } from 'node:readline';
 import {
   CHAIN_BSC,
+  CHAIN_OPBNB,
   MemoryRouteLog,
   NodeBypassMonitor,
   assertExitIsolated,
@@ -33,7 +34,8 @@ const init = JSON.parse(process.argv[2] ?? '{}') as WorkerInit;
 const role: ContextRole = init.role === 'broadcast' || init.role === 'readonly' ? init.role : 'read';
 const chainId = Number(init.chainId ?? 97);
 const padBytes = Number(init.padBytes ?? 2048);
-const allowMainnetBroadcast = init.allowMainnetBroadcast === true && role === 'broadcast' && chainId === CHAIN_BSC;
+const allowMainnetBroadcast =
+  init.allowMainnetBroadcast === true && role === 'broadcast' && (chainId === CHAIN_BSC || chainId === CHAIN_OPBNB);
 
 const send = (msg: Record<string, unknown>) => {
   process.stdout.write(JSON.stringify(msg) + '\n');

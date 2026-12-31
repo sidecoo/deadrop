@@ -55,6 +55,9 @@ describe('Deadrop Web Console UI', () => {
     expect(container.textContent).toContain('Quad9 Unfiltered');
     expect(container.textContent).toContain('AdGuard Unfiltered');
     expect(container.textContent).toContain('CSP wss://*:9001');
+    expect(container.textContent).toContain('@apeirs 10/10 Independent Repro');
+    expect(container.textContent).toContain('5-Dim Isolation');
+    expect(container.textContent).toContain('2048B Padding + Poisson Anti-TRAP');
 
     const navTo = (label: string) => {
       const btn = Array.from(container.querySelectorAll('nav button')).find((b) =>
@@ -92,6 +95,18 @@ describe('Deadrop Web Console UI', () => {
     navTo('4-Part Routing Report');
     expect(container.textContent).toContain('Nym Routing Report');
     expect(container.textContent).toContain('114.36.0.0/16');
+
+    const part3Tab = Array.from(container.querySelectorAll('[role="tab"]')).find((b) =>
+      b.textContent?.includes('Part 3'),
+    );
+    expect(part3Tab).toBeTruthy();
+    act(() => {
+      part3Tab!.click();
+    });
+    expect(container.textContent).toContain('Browser Wallet Telemetry Side-Channel Audit');
+    expect(container.textContent).toContain('api.cx.metamask.io');
+    expect(container.textContent).toContain('deadrop airlock');
+    expect(container.textContent).toContain('deadrop wrap');
 
     navTo('Threat Model, SDK & Evidence');
     expect(container.textContent).toContain('Drop-In EIP-1193 Provider');

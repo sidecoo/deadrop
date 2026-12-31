@@ -8,9 +8,11 @@ import {
   DIRECT_BASELINES,
   LIVE_WORKFLOWS,
   MAINNET_PROOF,
+  METAMASK_HARDENING_CHECKLIST,
   OUTBOUND_FLOWS,
   PQ_ATTESTATION_PROOF,
   SOURCE_IP_PROOF,
+  TELEMETRY_SIDECHANNEL_AUDIT,
 } from '../data/captures.ts';
 
 type ReportTab = 'part1' | 'part2' | 'part3' | 'part4' | 'tradeoffs';
@@ -303,7 +305,64 @@ export function RoutingReportPanel() {
               (both issues remain OPEN upstream).
             </div>
 
-            <div className="callout">
+            <div className="callout callout--deposit mt-sm">
+              <strong>Browser Wallet Telemetry Side-Channel Audit — Why Changing Wallet RPC Alone Is Not Enough (MetaMask 13.61.x Class):</strong>{' '}
+              Pointing a browser extension wallet to <code>http://127.0.0.1:8545</code> protects JSON-RPC traffic, yet extensions still emit unproxied clearnet telemetry (<code>api.cx.metamask.io</code>, Infura default endpoints, token/price/portfolio sync, MetaMetrics). Deadrop enforces <strong>dual-layer containment</strong>: (1) zero-install Web <code>/tunnel-frame</code> + strict <code>wss://*:9001</code> CSP blocking all third-party origins; (2) Desktop/Agent <code>deadrop airlock</code> Linux Network Namespace (<code>16×4</code> <code>tcpdump</code> <code>0</code> clearnet packets) and one-line <code>deadrop wrap</code> fail-closed wrapper.
+            </div>
+
+            <div className="table-wrapper mt-sm" tabIndex={0} role="region" aria-labelledby="telemetry-audit-caption">
+              <table className="data-table data-table--stackable">
+                <caption id="telemetry-audit-caption">
+                  Browser Wallet Telemetry Side-Channel Matrix — Custom RPC Only vs Deadrop Dual-Layer Containment (see <code>THREAT-MODEL.md</code> &amp; <code>docs/ROUTING-REPORT.md</code>)
+                </caption>
+                <thead>
+                  <tr>
+                    <th>Side-Channel Vector</th>
+                    <th>Clearnet Telemetry Endpoints</th>
+                    <th>Custom RPC Proxy Only</th>
+                    <th>Deadrop Layer 1 (Web /tunnel-frame + CSP)</th>
+                    <th>Deadrop Layer 2 (deadrop airlock + wrap)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {TELEMETRY_SIDECHANNEL_AUDIT.map((row) => (
+                    <tr key={row.channel}>
+                      <th>{row.channel}</th>
+                      <td className="mono" data-label="Clearnet Endpoints">
+                        {row.endpoints}
+                      </td>
+                      <td data-label="Custom RPC Only">
+                        <span className="badge badge--danger">BYPASSES RPC</span>{' '}
+                        <span>{row.customRpcOnly}</span>
+                      </td>
+                      <td data-label="Deadrop Web Layer">
+                        <span className="badge badge--deposit">CSP BLOCKED</span>{' '}
+                        <span>{row.deadropWeb}</span>
+                      </td>
+                      <td data-label="Deadrop OS/Agent Layer">
+                        <span className="badge badge--mainnet">NETNS / WRAP</span>{' '}
+                        <span>{row.deadropDesktop}</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <details className="disclosure-box mt-sm">
+              <summary>
+                MetaMask 13.61.x Hardening Checklist When Pairing With <code>deadrop proxy</code> (4 steps)
+              </summary>
+              <ol className="timeline-list">
+                {METAMASK_HARDENING_CHECKLIST.map((step) => (
+                  <li key={step} className="mono">
+                    {step}
+                  </li>
+                ))}
+              </ol>
+            </details>
+
+            <div className="callout mt-sm">
               <strong>Explicitly Disclosed Official Limits of Node Diagnostics Channel (5/5):</strong>
               <ul style={{ margin: '0.5rem 0 0', paddingLeft: '1.25rem' }}>
                 {BYPASS_3PHASE.knownLimits.map((lim) => (

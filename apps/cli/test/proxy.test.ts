@@ -666,7 +666,7 @@ describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
     }
   });
 
-  it('supports opt-in --allow-mainnet-broadcast strictly for BSC Mainnet (56) while keeping opBNB (204) read-only', async () => {
+  it('supports opt-in --allow-mainnet-broadcast on both BSC Mainnet (56) and opBNB Mainnet (204) while keeping both read-only by default', async () => {
     const { router, calls } = createMockRouter();
     const proxy56 = await startDeadropProxy({
       host: '127.0.0.1',
@@ -683,7 +683,16 @@ describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
       port: 0,
       chainId: CHAIN_OPBNB,
       strict: true,
-      allowMainnetBroadcast: true, // opBNB 204 must STILL remain read-only!
+      allowMainnetBroadcast: true,
+      kAnon: 0,
+      padBytes: 2048,
+      router,
+    });
+    const proxy204Default = await startDeadropProxy({
+      host: '127.0.0.1',
+      port: 0,
+      chainId: CHAIN_OPBNB,
+      strict: true,
       kAnon: 0,
       padBytes: 2048,
       router,
@@ -698,6 +707,15 @@ describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
         gasPrice: 100_000_000n,
         type: 'legacy',
       });
+      const signed204 = await ALICE_ACC.signTransaction({
+        chainId: 204,
+        to: ALICE as `0x${string}`,
+        value: 0n,
+        nonce: 0,
+        gas: 21_000n,
+        gasPrice: 1_000_000n,
+        type: 'legacy',
+      });
       const ok56 = await (
         await postRpc(proxy56.url, { jsonrpc: '2.0', id: 50, method: 'eth_sendRawTransaction', params: [signed56] })
       ).json();
@@ -707,13 +725,24 @@ describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
       expect(calls[0]?.role).toBe('broadcast');
       expect(calls[0]?.pinnedAccount).toBe(ALICE);
 
+      const ok204 = await (
+        await postRpc(proxy204.url, { jsonrpc: '2.0', id: 51, method: 'eth_sendRawTransaction', params: [signed204] })
+      ).json();
+      expect(ok204.error).toBeUndefined();
+      expect(ok204.result).toMatch(/^0x[0-9a-f]{64}$/);
+      expect(calls[1]?.chainId).toBe(204);
+      expect(calls[1]?.role).toBe('broadcast');
+      expect(calls[1]?.pinnedAccount).toBe(ALICE);
+
+      // Default proxy on opBNB 204 without --allow-mainnet-broadcast stays strictly read-only (4200)
       const refused204 = await (
-        await postRpc(proxy204.url, { jsonrpc: '2.0', id: 51, method: 'eth_sendRawTransaction', params: [signed56] })
+        await postRpc(proxy204Default.url, { jsonrpc: '2.0', id: 52, method: 'eth_sendRawTransaction', params: [signed204] })
       ).json();
       expect(refused204.error?.code).toBe(4200);
     } finally {
       await proxy56.close();
       await proxy204.close();
+      await proxy204Default.close();
     }
   });
 

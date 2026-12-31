@@ -73,7 +73,7 @@ export interface DeadropProxyOptions {
   chainId?: number;
   /** Allow binding a non-loopback address (e.g. `0.0.0.0` inside Docker airlock internal network). Default: false. */
   allowLan?: boolean;
-  /** Explicit opt-in allowing `eth_sendRawTransaction` on BSC Mainnet (Chain 56). opBNB (204) remains read-only. Default: false. */
+  /** Explicit opt-in allowing `eth_sendRawTransaction` on BSC Mainnet (56) and opBNB Mainnet (204). Default: false (both stay read-only). */
   allowMainnetBroadcast?: boolean;
   /** Strict anti-clustering mode: allows verified single-account Multicall3 reads while blocking cross-account Multicall3, cross-account batches, and mixed read+broadcast batches. Default: true. */
   strict?: boolean;
@@ -397,7 +397,8 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
       padBytes: this.#padBytes,
       preferredIpr,
       peerExits,
-      allowMainnetBroadcast: this.#allowMainnetBroadcast && role === 'broadcast' && chainId === CHAIN_BSC,
+      allowMainnetBroadcast:
+        this.#allowMainnetBroadcast && role === 'broadcast' && (chainId === CHAIN_BSC || chainId === CHAIN_OPBNB),
     };
 
     const child: SpawnedWorkerProcess = this.#spawnWorkerFn
@@ -656,13 +657,12 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
     if (
       opts.role === 'broadcast' &&
       opts.method === 'eth_sendRawTransaction' &&
-      ((opts.chainId === CHAIN_BSC && !this.#allowMainnetBroadcast) || opts.chainId === CHAIN_OPBNB)
+      (opts.chainId === CHAIN_BSC || opts.chainId === CHAIN_OPBNB) &&
+      !this.#allowMainnetBroadcast
     ) {
       throw Object.assign(
         new Error(
-          opts.chainId === CHAIN_BSC
-            ? 'Mainnet chain 56 is read-only by default; pass --allow-mainnet-broadcast to opt in'
-            : `Mainnet chain ${opts.chainId} is read-only; eth_sendRawTransaction is refused`,
+          `Mainnet chain ${opts.chainId} is read-only by default; pass --allow-mainnet-broadcast to opt in`,
         ),
         { code: 4200 },
       );
@@ -815,7 +815,8 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
     throw new Error(`Refusing non-loopback proxy bind "${host}" without --allow-lan`);
   }
   const chainId = opts.chainId ?? 97;
-  const allowMainnetBroadcast = opts.allowMainnetBroadcast === true && chainId === CHAIN_BSC;
+  const allowMainnetBroadcast =
+    opts.allowMainnetBroadcast === true && (chainId === CHAIN_BSC || chainId === CHAIN_OPBNB);
   const strict = opts.strict ?? true;
   const kAnon = opts.kAnon ?? 0;
   if (!Number.isInteger(kAnon) || (kAnon !== 0 && (kAnon < 2 || kAnon > 64))) {
@@ -926,16 +927,14 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
       }
     }
 
-    // Broadcast path: enforce mainnet read-only guard by default (opt-in --allow-mainnet-broadcast for BSC 56 only; opBNB 204 stays read-only)
+    // Broadcast path: enforce mainnet read-only guard by default (explicit opt-in --allow-mainnet-broadcast for BSC 56 & opBNB 204)
     if (inspection.isBroadcast) {
-      if ((chainId === CHAIN_BSC && !allowMainnetBroadcast) || chainId === CHAIN_OPBNB) {
+      if ((chainId === CHAIN_BSC || chainId === CHAIN_OPBNB) && !allowMainnetBroadcast) {
         stats.blockedRequests += 1;
         return makeRpcError(
           id,
           4200,
-          chainId === CHAIN_BSC
-            ? 'Mainnet chain 56 is read-only by default in Deadrop proxy; pass --allow-mainnet-broadcast to opt in'
-            : `Mainnet chain ${chainId} is read-only in Deadrop proxy; eth_sendRawTransaction refused`,
+          `Mainnet chain ${chainId} is read-only by default in Deadrop proxy; pass --allow-mainnet-broadcast to opt in`,
         );
       }
       stats.broadcastRequests += 1;

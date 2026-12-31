@@ -20,18 +20,18 @@ Deadrop's per-account lane partitioning, five-dimension Read/Broadcast separatio
 
 ## Part 1 — Outbound Flows
 
-Every outbound network flow in Deadrop is inventoried below. **Zero** application-level RPC, DNS, WebSocket, or receipt-polling calls bypass the Nym Mixnet. On every broadcast-capable chain (`56`, `97`, `5611`), Read and Broadcast **primary AND fallback RPC host sets are completely disjoint** (verified by automated unit test in `packages/nym-transport/test/privacy-hardening.test.ts`).
+Every outbound network flow in Deadrop is inventoried below. **Zero** application-level RPC, DNS, WebSocket, or receipt-polling calls bypass the Nym Mixnet. On all four supported chains (`56`, `97`, `204`, `5611`), Read and Broadcast **primary AND fallback RPC host sets are completely disjoint** (verified by automated unit test in `packages/nym-transport/test/privacy-hardening.test.ts`).
 
 ### Interface Permission Matrix
 
 | Surface | BSC Testnet (97) | opBNB Testnet (5611) | BSC Mainnet (56) | opBNB Mainnet (204) |
 |---|---|---|---|---|
 | Web Console (`/tunnel-frame`) | Read + Dual-Iframe Broadcast | Read + Dual-Iframe Broadcast | Read-Only (incl. 1-RTT Multicall3) | Read-Only (incl. 1-RTT Multicall3) |
-| `deadrop proxy` (default) | Read + Broadcast | Read + Broadcast | Read-Only (`eth_sendRawTransaction` refused) | Read-Only |
-| `deadrop proxy --allow-mainnet-broadcast` | Read + Broadcast | Read + Broadcast | **Explicit opt-in signed rawTx relay (zero keys)** | Read-Only (still hard-refused) |
-| `deadrop wrap` (`--import register.ts`) | Transparent JSON-RPC → Proxy | Transparent JSON-RPC → Proxy | Read-Only (opt-in flag supported) | Read-Only |
+| `deadrop proxy` (default) | Read + Broadcast | Read + Broadcast | Read-Only (`eth_sendRawTransaction` refused) | Read-Only (`eth_sendRawTransaction` refused) |
+| `deadrop proxy --allow-mainnet-broadcast` | Read + Broadcast | Read + Broadcast | **Explicit opt-in signed rawTx relay (zero keys)** | **Explicit opt-in signed rawTx relay (zero keys)** |
+| `deadrop wrap` (`--import register.ts`) | Transparent JSON-RPC → Proxy | Transparent JSON-RPC → Proxy | Read-Only (opt-in flag supported) | Read-Only (opt-in flag supported) |
 | `@deadrop/mcp` (5 tools, zero keys) | Read + Broadcast | Read + Broadcast | Read-Only | Read-Only |
-| `scripts/mainnet-proof.mjs --yes` / `dual-account-mainnet-usdt.mjs --yes` | — | — | Explicit opt-in isolated proof scripts | — |
+| Opt-in Proof Scripts (`mainnet-proof.mjs`, `dual-account-mainnet-usdt.mjs`, `mainnet-v6-multichain-and-8004.mjs`) | — | — | Explicit opt-in isolated proof & ERC-8004 scripts | Explicit opt-in isolated opBNB self-transfer script |
 
 ### Outbound Flow Inventory
 
@@ -44,7 +44,8 @@ Every outbound network flow in Deadrop is inventoried below. **Zero** applicatio
 | opBNB Testnet Broadcast Context RPC (Chain 5611) | `https://opbnb-testnet-rpc.publicnode.com:443` | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Broadcast context (PublicNode — **disjoint from Read**); deploy, attest, dispatch & receipt polling |
 | BSC Mainnet Read Context RPC (Chain 56) | `https://bsc-rpc.publicnode.com:443` (fallback `bsc-dataseed1.defibit.io`) | `mixFetch` (HTTP/TLS over Nym; 2048B pad) | **NYM_MIXNET** | Read / Read-only context (PublicNode / Defibit — **disjoint from Broadcast**); 1-RTT Single-Account `Multicall3` allowed |
 | BSC Mainnet Broadcast Context RPC (Chain 56, opt-in) | `https://bsc-dataseed.bnbchain.org:443` (fallback `bsc-dataseed1.ninicoin.io`) | `mixFetch` (HTTP/TLS over Nym; 2048B pad) | **NYM_MIXNET** | Broadcast context (BNB Chain Official / Ninicoin — **disjoint from Read**); requires explicit `--allow-mainnet-broadcast` or `--yes` |
-| opBNB Mainnet Read-Only RPC (Chain 204) | `https://opbnb-mainnet-rpc.bnbchain.org:443` (fallbacks `opbnb-rpc.publicnode.com`, `opbnb.drpc.org`) | `mixFetch` (HTTP/TLS over Nym) | **NYM_MIXNET** | Read-only context (broadcasts always hard-refused; 1-RTT Single-Account `Multicall3` allowed) |
+| opBNB Mainnet Read Context RPC (Chain 204) | `https://opbnb-mainnet-rpc.bnbchain.org:443` (fallback `204.rpc.thirdweb.com`) | `mixFetch` (HTTP/TLS over Nym; 2048B pad) | **NYM_MIXNET** | Read / Read-only context (BNB Chain Official / Thirdweb — **disjoint from Broadcast**); 1-RTT Single-Account `Multicall3` allowed |
+| opBNB Mainnet Broadcast Context RPC (Chain 204, opt-in) | `https://opbnb-rpc.publicnode.com:443` | `mixFetch` (HTTP/TLS over Nym; 2048B pad) | **NYM_MIXNET** | Broadcast context (PublicNode — **disjoint from Read**); requires explicit `--allow-mainnet-broadcast` (read-only by default) |
 | Local Proxy / `deadrop wrap` / MCP Loopback | `http://127.0.0.1:8545` (or `http://deadrop-exit:8545` in `docker/airlock`) | Loopback HTTP JSON-RPC → OS-process Nym workers | **LOCAL_LOOPBACK → NYM_MIXNET** | Per-account Read & Broadcast lanes (`eth_getBalance`/`getTransactionCount`/`getCode`/`getStorageAt`/`getProof`/`call`/`estimateGas`), pre-dispatch txHash receipt pinning, race-safe `assertExitIsolated(requireNodeId: true)` |
 | Read / Read-Only Tunnelled DNS | `https://9.9.9.10/dns-query` (**Quad9 Unfiltered**) | RFC 8484 DoH + native `mixDNS` over Nym | **NYM_MIXNET** | Non-Cloudflare, non-ECS, IP-literal TLS SAN verified |
 | Broadcast Tunnelled DNS | `https://94.140.14.140/dns-query` (**AdGuard Unfiltered**) | RFC 8484 DoH + native `mixDNS` over Nym | **NYM_MIXNET** | Independent DNS operator from Quad9 and Cloudflare Pages |
@@ -149,6 +150,21 @@ Executed live on 2026-12-30 UTC via `bash docker/airlock/run-escape-matrix.sh` w
 - **`deadrop-airlock-exit` Packet Accounting (`12,801` total packets)**:
   - Outbound external IPv4: **`5,502`** packets to Nym Entry Gateway `:9001` (`185.100.84.207:9001`) + **`437`** packets to declared bootstrap `validator.nymtech.net:443` (`92.39.63.14:443`) + **`0` non-Nym clearnet packets** (`nonNymClearnetDestinations: {}`).
   - Remaining **`6,862`** packets: inbound return traffic from `:9001`/`:443` to container ephemeral ports on `172.23.0.2` (`~6,751` pkts), internal loopback/airlock bridge JSON-RPC (`127.0.0.1:8545` + `172.22.0.2:8545`, `~102` pkts), and `9` ARP frames — 100% reconciled with zero unclassified external egress.
+
+### Browser Wallet Telemetry Side-Channel Audit (Why Custom RPC Alone Is Not Enough)
+
+Changing a browser wallet's custom RPC URL to a local Nym proxy (`http://127.0.0.1:8545`) protects JSON-RPC calls, **but does not stop the browser extension itself from phoning home on clearnet**. Independent packet audits of browser wallet extensions (such as MetaMask `13.61.x`) show background HTTPS connections to vendor endpoints (`api.cx.metamask.io`, `price.api.cx.metamask.io`, `token.api.cx.metamask.io`, Infura default multi-chain endpoints, phishing-list CDNs, and MetaMetrics) that bypass custom RPC settings completely and expose the user's real IP alongside wallet open/switch timestamps.
+
+| Containment Dimension | Custom RPC + Single Nym Tunnel | **Deadrop Dual-Layer Containment** |
+|---|---|---|
+| **Browser Extension Telemetry (`api.cx.metamask.io`, Infura defaults)** | **Exposed** unless manually disabled in extension settings; browser extension bypasses custom RPC | **Layer 1 (Web)**: Zero-install `/tunnel-frame` console requires **no wallet extension** and enforces strict `connect-src 'self' https://validator.nymtech.net wss://*:9001` CSP + 9-vector guard (`0` third-party endpoints, verified by live `PerformanceResourceTiming` ledger) |
+| **Desktop CLI, Scripts & Autonomous Agents (`viem` / `ethers` / `@bnb-chain/mcp`)** | Unmodified tools or native subprocesses (`curl`, `python3`, `dig`) bypass app-level hooks | **Layer 2 (OS & Process)**: **`deadrop airlock`** Linux Network Namespace (`internal: true`, `cap_drop: ALL`, `16×4` `tcpdump` `0` clearnet packets + Resilience Check #17 `iptables DROP :9001`) + **`deadrop wrap`** one-line preload wrapper blocking direct clearnet `fetch()` fail-closed |
+| **Multi-Wallet & Read/Broadcast Correlation** | All accounts and reads/broadcasts share **1 Nym exit IP** and **1 RPC operator** (linkable by RPC & TRAP timing) | **5-Dimension Isolation**: Per-account Read ≠ Broadcast exits (`≠ IP, /24, verified node_id`), disjoint non-Cloudflare DoH (`9.9.9.10` vs `94.140.14.140`), disjoint primary + fallback RPCs on all 4 chains (`56/97/204/5611`), `2048B` padding, and bounded Poisson broadcast delay |
+
+**Hardening Checklist When Pairing MetaMask `13.61.x` With `deadrop proxy` (`http://127.0.0.1:8545`)**:
+1. Disable **Settings → Security & Privacy → Basic Functionality** (stops background multi-chain balance/gas/ENS polling to vendor & Infura endpoints).
+2. Disable **Autodetect Tokens**, **Autodetect NFTs**, **Security Alerts / Simulation APIs**, and **Participate in MetaMetrics** (stops `api.cx.metamask.io` and telemetry beacons).
+3. Keep `deadrop proxy --strict --pad-bytes 2048` enabled so each account receives a distinct Nym exit (`/24` & `node_id`) and cross-account `Multicall3` / cross-account batches are blocked fail-closed.
 
 ---
 

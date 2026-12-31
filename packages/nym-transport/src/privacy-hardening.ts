@@ -21,6 +21,7 @@ export const KNOWN_PUBLIC_CONTRACTS: ReadonlySet<string> = new Set([
   '0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82', // CAKE (56)
   '0x10ed43c718714eb63d5aa57b78b54704e256024e', // PancakeSwap V2 Router (56)
   '0x000000000022d473030f116ddee9f6b43ac78ba3', // Permit2 (56 / 204)
+  '0x8004a169fb4a3325136eb29fa0ceb6d2e539a432', // Official ERC-8004 IdentityRegistry (56)
   // opBNB Mainnet (204) & Testnet (5611) canonical contracts
   '0x4200000000000000000000000000000000000006', // WBNB (204 / 5611)
   '0x9e5aac1ba1a2e6aed6b32689dfcf62a509ca96f3', // USDT (204)

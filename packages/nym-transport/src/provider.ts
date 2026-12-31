@@ -14,7 +14,7 @@ export const CHAIN_OPBNB_TESTNET = 5611;
  * - Chain 97:   Read = PublicNode / Thirdweb;          Broadcast = BNB Chain Official (seed 1 & 2) / dRPC
  * - Chain 5611: Read = BNB Chain Official / dRPC;      Broadcast = PublicNode
  * - Chain 56:   Read = PublicNode / Defibit;           Broadcast = BNB Chain Official / Ninicoin
- * - Chain 204:  Read-Only (broadcast hard-refused)
+ * - Chain 204:  Read = BNB Chain Official / Thirdweb;  Broadcast = PublicNode (opt-in --allow-mainnet-broadcast)
  */
 export const ROLE_RPC_URLS: Record<'read' | 'broadcast', Record<number, string[]>> = {
   read: {
@@ -32,8 +32,7 @@ export const ROLE_RPC_URLS: Record<'read' | 'broadcast', Record<number, string[]
     ],
     [CHAIN_OPBNB]: [
       'https://opbnb-mainnet-rpc.bnbchain.org',
-      'https://opbnb-rpc.publicnode.com',
-      'https://opbnb.drpc.org',
+      'https://204.rpc.thirdweb.com',
     ],
   },
   broadcast: {
@@ -50,7 +49,7 @@ export const ROLE_RPC_URLS: Record<'read' | 'broadcast', Record<number, string[]
       'https://bsc-dataseed1.ninicoin.io',
     ],
     [CHAIN_OPBNB]: [
-      'https://opbnb-mainnet-rpc.bnbchain.org',
+      'https://opbnb-rpc.publicnode.com',
     ],
   },
 };
@@ -75,7 +74,7 @@ export interface NymProviderOptions {
   perEndpointRetries?: number;
   /**
    * Explicit opt-in flag required to broadcast `eth_sendRawTransaction` on BSC Mainnet (56)
-   * when running the dedicated `deadrop mainnet-proof --yes` workflow. Default: `false` (mainnet stays read-only).
+   * or opBNB Mainnet (204) when running dedicated opt-in workflows. Default: `false` (mainnets stay read-only).
    */
   allowMainnetBroadcast?: boolean;
 }
@@ -116,7 +115,10 @@ export function createNymProvider(opts: NymProviderOptions): EIP1193Provider {
       },
   );
   const checked = urls.map(() => false);
-  const allowMainnetTx = opts.allowMainnetBroadcast === true && opts.context.role === 'broadcast' && opts.chainId === CHAIN_BSC;
+  const allowMainnetTx =
+    opts.allowMainnetBroadcast === true &&
+    opts.context.role === 'broadcast' &&
+    (opts.chainId === CHAIN_BSC || opts.chainId === CHAIN_OPBNB);
 
   const classifyError = (e: unknown): ProviderRpcError | null => {
     const err = e as { name?: string; code?: number; message?: string; data?: unknown; details?: string; cause?: unknown };

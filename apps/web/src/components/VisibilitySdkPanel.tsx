@@ -1,5 +1,11 @@
 import { useMemo, useState } from 'react';
-import { EVIDENCE, VISIBILITY, type EvidenceEntry, type VisibilityFact } from '../data/captures.ts';
+import {
+  EVIDENCE,
+  METAMASK_HARDENING_CHECKLIST,
+  VISIBILITY,
+  type EvidenceEntry,
+  type VisibilityFact,
+} from '../data/captures.ts';
 
 const ACTOR_LABELS: Record<string, string> = {
   public: 'Public Chain',
@@ -48,13 +54,16 @@ const PROXY_MCP_SNIPPET = `# 1. Zero-code-change wrapper for ANY unmodified viem
 node apps/cli/src/main.ts wrap --chain 97 -- node examples/unmodified-viem-agent.mjs
 
 # 2. Zero-modification local wallet proxy (MetaMask / Noir Wallet 2.3.0 / Rabby / cast)
-#    Default mainnet read-only; pass --allow-mainnet-broadcast to opt in on BSC Chain 56
+#    Both BSC (56) & opBNB (204) are read-only by default; pass --allow-mainnet-broadcast to opt in
 node apps/cli/src/main.ts proxy --port 8545 --chain 56 --strict --pad-bytes 2048 --allow-mainnet-broadcast
 
 # 3. Zero-key dual-channel MCP server for autonomous agents (5 tools, BSC 97/56 + opBNB 5611/204 RO)
 DEADROP_CHAIN_ID=97 DEADROP_PAD_BYTES=2048 node apps/mcp/src/main.ts
 
-# 4. Optional Tier-3 OS Container Airlock (16x4 escape matrix + Resilience Check #17 blackhole recovery)
+# 4. Dual-mainnet opBNB (204) + BSC (56) ERC-8004 dry-run simulator (WAL + keccak256 pre-pinning)
+node scripts/mainnet-v6-multichain-and-8004.mjs --dry-run
+
+# 5. Tier-3 OS Container Airlock (Linux netns 16x4 tcpdump escape matrix + Resilience Check #17)
 bash docker/airlock/run-escape-matrix.sh`;
 
 export function VisibilitySdkPanel() {
@@ -102,11 +111,26 @@ export function VisibilitySdkPanel() {
           </div>
         </div>
 
-        <div style={{ marginTop: '1rem' }}>
-          <h3 className="panel-title" style={{ marginBottom: '0.5rem' }}>
+        <div className="mt-md">
+          <h3 className="panel-title mb-xs">
             Drop-In Wallet Proxy (<code>deadrop proxy</code>), Zero-Key MCP (<code>@deadrop/mcp</code>) &amp; OS Airlock
           </h3>
           <pre className="code-block">{PROXY_MCP_SNIPPET}</pre>
+          <details className="disclosure-box mt-sm">
+            <summary>
+              Browser Wallet Telemetry Side-Channel Hardening (Closing <code>api.cx.metamask.io</code> &amp; Infura Default Leaks)
+            </summary>
+            <p className="panel-subtitle mb-xs">
+              Changing a browser wallet&apos;s custom RPC URL alone does not stop vendor extension telemetry. Use zero-install <code>/tunnel-frame</code> + CSP on web, <code>deadrop airlock</code> (Linux netns) / <code>deadrop wrap</code> for agents, or apply this checklist when using MetaMask 13.61.x with <code>deadrop proxy</code>:
+            </p>
+            <ol className="timeline-list">
+              {METAMASK_HARDENING_CHECKLIST.map((step) => (
+                <li key={step} className="mono">
+                  {step}
+                </li>
+              ))}
+            </ol>
+          </details>
         </div>
       </section>
 

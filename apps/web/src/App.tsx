@@ -103,6 +103,21 @@ export function App() {
             <span className="badge badge--spend">1-RTT Single-Account Multicall3</span>
             <span className="badge badge--neutral">16×4 Airlock + Blackhole Recovery</span>
           </div>
+          <div className="hero-proof-strip" aria-label="Independent upstream verification and five-dimension isolation summary">
+            <a
+              href="https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="badge badge--deposit"
+            >
+              nymtech/nym#7548 · @apeirs 10/10 Independent Repro ↗
+            </a>
+            <span className="badge badge--spend">
+              5-Dim Isolation: Read ≠ Broadcast · IP · /24 · node_id · Dual Non-CF DoH
+            </span>
+            <span className="badge badge--mainnet">2048B Padding + Poisson Anti-TRAP</span>
+            <span className="badge badge--neutral">0-Telemetry CSP + deadrop wrap / airlock</span>
+          </div>
         </section>
 
         {section === 'live-audit' && (

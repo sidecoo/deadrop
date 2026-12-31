@@ -3,12 +3,23 @@
 > **Your RPC knows which wallets are yours. Deadrop makes each one a stranger.**  
 > Per-account & dual-context Nym mixnet privacy for **BNB Smart Chain (56 / 97)** and **opBNB (204 / 5611)** wallets, apps, and agents.
 
-| Standard Wallet (Clearnet) | Single Nym Tunnel | **Deadrop (Per-Account + Dual-Context)** |
+| Standard Wallet (Clearnet) | Single Nym Tunnel | **Deadrop (Per-Account + 5-Dimension Dual-Context)** |
 |---|---|---|
-| Wallet A & B → **same real IP** | Wallet A & B → **same Nym exit IP** | Wallet A → **Exit A** · Wallet B → **Exit B** (`≠ IP, /24, node_id`) |
-| **RPC links both to one user** | **RPC still clusters both wallets** | **Unlinkable at network layer** + Read ≠ Broadcast exits/DoH/RPCs |
+| Wallet A & B → **same real IP** | Wallet A & B → **same Nym exit IP** | Wallet A → **Exit A** · Wallet B → **Exit B** (`≠ IP, /24, verified node_id`) |
+| **RPC links both to one user** | **RPC still clusters both wallets** | **5-Dim Unlinkable**: Read ≠ Broadcast exits, dual non-Cloudflare DoH (`9.9.9.10` vs `94.140.14.140`), disjoint RPCs (all 4 chains), `2048B` padding + Poisson anti-TRAP |
 
-**Live Console**: [`https://deadrop.sidecoo.com`](https://deadrop.sidecoo.com) · **Demo Video**: [`https://youtu.be/JQ-FSk4iGnQ`](https://youtu.be/JQ-FSk4iGnQ) · **Routing Report**: [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md) · **Judging Map**: [`docs/JUDGING-MAP.md`](docs/JUDGING-MAP.md)
+> **Independently Verified Upstream (`nymtech/nym#7548`)**: Third-party Nym ecosystem contributor **`@apeirs`** independently reproduced Deadrop's reload-free `/tunnel-frame` exit rotation on the live mixnet — **[10/10 switches in headless Chrome without page reload](https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641)** (4.5 s median setup, 11.3 s first answer) and **5/5 in Node.js `worker_threads`** (plus our filed runtime issue [`nymtech/nym#7570`](https://github.com/nymtech/nym/issues/7570)).
+
+**Live Console**: [`https://deadrop.sidecoo.com`](https://deadrop.sidecoo.com) · **Demo Video**: [`https://youtu.be/JQ-FSk4iGnQ`](https://youtu.be/JQ-FSk4iGnQ) · **Routing Report**: [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md) · **Threat Model & Telemetry Audit**: [`THREAT-MODEL.md`](THREAT-MODEL.md) · **Judging Map**: [`docs/JUDGING-MAP.md`](docs/JUDGING-MAP.md)
+
+### Full-Stack Coverage Across All 4 Surfaces (Beyond Single-Surface Tools)
+
+| Surface | Deadrop Mechanism | What Single-Tunnel / Single-App Tools Miss |
+|---|---|---|
+| **1. Zero-Install Web Console** | Throwaway `/tunnel-frame` WASM realms + strict `wss://*:9001` CSP + 9-vector guard (`deadrop.sidecoo.com`) | Zero APK/extension install; eliminates browser wallet telemetry (`api.cx.metamask.io` / Infura defaults) at the CSP kernel boundary |
+| **2. Local Wallet RPC Proxy** | `deadrop proxy` (`http://127.0.0.1:8545`, MetaMask / Rabby / Noir Wallet / `cast`) + telemetry hardening checklist | Per-account Read ≠ Broadcast 5-dimension isolation (`≠ IP, /24, node_id, DoH, RPC`), `2048B` padding, Poisson anti-TRAP, pre-dispatch `keccak256(rawTx)` receipt pinning |
+| **3. Zero-Code-Change Agent Wrapper & MCP** | `deadrop wrap -- <cmd>` (`register.ts` preload) + official `@bnb-chain/mcp@1.6.2` + zero-key `@deadrop/mcp` | Wraps any unmodified `viem`/`ethers` script or MCP server in 1 command while blocking non-RPC clearnet `fetch()` fail-closed |
+| **4. OS Container Airlock** | `deadrop airlock` Linux Network Namespace (`internal: true`, `cap_drop: ALL`, `network_mode: none` offline signer) | Kernel-level containment (`16×4` `tcpdump`: `15/16` Plain → `7/16` Node Guard → **`0/16` leaks, `0` clearnet pkts**) + Resilience Check #17 `iptables DROP :9001` auto-recovery |
 
 ### 60-Second Judge Verification Path
 
@@ -91,12 +102,16 @@ Point your wallet's custom RPC URL to **`http://127.0.0.1:8545`**:
 # Default (mainnet read-only, --strict, 2048B padding, 40s keepalive + auto-rotate, experimental decoy ring off by default):
 node apps/cli/src/main.ts proxy --port 8545 --chain 97 --strict --pad-bytes 2048 --keepalive-ms 40000
 
-# Opt-in BSC Mainnet (Chain 56) signed rawTx relay (zero keys held by proxy; opBNB 204 stays read-only):
+# Opt-in BSC Mainnet (56) or opBNB Mainnet (204) signed rawTx relay (zero keys held by proxy; both stay read-only by default):
 node apps/cli/src/main.ts proxy --port 8545 --chain 56 --strict --pad-bytes 2048 --allow-mainnet-broadcast
 
 # Dual-account BSC Mainnet USDT independent self-transfer workflow (A->A & B->B across exact 4 exits; dry-run by default):
 node scripts/dual-account-mainnet-usdt.mjs
+
+# Dual-mainnet opBNB (204) self-transfer + BSC (56) ERC-8004 IdentityRegistry workflow (live RPC --dry-run by default; WAL + keccak256 pre-pinning):
+node scripts/mainnet-v6-multichain-and-8004.mjs --dry-run
 ```
+- **Why Custom RPC Alone Is Not Enough (Browser Wallet Telemetry Side-Channel Audit)**: Pointing MetaMask `13.61.x` to a local proxy protects JSON-RPC calls, yet extensions still emit clearnet background traffic (`api.cx.metamask.io`, Infura default endpoints, token/price/portfolio sync, MetaMetrics). Deadrop solves this at **two layers** — ① Web zero-install `/tunnel-frame` + strict `wss://*:9001` CSP blocks every third-party telemetry domain; ② Desktop/Agent `deadrop airlock` Linux Network Namespace (`16×4` `tcpdump` `0` clearnet packets) and `deadrop wrap` enforce fail-closed containment, paired with an explicit MetaMask `13.61.x` toggle-off checklist in [`THREAT-MODEL.md`](THREAT-MODEL.md#2-browser-wallet-telemetry-side-channel-audit-why-custom-rpc-alone-is-insufficient) and [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md).
 - **Hardened isolation**: concurrent worker ready-time exit collision re-check + automatic rotation; fail-closed startup if Nym validator directory or `node_id` attribution is missing; orphan-free deduplicated concurrent crash/timeout worker recovery; per-account Read lanes cover `eth_getBalance`, `eth_getTransactionCount`, `eth_getCode` (known public contracts routed to `read:public-contracts` without exhausting account lanes), `eth_getStorageAt`, `eth_getProof`, `eth_call` (blocking multi-account unknown `eth_call` in `--strict`), and `eth_estimateGas`; pre-dispatch `keccak256(rawTx)` receipt pinning guarantees post-timeout receipt queries stay on the Broadcast lane.
 - **Resilience (`nymtech/nym#7558` workaround)**: `40s` account-free `eth_chainId` keepalive + automatic worker recycling & exit rotation onto a fresh Nym exit (zero clearnet fallback).
 - **Experimental Decoy Rings (`--k-anon 0` by default)**: explicitly opt-in (`--k-anon 8`) and marked experimental since decoy rings wrap balance/nonce only and re-salt per proxy restart.

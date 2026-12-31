@@ -311,11 +311,13 @@ describe('N1 Privacy Hardening: 2048B Padding, Epoch-Pinned Decoy Rings, and Str
     expect(cross.allowed).toBe(false);
     expect(cross.code).toBe('cross_account_batch');
 
-    // Verify Read vs Broadcast RPC endpoint lists are completely disjoint across all broadcast-capable chains (97, 5611, 56)
+    // Verify Read vs Broadcast RPC endpoint lists are completely disjoint across all 4 chains (97, 5611, 56, 204)
     const { ROLE_RPC_URLS, assertExitIsolated } = await import('../src/index.ts');
-    for (const chainId of [97, 5611, 56]) {
+    for (const chainId of [97, 5611, 56, 204]) {
       const readHosts = new Set((ROLE_RPC_URLS.read[chainId] ?? []).map((u) => new URL(u).hostname));
       const bcastHosts = new Set((ROLE_RPC_URLS.broadcast[chainId] ?? []).map((u) => new URL(u).hostname));
+      expect(readHosts.size, `Chain ${chainId} Read RPCs empty`).toBeGreaterThan(0);
+      expect(bcastHosts.size, `Chain ${chainId} Broadcast RPCs empty`).toBeGreaterThan(0);
       for (const h of bcastHosts) {
         expect(readHosts.has(h), `Chain ${chainId} shares RPC host ${h} across Read & Broadcast`).toBe(false);
       }

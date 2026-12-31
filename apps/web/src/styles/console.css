@@ -348,6 +348,44 @@ pre,
   color: var(--fg-secondary);
 }
 
+.hero-proof-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--border);
+}
+
+.hero-proof-strip a.badge {
+  text-decoration: none;
+}
+
+.hero-proof-strip a.badge:hover {
+  filter: brightness(1.12);
+}
+
+/* Native progressive disclosure box (modern-web-guidance `content-first-noise-reduction`) */
+.disclosure-box {
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-strong);
+  background: var(--bg-inset);
+  font-size: 0.84rem;
+}
+
+.disclosure-box summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--fg-primary);
+  list-style-position: outside;
+  margin-left: 1rem;
+}
+
+.disclosure-box[open] summary {
+  margin-bottom: 0.55rem;
+}
+
 .text-danger {
   color: var(--danger-ink);
 }

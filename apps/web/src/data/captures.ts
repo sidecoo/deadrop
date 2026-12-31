@@ -83,11 +83,18 @@ export const OUTBOUND_FLOWS = [
     notes: 'Chain 56 read-only block & Single-Account Multicall3 BEP-20 queries (0 keys, broadcasts hard-refused)',
   },
   {
-    flow: 'opBNB Mainnet Read-Only RPC (Chain 204)',
+    flow: 'opBNB Mainnet Read Context RPC (Chain 204)',
     endpoint: 'https://opbnb-mainnet-rpc.bnbchain.org',
-    transport: 'mixFetch (HTTP/TLS over Nym)',
+    transport: 'mixFetch (HTTP/TLS over Nym; 2048B pad)',
     route: 'NYM_MIXNET',
-    notes: 'Chain 204 read-only block & Single-Account Multicall3 BEP-20 queries (fallback opbnb-rpc.publicnode.com; broadcasts hard-refused)',
+    notes: 'Read-side operator (BNB Chain Official, fallback 204.rpc.thirdweb.com — disjoint from Broadcast); 1-RTT Single-Account Multicall3 allowed',
+  },
+  {
+    flow: 'opBNB Mainnet Broadcast Context RPC (Chain 204, opt-in)',
+    endpoint: 'https://opbnb-rpc.publicnode.com',
+    transport: 'mixFetch (HTTP/TLS over Nym; 2048B pad)',
+    route: 'NYM_MIXNET',
+    notes: 'Broadcast-side operator (PublicNode — disjoint from Read); requires explicit --allow-mainnet-broadcast (read-only by default)',
   },
   {
     flow: 'Local Wallet Proxy & Zero-Key MCP (deadrop proxy / @deadrop/mcp)',
@@ -454,6 +461,37 @@ export const DEPLOYMENT_PROOF: {
     },
   ],
 };
+
+export const TELEMETRY_SIDECHANNEL_AUDIT = [
+  {
+    channel: 'Vendor Config, Token & Price APIs (MetaMask 13.61.x)',
+    endpoints: 'api.cx.metamask.io · price.api.cx.metamask.io · token.api.cx.metamask.io',
+    customRpcOnly: 'LEAKS on clearnet — extension phones vendor APIs directly outside 127.0.0.1:8545',
+    deadropWeb: 'ELIMINATED — zero wallet extension needed; /tunnel-frame + strict wss://*:9001 CSP blocks all 3rd-party hosts (0 clearnet entries)',
+    deadropDesktop: 'CONTAINED — deadrop airlock Linux netns (16×4 tcpdump: 0 clearnet pkts) + deadrop wrap fail-closed fetch block',
+  },
+  {
+    channel: 'Default Infura / Multi-Chain Background Polling',
+    endpoints: '*.infura.io · background cross-chain balance / gas / ENS sync',
+    customRpcOnly: 'LEAKS origin IP & active wallet set across non-selected chains',
+    deadropWeb: 'ELIMINATED — 1-RTT Single-Account Multicall3 executes strictly inside Nym /tunnel-frame (9-vector guard)',
+    deadropDesktop: 'CONTAINED — per-account Read ≠ Broadcast exits + MetaMask Basic Functionality toggle-off checklist',
+  },
+  {
+    channel: 'Security Alerts, Phishing Lists & MetaMetrics',
+    endpoints: 'Simulation APIs · phishing-list CDNs · telemetry beacons',
+    customRpcOnly: 'LEAKS signing intent, contract target & timing immediately before broadcast',
+    deadropWeb: 'ELIMINATED — X-DNS-Prefetch-Control: off, Referrer-Policy: no-referrer, sendBeacon/WS/WebRTC/SharedWorker blocked',
+    deadropDesktop: 'CONTAINED — deadrop airlock (internal: true, cap_drop: ALL) + offline signer (network_mode: none)',
+  },
+] as const;
+
+export const METAMASK_HARDENING_CHECKLIST = [
+  'Point custom BNB Chain / opBNB RPC URL to http://127.0.0.1:8545 (deadrop proxy --strict --pad-bytes 2048).',
+  'Disable Settings -> Security & Privacy -> Basic Functionality to stop background multi-chain Infura/vendor balance & ENS polling.',
+  'Disable Autodetect Tokens, Autodetect NFTs, Security Alerts / Simulation APIs, and Participate in MetaMetrics to stop api.cx.metamask.io telemetry.',
+  'For zero-extension verification or autonomous agents, prefer the CSP-locked /tunnel-frame web console, deadrop wrap, or deadrop airlock (Linux netns).',
+] as const;
 
 export const CONSIDERED_NOT_DONE = [
   {

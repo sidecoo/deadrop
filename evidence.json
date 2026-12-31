@@ -142,14 +142,14 @@
   {
     "kind": "audit",
     "ref": "docs/ROUTING-REPORT.md",
-    "what": "Complete 4-part Nym Routing Report Checklist with peer-reviewed citations (PoPETs 2026 10.56553/popets-2026-0055, Outfox WPES 2025 arXiv:2412.19937, ACM CCS 2025 TRAP arXiv:2508.21440, NDSS 2020 DoH), BSC Mainnet 56 proof, 16x4 escape matrix + Resilience Check #17 blackhole recovery, submitted upstream #7548/@apeirs + #7570, 2048B padding stats, and 5 official limits",
-    "at": "2026-12-31T00:45:00Z"
+    "what": "Complete 4-part Nym Routing Report Checklist with peer-reviewed citations (PoPETs 2026 10.56553/popets-2026-0055, Outfox WPES 2025 arXiv:2412.19937, ACM CCS 2025 TRAP arXiv:2508.21440, NDSS 2020 DoH), Browser Wallet Telemetry Side-Channel Audit (MetaMask 13.61.x vs Web CSP + Airlock/Wrap), BSC Mainnet 56 proof, disjoint 4-chain RPC operators (56/97/204/5611), 16x4 escape matrix + Resilience Check #17 blackhole recovery, submitted upstream #7548/@apeirs 10/10 + #7570, 2048B padding stats, and 5 official limits",
+    "at": "2026-12-31T02:45:00Z"
   },
   {
     "kind": "audit",
     "ref": "docs/JUDGING-MAP.md",
-    "what": "Nym track judging map linking 30% Coverage / 25% Routing Report / 25% E2E BNB Execution / 20% BNB Stack Fit criteria to source files, 9 live txs incl. BSC Mainnet 56, 16x4 airlock + Resilience Check #17, submitted #7548/@apeirs + #7570, deadrop wrap, official @bnb-chain/mcp, and verify-submission.mjs",
-    "at": "2026-12-31T00:45:00Z"
+    "what": "Nym track judging map linking 30% Coverage / 25% Routing Report / 25% E2E BNB Execution / 20% BNB Stack Fit criteria to source files, Browser Wallet Telemetry Side-Channel Audit, 9 live txs incl. BSC Mainnet 56 + dry-run-verified opBNB 204 & BSC 56 ERC-8004 script, 16x4 airlock + Resilience Check #17, submitted #7548/@apeirs + #7570, deadrop wrap, official @bnb-chain/mcp, and verify-submission.mjs",
+    "at": "2026-12-31T02:45:00Z"
   },
   {
     "kind": "audit",
