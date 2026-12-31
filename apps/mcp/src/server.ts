@@ -107,7 +107,7 @@ export const DEADROP_MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: 'deadrop_verify_isolation',
     description:
-      'Structurally verifies 5-dimension Read vs Broadcast isolation invariants (distinct exit IP, distinct /24 subnet, distinct Nym node_id when present, distinct DoH operators, distinct RPC operators).',
+      'Structurally verifies 5-dimension Read vs Broadcast isolation invariants (distinct exit IP, distinct /24 subnet, required verified Nym node_id, distinct DoH operators, distinct RPC operators; fails closed if node_id attribution is missing).',
     inputSchema: {
       type: 'object',
       properties: {
@@ -529,14 +529,13 @@ export class DeadropMcpServer {
       }
 
       try {
-        assertExitIsolated(broadcastExit, [readExit]);
-        const bothHaveNodeIds = readExit.nodeId !== undefined && broadcastExit.nodeId !== undefined;
+        assertExitIsolated(broadcastExit, [readExit], { requireNodeId: true });
         return formatToolResult({
           ok: true,
           isolated: true,
           distinctIp: readExit.ip !== broadcastExit.ip,
           distinctSubnet24: readExit.subnet24 !== broadcastExit.subnet24,
-          distinctNodeId: bothHaveNodeIds ? readExit.nodeId !== broadcastExit.nodeId : null,
+          distinctNodeId: readExit.nodeId !== broadcastExit.nodeId,
           distinctDohOperators,
           distinctRpcOperators,
           readExit,

@@ -54,7 +54,7 @@ node apps/cli/src/main.ts proxy --port 8545 --chain 56 --strict --pad-bytes 2048
 # 3. Zero-key dual-channel MCP server for autonomous agents (5 tools, BSC 97/56 + opBNB 5611/204 RO)
 DEADROP_CHAIN_ID=97 DEADROP_PAD_BYTES=2048 node apps/mcp/src/main.ts
 
-# 4. Optional Tier-3 OS Container Airlock (17x4 tcpdump + iptables DROP :9001 blackhole recovery)
+# 4. Optional Tier-3 OS Container Airlock (16x4 escape matrix + Resilience Check #17 blackhole recovery)
 bash docker/airlock/run-escape-matrix.sh`;
 
 export function VisibilitySdkPanel() {

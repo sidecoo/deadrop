@@ -41,10 +41,15 @@ describe('Deadrop Web Console UI', () => {
     expect(container.textContent).toContain('Private BNB Portfolio');
     expect(container.textContent).toContain('One-Click Judge Testnet Send');
     expect(container.textContent).toContain('Blackhole Recovery Matrix');
+    expect(container.textContent).toContain('15/16 LEAKED');
+    expect(container.textContent).toContain('7/16 LEAKED');
+    expect(container.textContent).toContain('0/16 LEAKED');
+    expect(container.textContent).toContain('N/A (no Nym tunnel)');
     expect(container.textContent).toContain('9 Live Txs');
     expect(container.textContent).toContain('ML-DSA-65 Live');
     expect(container.textContent).toContain('Live In-Browser Nym Mixnet Audit');
     expect(container.textContent).toContain('Idle · 0 Packets Sent');
+    expect(container.textContent).not.toContain('ISOLATION RE-VERIFIED');
     expect(container.querySelector('header')?.textContent).not.toContain('128.127.180.224');
     expect(container.querySelector('a[href="https://youtu.be/JQ-FSk4iGnQ"]')).toBeTruthy();
     expect(container.textContent).toContain('Quad9 Unfiltered');
@@ -92,5 +97,28 @@ describe('Deadrop Web Console UI', () => {
     expect(container.textContent).toContain('Drop-In EIP-1193 Provider');
     expect(container.textContent).toContain('BrowserProvider(createNymProvider');
     expect(container.textContent).toContain('Network Visibility Matrix');
+  });
+
+  it('Fail-closed drill exposes real Restore Route probe + Reset Drill without faking green restoration', async () => {
+    const container = mountApp();
+    const drillBtn = Array.from(container.querySelectorAll('button')).find((b) =>
+      b.textContent?.includes('Test Connection Failure (Fail-Closed)'),
+    );
+    expect(drillBtn).toBeTruthy();
+    await act(async () => {
+      drillBtn!.click();
+      await Promise.resolve();
+    });
+    expect(container.textContent).toContain('Restore Route (Live Nym Probe)');
+    expect(container.textContent).toContain('Reset Drill');
+    expect(container.textContent).not.toContain('ROUTE RESTORED');
+    expect(container.textContent).not.toContain('ISOLATION RE-VERIFIED');
+
+    const resetBtn = Array.from(container.querySelectorAll('button')).find((b) => b.textContent?.trim() === 'Reset Drill');
+    expect(resetBtn).toBeTruthy();
+    act(() => {
+      resetBtn!.click();
+    });
+    expect(container.textContent).not.toContain('Restore Route (Live Nym Probe)');
   });
 });

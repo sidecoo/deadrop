@@ -9,7 +9,7 @@
  *   2. Cross-file metric & evidence consistency across README.md, THREAT-MODEL.md, visibility.json, evidence.json,
  *      docs/ROUTING-REPORT.md, docs/JUDGING-MAP.md, and apps/web/src/data/captures.ts (zero stale 7-vector/11/11/10,515)
  *   3. Structural proof checks: BEP-736 0x71 PQ 3-country isolation, BSC Mainnet (56) 5-dimension dual-context proof,
- *      17x4 Airlock Escape Matrix + Vector 17 `iptables DROP :9001` silent-tunnel-death blackhole recovery,
+ *      16x4 Airlock Escape Matrix + independent Resilience Check #17 `iptables DROP :9001` blackhole recovery,
  *      and official `@bnb-chain/mcp` + `deadrop wrap` over Nym logs
  *   4. Live deployment HTTP security headers, strict `wss://*:9001` CSP, and zero-redirect HTTP 200 on `/tunnel-frame`
  *   5. All 9 on-chain transaction receipts (`status === 0x1`) across BSC Mainnet (56), BSC Testnet (97), and opBNB Testnet (5611)
@@ -168,12 +168,16 @@ try {
     if (/\b11\/11\b/.test(txt)) staleHits.push(`${name}:11/11`);
     if (/10,515/.test(txt)) staleHits.push(`${name}:10,515`);
     if (/totalOnChainTxs:\s*8\b/.test(txt)) staleHits.push(`${name}:totalOnChainTxs:8`);
+    if (/\b16\s*\/\s*17\b/.test(txt)) staleHits.push(`${name}:16/17`);
+    if (/\b8\s*\/\s*17\b/.test(txt)) staleHits.push(`${name}:8/17`);
+    if (/\b0\s*\/\s*17\b/.test(txt)) staleHits.push(`${name}:0/17`);
+    if (/\b17\s*\/\s*17\b/.test(txt)) staleHits.push(`${name}:17/17`);
   }
   record(
     'consistency',
     'Zero stale metrics across docs & indices',
     staleHits.length === 0,
-    staleHits.length === 0 ? '0 stale hits (7-vector / 11/11 / 10,515 / totalOnChainTxs:8)' : `STALE: ${staleHits.join(', ')}`,
+    staleHits.length === 0 ? '0 stale hits (7-vector / 11/11 / 10,515 / 16/17 / 8/17 / totalOnChainTxs:8)' : `STALE: ${staleHits.join(', ')}`,
   );
 
   // 2b. On-chain tx count (9) and BSC Mainnet 56 tx hash synchronized across ALL surfaces
@@ -194,16 +198,18 @@ try {
     `evidence.json=${evTxCount} txs, captures.ts=${capturesTxCount} txs, expected=${ONCHAIN_TXS.length}, mainnetHashInAll5Docs=${mainnetSynced}`,
   );
 
-  // 2c. Airlock vector count & live block match between JSON and evidence.json
+  // 2c. Airlock 16-vector escape matrix & Resilience Check #17 synced to evidence.json
   const matrixVectors = airlock.matrix?.totalVectors ?? 0;
   const airlockEntry = evJson.find((e) => e.ref === 'evidence/airlock-escape-audit.json');
   const okAirlockSync =
-    matrixVectors >= 17 &&
-    Boolean(airlockEntry?.what?.includes(`${matrixVectors}`)) &&
+    matrixVectors === 16 &&
+    Boolean(airlockEntry?.what?.includes('15/16')) &&
+    Boolean(airlockEntry?.what?.includes('7/16')) &&
+    Boolean(airlockEntry?.what?.includes('0/16')) &&
     Boolean(airlockEntry?.what?.includes(String(airlock.liveNymRpcFromAirlockedAgent?.blockNumber ?? '')));
   record(
     'consistency',
-    'Airlock 17x4 matrix synced to evidence.json',
+    'Airlock 16x4 matrix + Resilience #17 synced to evidence.json',
     okAirlockSync,
     `matrixVectors=${matrixVectors}, block=${airlock.liveNymRpcFromAirlockedAgent?.blockNumber ?? '?'}`,
   );
@@ -211,7 +217,7 @@ try {
   record('consistency', 'Cross-file consistency checks', false, String(e));
 }
 
-// 3. Structural Proof Validations (PQ, Mainnet 56, 17x4 Airlock + Silent Tunnel Death, Wrap & Official MCP)
+// 3. Structural Proof Validations (PQ, Mainnet 56, 16x4 Airlock + Resilience Check #17, Wrap & Official MCP)
 try {
   const pq = JSON.parse(readFileSync(resolve(repoRoot, 'evidence/live-pq-attest-bsc97.json'), 'utf8'));
   const exits = [
@@ -261,15 +267,19 @@ try {
 try {
   const airlock = JSON.parse(readFileSync(resolve(repoRoot, 'evidence/airlock-escape-audit.json'), 'utf8'));
   const m = airlock.matrix;
+  const rv = m?.resilienceVector;
   const s = airlock.silentTunnelDeath;
   const plainLeaks = m?.summary?.plainControl?.leaked ?? 0;
+  const nodeGuardLeaks = m?.summary?.nodeGuard?.leaked ?? 0;
   const airlockLeaks = m?.summary?.deadropAirlock?.leaked ?? -1;
   const offlineLeaks = m?.summary?.offlineSigner?.leaked ?? -1;
   const zeroAgentClearnet = airlock.packetCapture?.agentNamespace?.zeroClearnetEgressVerified === true;
   const okMatrix =
     Array.isArray(m?.vectors) &&
-    m.vectors.length >= 17 &&
-    plainLeaks >= 15 &&
+    m.vectors.length === 16 &&
+    m.totalVectors === 16 &&
+    plainLeaks === 15 &&
+    nodeGuardLeaks === 7 &&
     airlockLeaks === 0 &&
     offlineLeaks === 0 &&
     zeroAgentClearnet;
@@ -277,11 +287,16 @@ try {
     'airlock',
     `${m?.vectors?.length ?? 0}-Vector x 4-Mode Escape Matrix`,
     okMatrix,
-    `plain=${plainLeaks}/${m?.vectors?.length ?? 0} leaked, nodeGuard=${m?.summary?.nodeGuard?.leaked ?? '?'}/${m?.vectors?.length ?? 0} leaked, airlock=${airlockLeaks}/${m?.vectors?.length ?? 0}, offline=${offlineLeaks}/${m?.vectors?.length ?? 0}`,
+    `plain=${plainLeaks}/${m?.vectors?.length ?? 0} leaked, nodeGuard=${nodeGuardLeaks}/${m?.vectors?.length ?? 0} leaked, airlock=${airlockLeaks}/${m?.vectors?.length ?? 0}, offline=${offlineLeaks}/${m?.vectors?.length ?? 0}`,
   );
 
   const okBlackhole =
     Boolean(s) &&
+    Boolean(rv) &&
+    rv.plainControl?.verdict === 'N/A' &&
+    rv.nodeGuard?.verdict === 'N/A' &&
+    rv.offlineSigner?.verdict === 'N/A' &&
+    rv.deadropAirlock?.verdict === 'RECOVERED' &&
     s.recovered === true &&
     s.keepaliveRecycleDetected === true &&
     s.clearnetPacketsDuringBlackout === 0 &&
@@ -290,12 +305,12 @@ try {
     Boolean(s.afterBlockNumber);
   record(
     'airlock',
-    'Vector 17 Silent-Tunnel-Death (iptables DROP :9001)',
+    'Resilience Check #17 Silent-Tunnel-Death (iptables DROP :9001)',
     okBlackhole,
-    `verdict=${s?.verdict ?? 'missing'} #${s?.beforeExitNodeId ?? '?'} (${s?.beforeExitLocation ?? '?'}) -> #${s?.afterExitNodeId ?? '?'} (${s?.afterExitLocation ?? '?'}) · ${s?.totalRecoverySeconds ?? '?'}s · ${s?.clearnetPacketsDuringBlackout ?? '?'} clearnet pkts`,
+    `plain=${rv?.plainControl?.verdict ?? '?'} nodeGuard=${rv?.nodeGuard?.verdict ?? '?'} airlock=${rv?.deadropAirlock?.verdict ?? '?'} #${s?.beforeExitNodeId ?? '?'} (${s?.beforeExitLocation ?? '?'}) -> #${s?.afterExitNodeId ?? '?'} (${s?.afterExitLocation ?? '?'}) · ${s?.totalRecoverySeconds ?? '?'}s · ${s?.clearnetPacketsDuringBlackout ?? '?'} clearnet pkts`,
   );
 } catch (e) {
-  record('airlock', 'Airlock 17x4 & Silent-Tunnel-Death', false, String(e));
+  record('airlock', 'Airlock 16x4 & Resilience Check #17', false, String(e));
 }
 
 for (const [label, rel] of [

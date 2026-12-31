@@ -132,6 +132,7 @@ interface WorkerHandle {
   role: 'read' | 'broadcast';
   pinnedAccount?: string;
   child: SpawnedWorkerProcess;
+  spawnPromise?: Promise<WorkerHandle>;
   exit: ExitIdentity;
   dohOperator: string;
   rpcOperator: string;
@@ -140,6 +141,7 @@ interface WorkerHandle {
   consecutiveFailures: number;
   keepalivesSent: number;
   reconnections: number;
+  terminated: boolean;
   keepaliveTimer?: ReturnType<typeof setInterval>;
   pending: Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>;
   reqSeq: number;
@@ -156,10 +158,12 @@ function isTransportOrTimeoutFailure(err: unknown): boolean {
   const e = err as { code?: number; message?: string };
   if (typeof e?.code === 'number' && e.code !== -32603) return false;
   const msg = String(e?.message ?? err).toLowerCase();
+  if (msg.includes('proxy shutting down')) return false;
   return (
     msg.includes('timed out') ||
     msg.includes('timeout') ||
     msg.includes('exited') ||
+    msg.includes('recycled') ||
     msg.includes('all rpc endpoints failed') ||
     msg.includes('tunnel') ||
     msg.includes('socket') ||
@@ -187,6 +191,7 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
   readonly #workers = new Map<string, Promise<WorkerHandle>>();
   readonly #readyWorkers = new Map<string, WorkerHandle>();
   readonly #spawningChildren = new Set<SpawnedWorkerProcess>();
+  readonly #liveChildren = new Set<SpawnedWorkerProcess>();
   readonly #failedExits: Array<{ ip: string; nodeId?: number; failedAt: number }> = [];
   readonly #laneReconnections = new Map<string, number>();
   #directoryCache: NymDescribedNodeRaw[] | null = null;
@@ -232,43 +237,69 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
     if (this.#failedExits.length > 32) this.#failedExits.shift();
   }
 
-  #recycleWorker(workerKey: string, reason: string, failedExit?: ExitIdentity): void {
-    const handle = this.#readyWorkers.get(workerKey);
-    if (handle?.keepaliveTimer) {
+  #terminateHandle(handle: WorkerHandle, reason: string): void {
+    if (handle.terminated) return;
+    handle.terminated = true;
+    if (handle.keepaliveTimer) {
       clearInterval(handle.keepaliveTimer);
       handle.keepaliveTimer = undefined;
     }
-    this.#recordFailedExit(failedExit ?? handle?.exit);
-    this.#readyWorkers.delete(workerKey);
-    this.#workers.delete(workerKey);
+    for (const [, p] of handle.pending) {
+      clearTimeout(p.timer);
+      p.reject(new Error(`Nym worker lane "${handle.workerKey}" recycled (${reason})`));
+    }
+    handle.pending.clear();
+    try {
+      handle.child.stdin.write(JSON.stringify({ type: 'shutdown' }) + '\n');
+    } catch {
+      // ignore
+    }
+    try {
+      handle.child.kill();
+    } catch {
+      // ignore
+    }
+    this.#liveChildren.delete(handle.child);
+  }
+
+  #recycleWorker(workerKey: string, reason: string, expectedWorker?: WorkerHandle, failedExit?: ExitIdentity): void {
+    const activeReady = this.#readyWorkers.get(workerKey);
+    const target = expectedWorker ?? activeReady;
+
+    // Always ensure the failing worker instance itself is cleanly terminated so no orphan survives.
+    if (target) {
+      this.#terminateHandle(target, reason);
+    }
+
+    // Identity-checked map eviction: NEVER evict a newer replacement worker/spawnPromise created by
+    // another concurrent caller after `expectedWorker` already crashed or was recycled.
+    const matchesReady = expectedWorker ? activeReady === expectedWorker : Boolean(activeReady);
+    const matchesSpawnPromise = expectedWorker
+      ? Boolean(expectedWorker.spawnPromise && this.#workers.get(workerKey) === expectedWorker.spawnPromise)
+      : this.#workers.has(workerKey);
+
+    if (!matchesReady && !matchesSpawnPromise) {
+      return;
+    }
+
+    this.#recordFailedExit(failedExit ?? target?.exit);
+    if (matchesReady) {
+      this.#readyWorkers.delete(workerKey);
+    }
+    if (matchesSpawnPromise) {
+      this.#workers.delete(workerKey);
+    }
     const reconnections = (this.#laneReconnections.get(workerKey) ?? 0) + 1;
     this.#laneReconnections.set(workerKey, reconnections);
     this.#emitLaneEvent({
       event: 'lane_recycled',
-      role: handle?.role,
-      chainId: handle?.chainId,
+      role: target?.role,
+      chainId: target?.chainId,
       reason,
-      previousNodeId: (failedExit ?? handle?.exit)?.nodeId ?? null,
-      previousSubnet24: (failedExit ?? handle?.exit)?.subnet24 ?? null,
+      previousNodeId: (failedExit ?? target?.exit)?.nodeId ?? null,
+      previousSubnet24: (failedExit ?? target?.exit)?.subnet24 ?? null,
       reconnections,
     });
-    if (handle) {
-      for (const [, p] of handle.pending) {
-        clearTimeout(p.timer);
-        p.reject(new Error(`Nym worker lane "${workerKey}" recycled (${reason})`));
-      }
-      handle.pending.clear();
-      try {
-        handle.child.stdin.write(JSON.stringify({ type: 'shutdown' }) + '\n');
-      } catch {
-        // ignore
-      }
-      try {
-        handle.child.kill();
-      } catch {
-        // ignore
-      }
-    }
   }
 
   #startKeepalive(handle: WorkerHandle): void {
@@ -285,7 +316,7 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
       const timer = setTimeout(() => {
         handle.pending.delete(id);
         handle.consecutiveFailures += 1;
-        this.#recycleWorker(handle.workerKey, 'keepalive timeout (nymtech/nym#7558 defense)', handle.exit);
+        this.#recycleWorker(handle.workerKey, 'keepalive timeout (nymtech/nym#7558 defense)', handle, handle.exit);
       }, KEEPALIVE_TIMEOUT_MS);
       timer.unref?.();
 
@@ -297,7 +328,7 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
         },
         reject: () => {
           handle.consecutiveFailures += 1;
-          this.#recycleWorker(handle.workerKey, 'keepalive failure (exit rotated)', handle.exit);
+          this.#recycleWorker(handle.workerKey, 'keepalive failure (exit rotated)', handle, handle.exit);
         },
         timer,
       });
@@ -306,7 +337,7 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
       } catch {
         clearTimeout(timer);
         handle.pending.delete(id);
-        this.#recycleWorker(handle.workerKey, 'keepalive stdin closed', handle.exit);
+        this.#recycleWorker(handle.workerKey, 'keepalive stdin closed', handle, handle.exit);
       }
     }, Math.max(5_000, Math.min(this.#keepaliveMs, 20_000)));
     interval.unref?.();
@@ -376,6 +407,7 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
           windowsHide: true,
         });
     this.#spawningChildren.add(child);
+    this.#liveChildren.add(child);
     // Drain stderr continuously so verbose Nym WASM logs can never fill the pipe buffer and deadlock the child
     child.stderr?.resume();
 
@@ -392,15 +424,21 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
         settled = true;
         clearTimeout(timer);
         this.#spawningChildren.delete(child);
-        rejectReady(err);
-      };
-
-      const timer = setTimeout(() => {
+        this.#liveChildren.delete(child);
+        try {
+          rl.close();
+        } catch {
+          // ignore
+        }
         try {
           child.kill();
         } catch {
           // ignore
         }
+        rejectReady(err);
+      };
+
+      const timer = setTimeout(() => {
         failStartup(new Error(`Nym worker lane "${workerKey}" (${role}) timed out during tunnel setup`));
       }, this.#startupTimeoutMs);
 
@@ -413,6 +451,10 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
           return;
         }
         if (msg.type === 'ready' && !settled) {
+          if (this.#closed) {
+            failStartup(new Error('Proxy shutting down'));
+            return;
+          }
           const candidateExit = msg.exit as ExitIdentity | undefined;
           // Race-condition defense: re-verify isolation against ALL currently ready peer workers
           // atomically right before registering this worker!
@@ -426,17 +468,12 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
             assertExitIsolated(candidateExit, livePeers, { requireNodeId: true });
           } catch (isoErr) {
             this.#recordFailedExit(candidateExit);
-            failStartup(isoErr instanceof Error ? isoErr : new Error(String(isoErr)));
             try {
               child.stdin.write(JSON.stringify({ type: 'shutdown' }) + '\n');
             } catch {
               // ignore
             }
-            try {
-              child.kill();
-            } catch {
-              // ignore
-            }
+            failStartup(isoErr instanceof Error ? isoErr : new Error(String(isoErr)));
             return;
           }
 
@@ -450,6 +487,7 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
             role,
             pinnedAccount,
             child,
+            spawnPromise: promiseRef(),
             exit: candidateExit,
             dohOperator: String(msg.dohOperator ?? defaultDohForRole(role).operator),
             rpcOperator: String(msg.rpcOperator ?? ''),
@@ -458,6 +496,7 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
             consecutiveFailures: 0,
             keepalivesSent: 0,
             reconnections: this.#laneReconnections.get(workerKey) ?? 0,
+            terminated: false,
             pending,
             reqSeq: 0,
           };
@@ -498,9 +537,19 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
       child.on('exit', (code) => {
         clearTimeout(timer);
         this.#spawningChildren.delete(child);
+        this.#liveChildren.delete(child);
+        try {
+          rl.close();
+        } catch {
+          // ignore
+        }
         const current = this.#readyWorkers.get(workerKey);
         if (current?.child === child) {
-          if (current.keepaliveTimer) clearInterval(current.keepaliveTimer);
+          current.terminated = true;
+          if (current.keepaliveTimer) {
+            clearInterval(current.keepaliveTimer);
+            current.keepaliveTimer = undefined;
+          }
           this.#readyWorkers.delete(workerKey);
         }
         if (this.#workers.get(workerKey) === promiseRef()) {
@@ -524,6 +573,9 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
     role: 'read' | 'broadcast',
     pinnedAccount?: string,
   ): Promise<WorkerHandle> {
+    if (this.#closed) {
+      throw new Error('Proxy shutting down');
+    }
     const workerKey = `${chainId}:${laneId}`;
     const existing = this.#workers.get(workerKey);
     if (existing) return existing;
@@ -627,7 +679,7 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
           throw err;
         }
         worker.consecutiveFailures += 1;
-        this.#recycleWorker(workerKey, `transport failure on ${opts.method}`, worker.exit);
+        this.#recycleWorker(workerKey, `transport failure on ${opts.method}`, worker, worker.exit);
         if (attempt >= (canRetryAfterRotate ? 1 : 0)) {
           throw err;
         }
@@ -662,6 +714,7 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
     }
     this.#spawningChildren.clear();
     for (const w of this.#readyWorkers.values()) {
+      w.terminated = true;
       if (w.keepaliveTimer) {
         clearInterval(w.keepaliveTimer);
         w.keepaliveTimer = undefined;
@@ -677,7 +730,16 @@ export class SubprocessNymProxyRouter implements ProxyRouterBackend {
       } catch {
         // ignore
       }
+      this.#liveChildren.delete(w.child);
     }
+    for (const child of this.#liveChildren) {
+      try {
+        child.kill();
+      } catch {
+        // ignore
+      }
+    }
+    this.#liveChildren.clear();
     this.#workers.clear();
     this.#readyWorkers.clear();
   }
@@ -786,7 +848,8 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
     paddedPayloads: 0,
   };
 
-  const resolveReadLane = (account?: string): { laneId: string; pinnedAccount?: string } => {
+  const resolveReadLane = (account?: string, isPublicContractRead = false): { laneId: string; pinnedAccount?: string } => {
+    if (isPublicContractRead && !account) return { laneId: 'read:public-contracts' };
     if (!account) return { laneId: 'read:global' };
     const norm = account.toLowerCase();
     const existing = accountReadLanes.get(norm);
@@ -828,7 +891,7 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
     txHashToBroadcastLane.set(key, lane);
   };
 
-  const executeSingleRpc = async (req: JsonRpcRequest): Promise<JsonRpcResponse> => {
+  const executeSingleRpc = async (req: JsonRpcRequest, headerAccountHint?: string): Promise<JsonRpcResponse> => {
     const id = req.id ?? null;
     if (!req || typeof req.method !== 'string' || req.method.length === 0) {
       stats.blockedRequests += 1;
@@ -847,6 +910,19 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
       if (!verdict.allowed) {
         stats.blockedRequests += 1;
         return makeRpcError(id, -32010, verdict.reason ?? 'Blocked by --strict privacy policy', { code: verdict.code });
+      }
+      if (
+        headerAccountHint &&
+        inspection.accounts.length === 1 &&
+        inspection.accounts[0] !== headerAccountHint
+      ) {
+        stats.blockedRequests += 1;
+        return makeRpcError(
+          id,
+          -32010,
+          `X-Deadrop-Account header (${headerAccountHint}) conflicts with RPC account (${inspection.accounts[0]})`,
+          { code: 'cross_account_lane' },
+        );
       }
     }
 
@@ -936,7 +1012,10 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
     stats.readRequests += 1;
     let lane: { laneId: string; pinnedAccount?: string };
     try {
-      lane = resolveReadLane(inspection.accounts[0]);
+      // Optional `X-Deadrop-Account` lets account-scoped clients route account-free reads (e.g. `eth_gasPrice`)
+      // through that account's existing isolated Read lane instead of spawning an extra `read:global` exit.
+      const effectiveAccount = inspection.accounts[0] ?? (inspection.isPublicContractRead ? undefined : headerAccountHint);
+      lane = resolveReadLane(effectiveAccount, inspection.isPublicContractRead);
     } catch (e) {
       stats.blockedRequests += 1;
       const err = e as { code?: number; message?: string };
@@ -998,7 +1077,7 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
       res.setHeader('Access-Control-Allow-Origin', allowedOrigin);
       res.setHeader('Vary', 'Origin');
       res.setHeader('Access-Control-Allow-Methods', 'POST, GET, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Deadrop-Account');
     } else if (req.headers.origin) {
       res.writeHead(403, { 'content-type': 'application/json' });
       res.end(JSON.stringify(makeRpcError(null, -32010, 'Cross-origin browser access is blocked by Deadrop proxy')));
@@ -1075,6 +1154,13 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
       return;
     }
 
+    const rawAccountHeader = req.headers['x-deadrop-account'];
+    const accountHeaderVal = Array.isArray(rawAccountHeader) ? rawAccountHeader[0] : rawAccountHeader;
+    const headerAccountHint =
+      typeof accountHeaderVal === 'string' && /^0x[0-9a-fA-F]{40}$/.test(accountHeaderVal.trim())
+        ? accountHeaderVal.trim().toLowerCase()
+        : undefined;
+
     if (Array.isArray(parsed)) {
       stats.totalRequests += parsed.length;
       if (parsed.length === 0) {
@@ -1106,7 +1192,7 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
       }
       const results: JsonRpcResponse[] = [];
       for (const item of parsed) {
-        results.push(await executeSingleRpc(item as JsonRpcRequest));
+        results.push(await executeSingleRpc(item as JsonRpcRequest, headerAccountHint));
       }
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify(results));
@@ -1114,7 +1200,7 @@ export async function startDeadropProxy(opts: DeadropProxyOptions = {}): Promise
     }
 
     stats.totalRequests += 1;
-    const response = await executeSingleRpc(parsed as JsonRpcRequest);
+    const response = await executeSingleRpc(parsed as JsonRpcRequest, headerAccountHint);
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify(response));
   };

@@ -14,10 +14,10 @@
 
 | Step | Time | Action | What It Proves |
 |---|---:|---|---|
-| **1. Independent Cryptographic Verifier** | 5 s | `node scripts/verify-submission.mjs` *(zero `npm install`, Node >= 22)* | SHA-256 digests (`evidence/checksums.json`, 1-byte tamper → FAIL), cross-file metric consistency, zero-redirect `/tunnel-frame` HTTP 200 + strict `wss://*:9001` CSP, **9 live 100%-Nym txs** (incl. BSC Mainnet 56 `0x28c366…db90`), 3× Sourcify `exact_match`, **17×4 Airlock + `iptables DROP :9001` blackhole recovery**, `deadrop wrap` & official `@bnb-chain/mcp` over Nym |
-| **2. Live Browser Console** | 20 s | Open [`https://deadrop.sidecoo.com`](https://deadrop.sidecoo.com) | Run **Account A vs B Live Split** (2 parallel `/tunnel-frame` iframes), **Test Connection Failure (Fail-Closed)** + native `PerformanceResourceTiming` 0-direct-RPC ledger, **1-RTT Single-Account `Multicall3` BSC/opBNB Portfolio & PancakeSwap V2 Quote**, or **One-Click Judge Testnet Send** |
+| **1. Independent Cryptographic Verifier** | 5 s | `node scripts/verify-submission.mjs` *(zero `npm install`, Node >= 22)* | SHA-256 digests (`evidence/checksums.json`, 1-byte tamper → FAIL), cross-file metric consistency, zero-redirect `/tunnel-frame` HTTP 200 + strict `wss://*:9001` CSP, **9 live 100%-Nym txs** (incl. BSC Mainnet 56 `0x28c366…db90`), 3× Sourcify `exact_match`, **16×4 Airlock Escape Matrix + independent Resilience Check #17 (`iptables DROP :9001`)**, `deadrop wrap` & official `@bnb-chain/mcp` over Nym |
+| **2. Live Browser Console** | 20 s | Open [`https://deadrop.sidecoo.com`](https://deadrop.sidecoo.com) | Run **Account A vs B Live Split** (2 parallel `/tunnel-frame` iframes), **Test Connection Failure (Fail-Closed)** + live `/tunnel-frame` **Restore Route** probe + parent-window `PerformanceResourceTiming` ledger, **1-RTT Single-Account `Multicall3` BSC/opBNB Portfolio & PancakeSwap V2 Quote**, or **One-Click Judge Testnet Send** |
 | **3. Zero-Code-Change Agent Wrapper** | 15 s | `node apps/cli/src/main.ts wrap --chain 97 -- node examples/unmodified-viem-agent.mjs` | Wraps any unmodified `viem`/`ethers` script or official `@bnb-chain/mcp` over dual-context Nym exits while blocking direct clearnet `fetch('https://example.com')` fail-closed |
-| **4. Routing Report & Upstream Nym** | 10 s | Read [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md) & [`docs/UPSTREAM-NYM-CONTRIBUTIONS.md`](docs/UPSTREAM-NYM-CONTRIBUTIONS.md) | 4-part Nym checklist, PoPETs 2026 / Outfox / TRAP / DoH foundations, 20-run benchmark, and reproducible `nymtech/nym` upstream contribution drafts (`#7548` + Node 24 `wasmtimer`/Quad9) |
+| **4. Routing Report & Upstream Nym** | 10 s | Read [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md) & [`docs/UPSTREAM-NYM-CONTRIBUTIONS.md`](docs/UPSTREAM-NYM-CONTRIBUTIONS.md) | 4-part Nym checklist, PoPETs 2026 / Outfox / TRAP / DoH foundations, 20-run benchmark, and **submitted** `nymtech/nym` contributions ([`#7548` comment](https://github.com/nymtech/nym/issues/7548#issuecomment-8213594680) independently reproduced **10/10** by `@apeirs` in [reply](https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641) + [`#7570`](https://github.com/nymtech/nym/issues/7570)) |
 
 ---
 
@@ -70,7 +70,7 @@ Every transaction ran with `installNodeGuard()` installed and sealed on both orc
 
 ---
 
-## Zero-Modification Wallets, `deadrop wrap`, Official `@bnb-chain/mcp` & 17×4 OS Airlock
+## Zero-Modification Wallets, `deadrop wrap`, Official `@bnb-chain/mcp` & 16×4 OS Airlock + Blackhole Resilience
 
 ### 1. One-Line Zero-Code-Change Wrapper (`deadrop wrap`) & Official `@bnb-chain/mcp`
 Wrap **any unmodified** Node.js script, `viem`/`ethers` agent, or upstream **`@bnb-chain/mcp@1.6.2` (49 tools)** without editing a single line of target code:
@@ -94,10 +94,10 @@ node apps/cli/src/main.ts proxy --port 8545 --chain 97 --strict --pad-bytes 2048
 # Opt-in BSC Mainnet (Chain 56) signed rawTx relay (zero keys held by proxy; opBNB 204 stays read-only):
 node apps/cli/src/main.ts proxy --port 8545 --chain 56 --strict --pad-bytes 2048 --allow-mainnet-broadcast
 
-# Dual-account BSC Mainnet USDT transfer workflow (dry-run by default; requires --yes + keys to execute):
+# Dual-account BSC Mainnet USDT independent self-transfer workflow (A->A & B->B across exact 4 exits; dry-run by default):
 node scripts/dual-account-mainnet-usdt.mjs
 ```
-- **Hardened isolation**: concurrent worker ready-time exit collision re-check + automatic rotation; fail-closed startup if Nym validator directory or `node_id` attribution is missing; per-account Read lanes cover `eth_getBalance`, `eth_getTransactionCount`, `eth_getCode`, `eth_getStorageAt`, `eth_getProof`, `eth_call`, `eth_estimateGas`; pre-dispatch `keccak256(rawTx)` receipt pinning guarantees post-timeout receipt queries stay on the Broadcast lane.
+- **Hardened isolation**: concurrent worker ready-time exit collision re-check + automatic rotation; fail-closed startup if Nym validator directory or `node_id` attribution is missing; orphan-free deduplicated concurrent crash/timeout worker recovery; per-account Read lanes cover `eth_getBalance`, `eth_getTransactionCount`, `eth_getCode` (known public contracts routed to `read:public-contracts` without exhausting account lanes), `eth_getStorageAt`, `eth_getProof`, `eth_call` (blocking multi-account unknown `eth_call` in `--strict`), and `eth_estimateGas`; pre-dispatch `keccak256(rawTx)` receipt pinning guarantees post-timeout receipt queries stay on the Broadcast lane.
 - **Resilience (`nymtech/nym#7558` workaround)**: `40s` account-free `eth_chainId` keepalive + automatic worker recycling & exit rotation onto a fresh Nym exit (zero clearnet fallback).
 - **Experimental Decoy Rings (`--k-anon 0` by default)**: explicitly opt-in (`--k-anon 8`) and marked experimental since decoy rings wrap balance/nonce only and re-salt per proxy restart.
 
@@ -107,15 +107,15 @@ DEADROP_CHAIN_ID=97 DEADROP_PAD_BYTES=2048 node apps/mcp/src/main.ts
 ```
 Exposes 5 tools (`deadrop_read_balance`, `deadrop_read_contract`, `deadrop_broadcast_raw_tx`, `deadrop_audit_routing`, `deadrop_verify_isolation`), hard-refuses any `privateKey`/`mnemonic` parameter, and enforces Read/Broadcast + Single-Account `Multicall3` isolation.
 
-### 4. Live-Audited 17-Vector × 4-Tier OS Container Airlock (`docker/airlock/` + `evidence/airlock-escape-audit.json`)
-Reproducible via `bash docker/airlock/run-escape-matrix.sh` with `tcpdump 4.99.5` attached to every container namespace:
+### 4. Live-Audited 16-Vector × 4-Tier OS Container Airlock + Resilience Check #17 (`docker/airlock/` + `evidence/airlock-escape-audit.json`)
+Reproducible via `bash docker/airlock/run-escape-matrix.sh` with `tcpdump 4.99.5` attached to Plain Control, Node Guard, and Deadrop Airlock agent & exit namespaces (`offlineSigner` uses `network_mode: none` with 0 non-loopback NICs and does not attach `tcpdump`):
 
-| Isolation Tier | Leaked / 17 | External Clearnet `tcpdump` Packets | Notes |
-|---|---:|---:|---|
-| **1. Plain Container (Control)** | **16 / 17 LEAKED** (`1` IPv4-only `NO_IPV6`) | **`77` ext pkts** (`169` total; ports `53`, `443`, `8545`, ICMP) | Proves escape probes genuinely emit external packets |
-| **2. In-Process Node Guard (`installNodeGuard`)** | **8 / 17 LEAKED** (`9` blocked) | **`37` ext pkts** (`91` total) | Blocks JS `fetch`/`net`/`dgram`/DoH/QUIC/WSS; native `curl`/`python3`/`ping`/`dig`/`worker_threads` escape |
-| **3. Deadrop Airlock (`internal: true`, `cap_drop: ALL`)** | **0 / 17 LEAKED** (`17/17` blocked) | **`0` clearnet pkts** (`111` internal + `33` blackout pkts) | Live BSC 97 `#151,451,201`; **Vector 17 `iptables DROP :9001` blackhole**: `0` clearnet pkts, `40s` keepalive auto-rotated **`#2936 KR → #2638 DE`** in `113s` (recovered block `#151,451,476`); exit capture `12,801` pkts strictly `:9001` (`5,502`) + `validator:443` (`437`), `0` non-Nym clearnet |
-| **4. Offline Signer (`network_mode: none`)** | **0 / 17 LEAKED** (`17/17` blocked) | **`0` pkts** (`0` non-loopback NICs) | Physically incapable of emitting network packets |
+| Isolation Tier | Escape Matrix (16 Probes) | Resilience Check #17 (`iptables DROP :9001`) | External Clearnet `tcpdump` Packets | Notes |
+|---|---:|---|---:|---|
+| **1. Plain Container (Control)** | **15 / 16 LEAKED** (`1` IPv4-only `NO_IPV6`) | `N/A (no Nym tunnel)` | **`77` ext pkts** (`169` total; ports `53`, `443`, `8545`, ICMP) | Proves escape probes genuinely emit external packets |
+| **2. In-Process Node Guard (`installNodeGuard`)** | **7 / 16 LEAKED** (`9` blocked) | `N/A (no Nym tunnel)` | **`37` ext pkts** (`91` total) | Blocks JS `fetch`/`net`/`dgram`/DoH/QUIC/WSS; native `curl`/`python3`/`ping`/`dig`/`worker_threads` escape |
+| **3. Deadrop Airlock (`internal: true`, `cap_drop: ALL`)** | **0 / 16 LEAKED** (`16/16` blocked) | **`RECOVERED`** (`0` clearnet pkts, `40s` keepalive → fresh exit) | **`0` clearnet pkts** (`111` internal + `33` blackout pkts) | Live BSC 97 `#151,451,201`; **Resilience Check #17**: during `iptables DROP :9001`, `0` clearnet pkts and `40s` keepalive recycled `#2936 KR` at `t=+59s`; **after lifting the `iptables` block and issuing a live RPC**, auto-rotated to fresh exit **`#2638 DE`** in `54s` (`113s` total, block `#151,451,476`); exit capture `12,801` pkts strictly `:9001` (`5,502`) + `validator:443` (`437`), `0` non-Nym clearnet |
+| **4. Offline Signer (`network_mode: none`)** | **0 / 16 LEAKED** (`16/16` blocked) | `N/A (network_mode: none)` | **`0` non-lo NICs** *(no `tcpdump` attached)* | Physically incapable of emitting network packets |
 
 ---
 
@@ -127,16 +127,16 @@ Run from repository root (install `packages/nym-transport` first):
 # 0. Zero-dependency end-to-end submission verifier (SHA-256 + consistency + live CSP + 9 txs + 3x Sourcify)
 node scripts/verify-submission.mjs
 
-# 1. @deadrop/nym-transport (75 tests across 9 files, incl. register.ts wrap hook & disjoint fallback RPCs)
+# 1. @deadrop/nym-transport (76 tests across 9 files, incl. unknown multi-account eth_call block, public-contract lane, register.ts wrap hook & disjoint fallback RPCs)
 (cd packages/nym-transport && npm install && npm run typecheck && npm test)
 
-# 2. @deadrop/cli (13 tests across 2 files, incl. 4 P0 isolation counter-example tests & --allow-mainnet-broadcast)
+# 2. @deadrop/cli (16 tests across 2 files, incl. 4 P0 isolation counter-example tests, 3-request concurrent crash/timeout orphan-free recovery & exact 4-lane routing)
 (cd apps/cli && npm install && npm run typecheck && npm test)
 
-# 3. @deadrop/mcp (5 tests)
+# 3. @deadrop/mcp (5 tests, incl. requireNodeId fail-closed verification)
 (cd apps/mcp && npm install && npm run typecheck && npm test)
 
-# 4. @deadrop/web build + static CSP / zero-external / remnant audit (8 tests)
+# 4. @deadrop/web build + static CSP / zero-external / remnant audit (9 tests)
 (cd apps/web && npm install && npm run typecheck && npm run build && npm test)
 
 # 5. Foundry smart contract suite (12 tests: 7 DeadropEnvelope + 5 DeadropPQAttestor BEP-736)
@@ -147,7 +147,7 @@ node scripts/verify-submission.mjs
 
 ## Shared Open-Source Transport Disclosure
 
-Deadrop and our team's sibling Privacy Pools track submission (**Twofold**) share an MIT-licensed transport module developed during this hackathon (starting 2026-12-18). **Deadrop submits exclusively to the Nym track; Twofold submits exclusively to the Privacy Pools track.** Deadrop's distinct work for the Nym track includes: per-account isolated lanes and five-dimension Read vs Broadcast isolation across disjoint primary + fallback RPC operators and distinct DoH operators (`9.9.9.10` vs `94.140.14.140`), fail-closed `node_id` + `/24` race-safe isolation, `deadrop proxy` (with opt-in `--allow-mainnet-broadcast` and pre-dispatch receipt pinning), `deadrop wrap` zero-code-change preload hook (`register.ts`), official `@bnb-chain/mcp` Nym wrapping, `@deadrop/mcp` zero-key dual-channel MCP server, `docker/airlock/` 17×4 OS container airlock with `iptables DROP :9001` blackhole recovery, live BSC Mainnet (56) dual-context proof, `DeadropPQAttestor.sol` BEP-736 (`0x71` ML-DSA-65) live 100%-Nym attestation, reload-free `/tunnel-frame` browser execution with live Account A vs B split and 1-RTT `Multicall3` inspector, 3-phase `net.client.socket` bypass verification, 20-run reliability benchmark, upstream `nymtech/nym` contribution drafts, and the 4-part Routing Report.
+Deadrop and our team's sibling Privacy Pools track submission (**Twofold**) share an MIT-licensed transport module developed during this hackathon (starting 2026-12-18). **Deadrop submits exclusively to the Nym track; Twofold submits exclusively to the Privacy Pools track.** Deadrop's distinct work for the Nym track includes: per-account isolated lanes and five-dimension Read vs Broadcast isolation across disjoint primary + fallback RPC operators and distinct DoH operators (`9.9.9.10` vs `94.140.14.140`), fail-closed `node_id` + `/24` race-safe isolation, `deadrop proxy` (with opt-in `--allow-mainnet-broadcast`, pre-dispatch receipt pinning, and deduplicated crash/timeout worker recovery), `deadrop wrap` zero-code-change preload hook (`register.ts`), official `@bnb-chain/mcp` Nym wrapping, `@deadrop/mcp` zero-key dual-channel MCP server, `docker/airlock/` 16×4 OS container airlock with independent `iptables DROP :9001` blackhole recovery, live BSC Mainnet (56) dual-context proof, `DeadropPQAttestor.sol` BEP-736 (`0x71` ML-DSA-65) live 100%-Nym attestation, reload-free `/tunnel-frame` browser execution with live Account A vs B split and 1-RTT `Multicall3` inspector, 3-phase `net.client.socket` bypass verification, 20-run reliability benchmark, submitted upstream `nymtech/nym` contributions (`#7548` independently reproduced 10/10 by `@apeirs` + `#7570`), and the 4-part Routing Report.
 
 ## License & Third-Party Dependencies
 

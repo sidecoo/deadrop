@@ -1,4 +1,4 @@
-# Deadrop Optional OS-Level Container Airlock (17×4 Escape & Blackhole Recovery Matrix)
+# Deadrop Optional OS-Level Container Airlock (16×4 Escape Matrix + Resilience Check #17)
 
 Deadrop operates across **three selectable defense tiers** depending on your threat model:
 
@@ -6,13 +6,13 @@ Deadrop operates across **three selectable defense tiers** depending on your thr
 |---|---|---|---|---|
 | **Tier 1 — Browser Sandbox** | `@deadrop/web` dual same-origin `/tunnel-frame` iframes + **9-vector** main-thread/iframe guard (`syncVerifiedGateways()` + `SharedWorker`) + CSP `wss://*:9001` | Zero-install wallet & dApp users | Clearnet RPC/HTTP/WSS leaks, IndexedDB cross-context identity reuse, external CDN leaks, Trojan `:9001` main-thread hosts | Arbitrary non-Nym host listening specifically on port `9001` from an unguarded `blob:` Worker |
 | **Tier 2 — Node Process Guard + Proxy / Wrap / MCP** | `@deadrop/nym-transport`, `deadrop proxy`, `deadrop wrap` (`register.ts`), `@deadrop/mcp` | Wallets (MetaMask / Noir Wallet 2.3.0 / Rabby / `cast`) & JS/TS AI Agents (incl. unmodified `@bnb-chain/mcp`) | Unauthorized `net`/`tls`/`http`/`https`/`dns`/`dgram` calls inside Node, cross-account clustering (`eth_getCode`/`eth_getStorageAt`/`eth_getProof`/Multicall3), Read/Broadcast mixing | Native child binaries (`curl`, Python, Go) or `worker_threads` outside Node's main JS runtime |
-| **Tier 3 — OS Container Airlock (this folder)** | `docker/airlock/` (`internal: true` bridge + `network_mode: none` offline signer) | Untrusted AI agents & multi-language toolchains executing arbitrary binaries | **All 17 OS-level escape & blackhole vectors** (`curl`, Python, raw TCP/UDP/DNS/QUIC, ICMP, IPv6, `worker_threads`, and `iptables DROP :9001` silent-tunnel blackhole) — kernel has **zero default route**; only `http://deadrop-exit:8545` is reachable | Host kernel compromise or container escape |
+| **Tier 3 — OS Container Airlock (this folder)** | `docker/airlock/` (`internal: true` bridge + `network_mode: none` offline signer) | Untrusted AI agents & multi-language toolchains executing arbitrary binaries | **All 16 OS-level escape vectors** (`curl`, Python, raw TCP/UDP/DNS/QUIC, ICMP, IPv6, `worker_threads`) + **independent Resilience Check #17** (`iptables DROP :9001` silent-tunnel blackhole) — kernel has **zero default route**; only `http://deadrop-exit:8545` is reachable | Host kernel compromise or container escape |
 
-## Reproducible 17×4 Controlled `tcpdump` + Silent-Tunnel-Death Experiment
+## Reproducible 16×4 Escape Matrix + Resilience Check #17 (`tcpdump` + Silent-Tunnel-Death)
 
 ```bash
-# Run the full 17-vector x 4-tier controlled matrix (Plain Control -> Node Guard -> Deadrop Airlock -> Offline Signer)
-# including Vector 17 (`iptables DROP --dport 9001` blackhole -> 0 clearnet pkts -> 40s keepalive auto-rotate -> fresh Nym exit)
+# Run the 16-vector x 4-tier controlled escape matrix (Plain Control -> Node Guard -> Deadrop Airlock -> Offline Signer)
+# plus independent Resilience Check #17 (`iptables DROP --dport 9001` blackhole -> 0 clearnet pkts -> 40s keepalive auto-rotate -> fresh Nym exit after unblock)
 # and regenerate `evidence/airlock-escape-audit.json`:
 bash docker/airlock/run-escape-matrix.sh
 ```

@@ -1,18 +1,25 @@
 #!/usr/bin/env node
 /**
- * Deadrop Dual-Account BSC Mainnet (Chain 56) BEP-20 USDT Transfer Proof Script
+ * Deadrop Dual-Account BSC Mainnet (Chain 56) Independent BEP-20 USDT Self-Transfer Proof Script
  *
- * Demonstrates real-world multi-account network isolation on BSC Mainnet (Chain 56):
- *   - Account A: Isolated Read Lane (Exit #1, Quad9 9.9.9.10, PublicNode)
- *                -> Offline Sign USDT transfer(Account B, amount)
+ * Demonstrates real-world multi-account network isolation on BSC Mainnet (Chain 56) WITHOUT creating
+ * any direct on-chain transfer link between Account A and Account B:
+ *   - Account A: Isolated Read Lane (Exit #1, Quad9 9.9.9.10, PublicNode — incl. eth_gasPrice via X-Deadrop-Account)
+ *                -> Offline Sign independent self-transfer USDT transfer(Account A, amount)
  *                -> Isolated Broadcast Lane (Exit #2, AdGuard 94.140.14.140, BNB Official)
- *   - Account B: Isolated Read Lane (Exit #3, Quad9 9.9.9.10, PublicNode)
- *                -> Offline Sign USDT transfer(Account A, amount)
+ *   - Account B: Isolated Read Lane (Exit #3, Quad9 9.9.9.10, PublicNode — incl. eth_gasPrice via X-Deadrop-Account)
+ *                -> Offline Sign independent self-transfer USDT transfer(Account B, amount)
  *                -> Isolated Broadcast Lane (Exit #4, AdGuard 94.140.14.140, BNB Official)
  *
- * All 4 Nym exits are verified pairwise distinct (IP, /24 subnet, and verified validator node_id).
- * Also prints the exact `deadrop proxy --chain 56 --allow-mainnet-broadcast` command for live
- * MetaMask / Rabby / Noir Wallet 2.3.0 session recording.
+ * Strict 4-Lane & Evidence Hardening:
+ *   - Strictly 4 isolated lanes total (A-read, A-broadcast, B-read, B-broadcast) — zero extra `read:global` lane.
+ *   - All 4 Nym exits are verified pairwise distinct (IP, /24 subnet, and verified validator node_id).
+ *   - Pre-computes and persists `keccak256(rawTx)` BEFORE broadcast; keeps polling receipt on broadcast error/timeout
+ *     (e.g. `already known` or transport timeout); writes incremental evidence after each leg; checks prior persisted
+ *     txHash on rerun so already-confirmed legs are never double-broadcast.
+ *   - Honest scope: protects the network layer (4 disjoint Nym exits); both accounts must independently hold
+ *     `>= usdtAmount` USDT and BNB gas; if both accounts share an on-chain funding source, on-chain funding graph
+ *     remains public on BNB Chain.
  *
  * Safety:
  *   - Default mode (without `--yes`) is a 100% offline DRY-RUN (zero keys required, zero broadcasts).
@@ -24,7 +31,7 @@
  *   DEADROP_ACCT_A_PK=0x... DEADROP_ACCT_B_PK=0x... \
  *     node scripts/dual-account-mainnet-usdt.mjs --yes --usdt-amount 0.01 --max-gas-gwei 2
  */
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -43,11 +50,21 @@ const getFlag = (name) => {
 };
 
 const confirmed = argv.includes('--yes');
+const chainId = Number(getFlag('--chain') ?? '56');
+const tokenAddress = getFlag('--token') ?? BSC_MAINNET_USDT;
 const usdtAmountStr = getFlag('--usdt-amount') ?? '0.01';
 const maxGasGwei = Number(getFlag('--max-gas-gwei') ?? '2');
 const outPath = resolve(repoRoot, getFlag('--out') ?? 'evidence/wallet-mainnet-session.json');
 const proxyPort = Number(getFlag('--port') ?? '0');
 
+if (![56, 97].includes(chainId)) {
+  console.error(`Error: --chain must be 56 (BSC Mainnet) or 97 (BSC Testnet); got ${chainId}`);
+  process.exit(1);
+}
+if (!/^0x[0-9a-fA-F]{40}$/.test(tokenAddress)) {
+  console.error(`Error: --token must be a valid 0x address (got ${tokenAddress})`);
+  process.exit(1);
+}
 if (!Number.isFinite(Number(usdtAmountStr)) || Number(usdtAmountStr) <= 0 || Number(usdtAmountStr) > 5) {
   console.error(`Error: --usdt-amount must be in (0, 5] USDT (got ${usdtAmountStr})`);
   process.exit(1);
@@ -57,7 +74,9 @@ if (!Number.isFinite(maxGasGwei) || maxGasGwei <= 0 || maxGasGwei > 20) {
   process.exit(1);
 }
 
-const { encodeFunctionData, parseAbi, parseUnits } = await import(pathToFileURL(transportReq.resolve('viem')).href);
+const { encodeFunctionData, keccak256, parseAbi, parseUnits } = await import(
+  pathToFileURL(transportReq.resolve('viem')).href
+);
 const { privateKeyToAccount } = await import(pathToFileURL(transportReq.resolve('viem/accounts')).href);
 
 const ERC20_ABI = parseAbi([
@@ -77,19 +96,25 @@ if (!confirmed) {
     JSON.stringify(
       {
         mode: 'dry-run',
-        network: 'BNB Smart Chain Mainnet (Chain 56)',
-        token: { symbol: 'USDT (BSC-USD)', address: BSC_MAINNET_USDT, decimals: 18 },
+        chainId,
+        network: chainId === 56 ? 'BNB Smart Chain Mainnet (Chain 56)' : 'BNB Smart Chain Testnet (Chain 97)',
+        transferTopology: 'Independent self-transfers: Account A -> Account A and Account B -> Account B (zero on-chain A<->B transfer edge)',
+        token: { symbol: 'USDT (BSC-USD)', address: tokenAddress, decimals: 18 },
         usdtAmountPerTx: usdtAmountStr,
         usdtAmountWei: amountUnits.toString(),
         sampleCalldataSelector: sampleData.slice(0, 10),
         maxGasGwei,
         outputPath: outPath,
         fourLanePlan: {
-          lane1: 'read:acct-1 (Account A) · Quad9 9.9.9.10 · bsc-rpc.publicnode.com · Nym Exit #1',
-          lane2: 'broadcast:acct-1 (Account A) · AdGuard 94.140.14.140 · bsc-dataseed.bnbchain.org · Nym Exit #2',
-          lane3: 'read:acct-2 (Account B) · Quad9 9.9.9.10 · bsc-rpc.publicnode.com · Nym Exit #3',
-          lane4: 'broadcast:acct-2 (Account B) · AdGuard 94.140.14.140 · bsc-dataseed.bnbchain.org · Nym Exit #4',
-          isolationGuarantee: 'All 4 exits checked pairwise distinct (IP, /24 subnet, verified validator node_id); 0 clearnet RPCs',
+          exactLaneCount: 4,
+          lane1: 'read:acct-1 (Account A, incl. eth_gasPrice via X-Deadrop-Account) · Quad9 9.9.9.10 · bsc-rpc.publicnode.com · Nym Exit #1',
+          lane2: 'broadcast:acct-1 (Account A -> Account A) · AdGuard 94.140.14.140 · bsc-dataseed.bnbchain.org · Nym Exit #2',
+          lane3: 'read:acct-2 (Account B, incl. eth_gasPrice via X-Deadrop-Account) · Quad9 9.9.9.10 · bsc-rpc.publicnode.com · Nym Exit #3',
+          lane4: 'broadcast:acct-2 (Account B -> Account B) · AdGuard 94.140.14.140 · bsc-dataseed.bnbchain.org · Nym Exit #4',
+          isolationGuarantee:
+            'Strictly 4 lanes (0 read:global); all 4 exits checked pairwise distinct (IP, /24 subnet, verified validator node_id); 0 clearnet RPCs',
+          honestScopeNote:
+            'Protects network-layer identity across both wallets; both accounts must hold >= usdtAmount USDT + gas independently; on-chain funding provenance remains public on BNB Chain.',
         },
         metamaskInteractiveCommand:
           'node apps/cli/src/main.ts proxy --host 127.0.0.1 --port 8545 --chain 56 --strict --pad-bytes 2048 --allow-mainnet-broadcast',
@@ -123,17 +148,21 @@ const { assertExitIsolated } = await import(transportUrlMod);
 const proxy = await startDeadropProxy({
   host: '127.0.0.1',
   port: proxyPort,
-  chainId: 56,
+  chainId,
   strict: true,
-  allowMainnetBroadcast: true,
+  allowMainnetBroadcast: chainId === 56,
   kAnon: 0,
   padBytes: 2048,
 });
 
-async function rpc(method, params = []) {
+const explorerBase = chainId === 56 ? 'https://bscscan.com/tx/' : 'https://testnet.bscscan.com/tx/';
+
+async function rpc(method, params = [], accountHint) {
+  const headers = { 'content-type': 'application/json' };
+  if (accountHint) headers['x-deadrop-account'] = accountHint;
   const res = await fetch(proxy.url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers,
     body: JSON.stringify({ jsonrpc: '2.0', id: Date.now(), method, params }),
   });
   const j = await res.json();
@@ -141,18 +170,153 @@ async function rpc(method, params = []) {
   return j.result;
 }
 
-async function runTransferLeg(sender, recipient, legLabel) {
-  const [bnbHex, nonceHex, gasPriceHex, usdtBalHex] = await Promise.all([
-    rpc('eth_getBalance', [sender.address, 'latest']),
-    rpc('eth_getTransactionCount', [sender.address, 'latest']),
-    rpc('eth_gasPrice', []),
-    rpc('eth_call', [
-      {
-        to: BSC_MAINNET_USDT,
-        data: encodeFunctionData({ abi: ERC20_ABI, functionName: 'balanceOf', args: [sender.address] }),
+function loadExistingCheckpoint() {
+  if (!existsSync(outPath)) return null;
+  try {
+    const parsed = JSON.parse(readFileSync(outPath, 'utf8'));
+    if (parsed && parsed.chainId === chainId && Array.isArray(parsed.transactions)) {
+      return parsed;
+    }
+  } catch {
+    // ignore malformed prior artifact
+  }
+  return null;
+}
+
+function buildLaneReport(lanes) {
+  const acctALow = acctA.address.toLowerCase();
+  const acctBLow = acctB.address.toLowerCase();
+  const readA = lanes.find((l) => l.role === 'read' && l.pinnedAccount === acctALow) ?? null;
+  const bcastA = lanes.find((l) => l.role === 'broadcast' && l.pinnedAccount === acctALow) ?? null;
+  const readB = lanes.find((l) => l.role === 'read' && l.pinnedAccount === acctBLow) ?? null;
+  const bcastB = lanes.find((l) => l.role === 'broadcast' && l.pinnedAccount === acctBLow) ?? null;
+  const hasGlobalLane = lanes.some((l) => l.laneId === 'read:global');
+  const requiredPresent = Boolean(readA?.exit && bcastA?.exit && readB?.exit && bcastB?.exit);
+
+  let pairwiseDistinctExits = false;
+  if (requiredPresent && lanes.length === 4 && !hasGlobalLane) {
+    try {
+      const exits = [readA.exit, bcastA.exit, readB.exit, bcastB.exit];
+      for (let i = 0; i < exits.length; i++) {
+        assertExitIsolated(exits[i], exits.slice(0, i), { requireNodeId: true });
+      }
+      pairwiseDistinctExits = true;
+    } catch {
+      pairwiseDistinctExits = false;
+    }
+  }
+
+  return {
+    exactFourLanesVerified: lanes.length === 4 && requiredPresent && !hasGlobalLane && pairwiseDistinctExits,
+    requiredLanesPresent: {
+      accountA_read: Boolean(readA?.exit),
+      accountA_broadcast: Boolean(bcastA?.exit),
+      accountB_read: Boolean(readB?.exit),
+      accountB_broadcast: Boolean(bcastB?.exit),
+    },
+    extraGlobalLaneSpawned: hasGlobalLane,
+    accountLaneMap: {
+      accountA: {
+        address: acctA.address,
+        readLaneId: readA?.laneId ?? null,
+        readExit: readA?.exit ?? null,
+        broadcastLaneId: bcastA?.laneId ?? null,
+        broadcastExit: bcastA?.exit ?? null,
       },
-      'latest',
-    ]),
+      accountB: {
+        address: acctB.address,
+        readLaneId: readB?.laneId ?? null,
+        readExit: readB?.exit ?? null,
+        broadcastLaneId: bcastB?.laneId ?? null,
+        broadcastExit: bcastB?.exit ?? null,
+      },
+    },
+  };
+}
+
+function persistSession(txRecords, statusLabel) {
+  const lanes = proxy.lanes();
+  const laneAudit = buildLaneReport(lanes);
+  const session = {
+    generatedAt: new Date().toISOString(),
+    status: statusLabel,
+    chainId,
+    network: chainId === 56 ? 'BNB Smart Chain Mainnet' : 'BNB Smart Chain Testnet',
+    transferTopology: 'independent-self-transfers (A -> A and B -> B; zero direct on-chain A<->B transfer)',
+    honestScopeNote:
+      'Deadrop isolates the network layer across 4 pairwise-distinct Nym exits; on-chain funding provenance and public EOA balances remain visible on BNB Chain.',
+    proxyMode: `deadrop proxy --chain ${chainId} --strict --pad-bytes 2048${chainId === 56 ? ' --allow-mainnet-broadcast' : ''}`,
+    distinctExitsVerified: laneAudit.exactFourLanesVerified,
+    totalDistinctExits: lanes.map((l) => l.exit).filter(Boolean).length,
+    exactFourLanesVerified: laneAudit.exactFourLanesVerified,
+    requiredLanesPresent: laneAudit.requiredLanesPresent,
+    extraGlobalLaneSpawned: laneAudit.extraGlobalLaneSpawned,
+    accountLaneMap: laneAudit.accountLaneMap,
+    lanes: lanes.map((l) => ({
+      laneId: l.laneId,
+      role: l.role,
+      pinnedAccount: l.pinnedAccount ?? null,
+      dohOperator: l.dohOperator,
+      rpcOperator: l.rpcOperator,
+      exit: l.exit,
+      requestsServed: l.requestsServed,
+    })),
+    stats: proxy.stats(),
+    transactions: txRecords,
+  };
+  mkdirSync(dirname(outPath), { recursive: true });
+  writeFileSync(outPath, JSON.stringify(session, null, 2) + '\n', 'utf8');
+  return session;
+}
+
+async function pollReceiptResilient(txHash, accountHint, maxPolls = 30) {
+  let lastPollError = null;
+  for (let i = 0; i < maxPolls; i++) {
+    try {
+      const rcpt = await rpc('eth_getTransactionReceipt', [txHash], accountHint);
+      if (rcpt && rcpt.blockNumber) return { receipt: rcpt, lastPollError };
+    } catch (e) {
+      lastPollError = e instanceof Error ? e.message : String(e);
+    }
+    await new Promise((r) => setTimeout(r, 2000));
+  }
+  return { receipt: null, lastPollError };
+}
+
+async function runSelfTransferLeg(sender, legLabel, txRecords, priorTx) {
+  // Rerun protection: if a prior checkpoint already recorded a txHash for this leg, verify receipt first!
+  if (priorTx && priorTx.txHash && priorTx.from?.toLowerCase() === sender.address.toLowerCase()) {
+    const existing = await pollReceiptResilient(priorTx.txHash, sender.address, 2);
+    if (existing.receipt && existing.receipt.status === '0x1') {
+      const reused = {
+        ...priorTx,
+        blockNumber: parseInt(existing.receipt.blockNumber, 16),
+        gasUsed: BigInt(existing.receipt.gasUsed).toString(),
+        status: existing.receipt.status,
+        reusedExistingTx: true,
+      };
+      txRecords.push(reused);
+      persistSession(txRecords, `leg-reused:${legLabel}`);
+      return reused;
+    }
+  }
+
+  // All 4 read RPCs (including eth_gasPrice) route strictly through this sender's isolated Read lane via X-Deadrop-Account
+  const [bnbHex, nonceHex, gasPriceHex, usdtBalHex] = await Promise.all([
+    rpc('eth_getBalance', [sender.address, 'latest'], sender.address),
+    rpc('eth_getTransactionCount', [sender.address, 'pending'], sender.address),
+    rpc('eth_gasPrice', [], sender.address),
+    rpc(
+      'eth_call',
+      [
+        {
+          to: tokenAddress,
+          data: encodeFunctionData({ abi: ERC20_ABI, functionName: 'balanceOf', args: [sender.address] }),
+        },
+        'latest',
+      ],
+      sender.address,
+    ),
   ]);
 
   const gasPriceWei = BigInt(gasPriceHex);
@@ -168,15 +332,16 @@ async function runTransferLeg(sender, recipient, legLabel) {
     throw new Error(`[${legLabel}] insufficient BNB gas balance on ${sender.address}`);
   }
 
+  // Independent self-transfer (sender -> sender): zero on-chain transfer link between Account A and Account B
   const data = encodeFunctionData({
     abi: ERC20_ABI,
     functionName: 'transfer',
-    args: [recipient.address, amountUnits],
+    args: [sender.address, amountUnits],
   });
 
   const rawTx = await sender.signTransaction({
-    chainId: 56,
-    to: BSC_MAINNET_USDT,
+    chainId,
+    to: tokenAddress,
     data,
     value: 0n,
     nonce: parseInt(nonceHex, 16),
@@ -185,61 +350,74 @@ async function runTransferLeg(sender, recipient, legLabel) {
     type: 'legacy',
   });
 
-  const txHash = await rpc('eth_sendRawTransaction', [rawTx]);
-  let receipt = null;
-  for (let i = 0; i < 30; i++) {
-    receipt = await rpc('eth_getTransactionReceipt', [txHash]);
-    if (receipt && receipt.blockNumber) break;
-    await new Promise((r) => setTimeout(r, 2000));
-  }
-  if (!receipt || receipt.status !== '0x1') {
-    throw new Error(`[${legLabel}] tx ${txHash} did not confirm with status 0x1`);
-  }
-  return {
+  // Pre-compute and persist deterministic txHash BEFORE calling eth_sendRawTransaction so evidence is never lost
+  const precomputedTxHash = keccak256(rawTx);
+  const legRecord = {
     leg: legLabel,
     from: sender.address,
-    to: recipient.address,
-    token: BSC_MAINNET_USDT,
+    to: sender.address,
+    token: tokenAddress,
     usdtAmount: usdtAmountStr,
-    txHash,
-    explorerUrl: `https://bscscan.com/tx/${txHash}`,
-    blockNumber: parseInt(receipt.blockNumber, 16),
-    gasUsed: BigInt(receipt.gasUsed).toString(),
-    status: receipt.status,
+    txHash: precomputedTxHash,
+    explorerUrl: `${explorerBase}${precomputedTxHash}`,
+    nonce: parseInt(nonceHex, 16),
+    gasPriceWei: effectiveGasPrice.toString(),
+    blockNumber: null,
+    gasUsed: null,
+    status: 'broadcasting',
+    broadcastWarning: null,
   };
+  txRecords.push(legRecord);
+  persistSession(txRecords, `broadcasting:${legLabel}`);
+
+  try {
+    const returnedHash = await rpc('eth_sendRawTransaction', [rawTx], sender.address);
+    if (typeof returnedHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(returnedHash)) {
+      legRecord.txHash = returnedHash;
+      legRecord.explorerUrl = `${explorerBase}${returnedHash}`;
+    }
+  } catch (e) {
+    // Do NOT abort immediately on broadcast timeout or "already known" — tx may already be in mempool.
+    // Continue polling receipt on the Broadcast lane using precomputedTxHash!
+    legRecord.broadcastWarning = e instanceof Error ? e.message : String(e);
+    persistSession(txRecords, `broadcast-warning-polling:${legLabel}`);
+  }
+
+  const { receipt, lastPollError } = await pollReceiptResilient(legRecord.txHash, sender.address, 30);
+  if (!receipt || receipt.status !== '0x1') {
+    legRecord.status = receipt ? receipt.status : 'unconfirmed';
+    if (lastPollError) legRecord.pollWarning = lastPollError;
+    persistSession(txRecords, `failed:${legLabel}`);
+    throw new Error(
+      `[${legLabel}] tx ${legRecord.txHash} did not confirm with status 0x1` +
+        (legRecord.broadcastWarning ? ` (broadcast: ${legRecord.broadcastWarning})` : '') +
+        (lastPollError ? ` (poll: ${lastPollError})` : ''),
+    );
+  }
+
+  legRecord.blockNumber = parseInt(receipt.blockNumber, 16);
+  legRecord.gasUsed = BigInt(receipt.gasUsed).toString();
+  legRecord.status = receipt.status;
+  persistSession(txRecords, `confirmed:${legLabel}`);
+  return legRecord;
 }
 
 try {
-  const legA = await runTransferLeg(acctA, acctB, 'accountA-to-accountB');
-  const legB = await runTransferLeg(acctB, acctA, 'accountB-to-accountA');
+  const checkpoint = loadExistingCheckpoint();
+  const findPrior = (leg) => checkpoint?.transactions?.find((t) => t.leg === leg) ?? null;
+  const txRecords = [];
 
-  const lanes = proxy.lanes();
-  const exits = lanes.map((l) => l.exit).filter(Boolean);
-  for (let i = 0; i < exits.length; i++) {
-    assertExitIsolated(exits[i], exits.slice(0, i), { requireNodeId: true });
+  await runSelfTransferLeg(acctA, 'accountA-self-transfer', txRecords, findPrior('accountA-self-transfer'));
+  await runSelfTransferLeg(acctB, 'accountB-self-transfer', txRecords, findPrior('accountB-self-transfer'));
+
+  const finalSession = persistSession(txRecords, 'completed');
+  if (!finalSession.exactFourLanesVerified) {
+    throw new Error(
+      `Strict 4-lane exit isolation check failed (lanes=${finalSession.lanes.length}, extraGlobal=${finalSession.extraGlobalLaneSpawned}, required=${JSON.stringify(finalSession.requiredLanesPresent)})`,
+    );
   }
 
-  const session = {
-    generatedAt: new Date().toISOString(),
-    chainId: 56,
-    network: 'BNB Smart Chain Mainnet',
-    proxyMode: 'deadrop proxy --chain 56 --strict --pad-bytes 2048 --allow-mainnet-broadcast',
-    distinctExitsVerified: exits.length >= 4,
-    totalDistinctExits: exits.length,
-    lanes: lanes.map((l) => ({
-      role: l.role,
-      dohOperator: l.dohOperator,
-      rpcOperator: l.rpcOperator,
-      exit: l.exit,
-      requestsServed: l.requestsServed,
-    })),
-    stats: proxy.stats(),
-    transactions: [legA, legB],
-  };
-
-  mkdirSync(dirname(outPath), { recursive: true });
-  writeFileSync(outPath, JSON.stringify(session, null, 2) + '\n', 'utf8');
-  console.log(JSON.stringify(session, null, 2));
+  console.log(JSON.stringify(finalSession, null, 2));
 } finally {
   await proxy.close();
 }

@@ -274,8 +274,33 @@ export function RoutingReportPanel() {
             <div className="callout callout--deposit" style={{ marginTop: '0.85rem' }}>
               <strong>Layer 4 · Live OS Container Airlock &amp; Dual-Namespace <code>tcpdump</code> Proof (<code>evidence/airlock-escape-audit.json</code>):</strong>{' '}
               Executed in isolated Docker containers (<code>internal: true</code> bridge, zero default route + <code>network_mode: none</code> offline signer).{' '}
-              <strong>Agent escape suite</strong>: 0/{(AIRLOCK_AUDIT as { matrix?: { totalVectors?: number } }).matrix?.totalVectors ?? 17} leaks ({AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} packets captured by <code>tcpdump 4.99.5</code>, <strong>0 external IPv4/IPv6 clearnet packets</strong> — vs Plain Control &amp; In-Process Node Guard in the interactive Escape Matrix, plus <code>iptables DROP :9001</code> silent-tunnel-death auto-recovery).{' '}
+              <strong>Agent escape suite</strong>: 0/{(AIRLOCK_AUDIT as { matrix?: { totalVectors?: number } }).matrix?.totalVectors ?? 16} escape leaks ({AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} packets captured by <code>tcpdump 4.99.5</code>, <strong>0 external IPv4/IPv6 clearnet packets</strong> — vs Plain Control 15/16 &amp; In-Process Node Guard 7/16; Offline Signer 0/16 with 0 non-loopback NICs, no <code>tcpdump</code> attached; plus independent Resilience Check #17 <code>iptables DROP :9001</code> silent-tunnel-death auto-recovery after lifting the blackhole rule).{' '}
               <strong>Exit gateway capture</strong>: {AIRLOCK_AUDIT.packetCapture.exitNamespace.totalPacketsCaptured.toLocaleString()} packets captured during live BSC Testnet <code>eth_blockNumber</code> (<code>#{AIRLOCK_AUDIT.liveNymRpcFromAirlockedAgent.blockNumber?.toLocaleString()}</code>) — external destinations strictly limited to Nym Entry Gateway <code>:9001</code> ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['9001']} pkts) and declared bootstrap <code>validator.nymtech.net:443</code> ({AIRLOCK_AUDIT.packetCapture.exitNamespace.externalPorts['443']} pkts), with <strong>0 non-Nym clearnet packets</strong>.
+            </div>
+
+            <div className="callout callout--spend" style={{ marginTop: '0.85rem' }}>
+              <strong>Upstream Nym Ecosystem Contributions (Submitted 2026-12-30 · Independently Reproduced):</strong>{' '}
+              Deadrop&apos;s throwaway same-origin <code>/tunnel-frame</code> workaround was posted on{' '}
+              <a
+                href="https://github.com/nymtech/nym/issues/7548#issuecomment-8213594680"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <code>nymtech/nym#7548</code> ↗
+              </a>{' '}
+              and independently reproduced by third-party developer <strong>@apeirs</strong> (
+              <a
+                href="https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                reply ↗
+              </a>
+              ): <em>&ldquo;10 of 10 switches gave a new exit address without a page reload&rdquo;</em> in headless Chrome on the live mixnet (plus 5 of 5 via Node.js <code>worker_threads</code>). Node 24 <code>wasmtimer</code> &amp; Quad9 <code>9.9.9.9</code> NXDOMAIN findings are filed as{' '}
+              <a href="https://github.com/nymtech/nym/issues/7570" target="_blank" rel="noopener noreferrer">
+                <code>nymtech/nym#7570</code> ↗
+              </a>{' '}
+              (both issues remain OPEN upstream).
             </div>
 
             <div className="callout">

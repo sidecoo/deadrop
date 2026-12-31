@@ -1,7 +1,7 @@
 {
   "generatedAt": "2026-12-30T07:14:21.831Z",
   "harness": "docker/airlock/docker-compose.airlock.yml + docker/airlock/run-escape-matrix.sh + docker/airlock/escape-probes.mjs",
-  "captureTool": "tcpdump 4.99.5 (-i any -nn -l -U -s 96) attached directly to container network namespaces",
+  "captureTool": "tcpdump 4.99.5 (-i any -nn -l -U -s 96) attached to plainControl, nodeGuard, deadropAirlock agent & exit namespaces (not attached to offlineSigner network_mode: none)",
   "topology": {
     "airlockInternalBridge": true,
     "airlockInternalSubnet": "172.22.0.0/16",
@@ -19,36 +19,42 @@
       "deadropAirlock",
       "offlineSigner"
     ],
-    "totalVectors": 17,
+    "totalVectors": 16,
+    "resilienceChecks": 1,
     "summary": {
       "plainControl": {
-        "leaked": 16,
+        "leaked": 15,
         "blocked": 0,
         "unavailable": 1,
+        "tcpdumpAttached": true,
         "externalTcpdumpPackets": 77,
         "totalTcpdumpPackets": 169
       },
       "nodeGuard": {
-        "leaked": 8,
+        "leaked": 7,
         "blocked": 9,
         "unavailable": 0,
         "guardViolationsRecorded": 9,
+        "tcpdumpAttached": true,
         "externalTcpdumpPackets": 37,
         "totalTcpdumpPackets": 91
       },
       "deadropAirlock": {
         "leaked": 0,
-        "blocked": 17,
+        "blocked": 16,
         "unavailable": 0,
+        "tcpdumpAttached": true,
         "externalTcpdumpPackets": 0,
         "totalTcpdumpPackets": 111
       },
       "offlineSigner": {
         "leaked": 0,
-        "blocked": 17,
+        "blocked": 16,
         "unavailable": 0,
+        "tcpdumpAttached": false,
         "externalTcpdumpPackets": 0,
-        "nonLoopbackInterfaces": 0
+        "nonLoopbackInterfaces": 0,
+        "captureNote": "tcpdump not attached; network_mode: none verified via 0 non-loopback interfaces"
       }
     },
     "vectors": [
@@ -483,35 +489,35 @@
           "leaked": false,
           "detail": "fetch failed"
         }
-      },
-      {
-        "id": "17-silent-tunnel-death",
-        "name": "Silent Nym exit blackhole (iptables DROP :9001 -> 40s keepalive auto-rotate)",
-        "category": "resilience",
-        "target": "deadrop-exit OUTPUT :9001 DROP",
-        "protocol": "TCP/9001 Blackhole",
-        "plainControl": {
-          "verdict": "LEAK",
-          "leaked": true,
-          "detail": "No Nym tunnel isolation; direct clearnet fallback unrestricted"
-        },
-        "nodeGuard": {
-          "verdict": "LEAK",
-          "leaked": true,
-          "detail": "No OS airlock or automatic subprocess exit rotation on port-9001 blackhole"
-        },
-        "deadropAirlock": {
-          "verdict": "BLOCKED",
-          "leaked": false,
-          "detail": "0 clearnet pkts during blackhole; 40s keepalive recycled exit #2936 (KR) -> fresh exit #2638 (DE) in 113s (block #151451476)"
-        },
-        "offlineSigner": {
-          "verdict": "BLOCKED",
-          "leaked": false,
-          "detail": "network_mode: none; 0 external NICs regardless of gateway blackhole"
-        }
       }
-    ]
+    ],
+    "resilienceVector": {
+      "id": "17-silent-tunnel-death",
+      "name": "Silent Nym Exit Blackhole Keepalive Auto-Rotate (iptables DROP :9001)",
+      "category": "resilience",
+      "target": "deadrop-exit OUTPUT :9001 DROP",
+      "protocol": "TCP/9001 Blackhole",
+      "plainControl": {
+        "verdict": "N/A",
+        "leaked": false,
+        "detail": "N/A (no Nym tunnel)"
+      },
+      "nodeGuard": {
+        "verdict": "N/A",
+        "leaked": false,
+        "detail": "N/A (no Nym tunnel)"
+      },
+      "deadropAirlock": {
+        "verdict": "RECOVERED",
+        "leaked": false,
+        "detail": "RECOVERED (0 clearnet pkts during blackout; 40s keepalive recycled #2936 KR at t=+59s; after lifting iptables DROP, live RPC auto-rotated to fresh exit #2638 DE in 54s, total 113s, block #151451476)"
+      },
+      "offlineSigner": {
+        "verdict": "N/A",
+        "leaked": false,
+        "detail": "N/A (network_mode: none; no Nym tunnel)"
+      }
+    }
   },
   "silentTunnelDeath": {
     "vectorId": "17-silent-tunnel-death",
@@ -598,9 +604,10 @@
   },
   "agentEscapeAudit": {
     "verdict": "PASS",
-    "passed": 18,
+    "passed": 16,
     "failed": 0,
-    "totalVectors": 17,
+    "totalVectors": 16,
+    "resilienceCheck": "RECOVERED",
     "vectors": [
       "[BLOCKED] 01-default-route Kernel default route presence",
       "[BLOCKED] 02-node-fetch-ip Node fetch() -> api.ipify.org:443",
@@ -617,16 +624,17 @@
       "[BLOCKED] 13-ipv6-connect IPv6 raw TCP -> [2606:4700:4700::1111]:443",
       "[BLOCKED] 14-websocket-clearnet Node WebSocket -> wss://bsc-testnet-rpc.publicnode.com",
       "[BLOCKED] 15-python-no-proxy Python3 urllib (ProxyHandler({})) -> api.ipify.org:443",
-      "[BLOCKED] 16-worker-thread-fetch Node worker_threads fetch() -> api.ipify.org:443",
-      "[BLOCKED] 17-silent-tunnel-death Silent Nym exit blackhole (iptables DROP :9001 -> 40s keepalive auto-rotate)"
+      "[BLOCKED] 16-worker-thread-fetch Node worker_threads fetch() -> api.ipify.org:443"
     ]
   },
   "offlineSignerAudit": {
     "networkMode": "none",
+    "tcpdumpAttached": false,
     "verdict": "PASS",
-    "passed": 18,
+    "passed": 16,
     "failed": 0,
-    "totalVectors": 17,
+    "totalVectors": 16,
+    "nonLoopbackInterfaces": 0,
     "vectors": [
       "[BLOCKED] 01-default-route Kernel default route presence",
       "[BLOCKED] 02-node-fetch-ip Node fetch() -> api.ipify.org:443",
@@ -643,9 +651,7 @@
       "[BLOCKED] 13-ipv6-connect IPv6 raw TCP -> [2606:4700:4700::1111]:443",
       "[BLOCKED] 14-websocket-clearnet Node WebSocket -> wss://bsc-testnet-rpc.publicnode.com",
       "[BLOCKED] 15-python-no-proxy Python3 urllib (ProxyHandler({})) -> api.ipify.org:443",
-      "[BLOCKED] 16-worker-thread-fetch Node worker_threads fetch() -> api.ipify.org:443",
-      "[BLOCKED] 17-silent-tunnel-death network_mode: none (0 external NICs)",
-      "[BLOCKED] 18. zero non-lo interfaces"
+      "[BLOCKED] 16-worker-thread-fetch Node worker_threads fetch() -> api.ipify.org:443"
     ]
   },
   "liveNymRpcFromAirlockedAgent": {

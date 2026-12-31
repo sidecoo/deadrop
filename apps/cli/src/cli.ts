@@ -386,7 +386,7 @@ async function runProbeWithSubprocessRetry(
           nodeId: exclude.nodeIds[idx],
           matchedDirectory: exclude.nodeIds[idx] !== undefined,
         }));
-        assertExitIsolated(res.exit, peerExits);
+        assertExitIsolated(res.exit, peerExits, { requireNodeId: true });
         return { result: res, attempts: attempt };
       } catch (e) {
         last = { ...res, ok: false, error: (e as Error).message };
@@ -549,7 +549,7 @@ async function runAgentSend(args: ParsedCliArgs): Promise<number> {
           mon.stop();
           console.log(JSON.stringify({ ok: true, exit, privacyConfig: ctx.privacyConfig, nonce: parseInt(nonce, 16), gasPrice, balance, bypass: mon.summarize() }));
         } else {
-          assertExitIsolated(exit, [p.readExit]);
+          assertExitIsolated(exit, [p.readExit], { requireNodeId: true });
           const delayMs = await waitBroadcastDelay({ meanMs: 450, minMs: 150, maxMs: 1200 });
           const txHash = await prov.request({ method: 'eth_sendRawTransaction', params: [p.rawTx] });
           let receipt = null;
@@ -812,7 +812,7 @@ export async function runCli(argv: string[], opts: { guard?: Guard } = {}): Prom
 
     let isolated = false;
     if (readRun.result.exit && bcastRun.result.exit) {
-      assertExitIsolated(bcastRun.result.exit, [readRun.result.exit]);
+      assertExitIsolated(bcastRun.result.exit, [readRun.result.exit], { requireNodeId: true });
       isolated = true;
     }
     const distinctDohOperators =

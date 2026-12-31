@@ -61,6 +61,8 @@ export {
   DEFAULT_EPOCH_DURATION_MS,
   MULTICALL3_ADDRESS,
   MULTICALL_SELECTORS,
+  KNOWN_PUBLIC_CONTRACTS,
+  isKnownPublicContract,
   generateLocalRingSalt,
   padJsonRpcBody,
   unpadJsonRpcBody,

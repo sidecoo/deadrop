@@ -7,6 +7,38 @@ export const DEFAULT_EPOCH_DURATION_MS = 7 * 24 * 60 * 60 * 1000; // 1 UTC week
 /** Canonical Multicall3 address deployed identically across BSC, opBNB, and Ethereum. */
 export const MULTICALL3_ADDRESS = '0xca11bde05977b3631167028862be2a173976ca11';
 
+/**
+ * Well-known public BNB Chain / opBNB infrastructure & token contracts.
+ * Querying `eth_getCode` on these shared public contracts does not identify a single user EOA
+ * and is routed to a dedicated contract-metadata lane so it never exhausts per-account Read lanes.
+ */
+export const KNOWN_PUBLIC_CONTRACTS: ReadonlySet<string> = new Set([
+  MULTICALL3_ADDRESS,
+  // BSC Mainnet (56) canonical BEP-20 tokens & spenders
+  '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c', // WBNB (56)
+  '0x55d398326f99059ff775485246999027b3197955', // USDT (56)
+  '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d', // USDC (56)
+  '0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82', // CAKE (56)
+  '0x10ed43c718714eb63d5aa57b78b54704e256024e', // PancakeSwap V2 Router (56)
+  '0x000000000022d473030f116ddee9f6b43ac78ba3', // Permit2 (56 / 204)
+  // opBNB Mainnet (204) & Testnet (5611) canonical contracts
+  '0x4200000000000000000000000000000000000006', // WBNB (204 / 5611)
+  '0x9e5aac1ba1a2e6aed6b32689dfcf62a509ca96f3', // USDT (204)
+  '0x678aa4bf4e210cf2166753e054d5b7c31cc7fa86', // PancakeSwap V3 SmartRouter (204)
+  // BSC Testnet (97) canonical tokens & spenders
+  '0xae13d989dac2f0debff460ac112a837c89baa7cd', // WBNB (97)
+  '0x337610d27c682e347c9cd60bd4b3b107c9d34ddd', // USDT (97)
+  '0xd99d1c33f9fc3444f8101754abc46c52416550d1', // PancakeSwap V2 Testnet Router (97)
+  // Deadrop public contracts
+  '0x6eea3a2a9922c2fea4e4eb3743cd1baf826346de', // DeadropPQAttestor (97)
+  '0x2fb0feb00c8b9cc8b65fb794fdb464df4a764b21', // DeadropEnvelope (97)
+  '0xd67efa74d1e3713230c37b77a4aac78e9be3836b', // DeadropEnvelope (5611)
+]);
+
+export function isKnownPublicContract(address: string): boolean {
+  return KNOWN_PUBLIC_CONTRACTS.has(address.trim().toLowerCase());
+}
+
 /** Known Multicall / Multicall2 / Multicall3 aggregation selectors. */
 export const MULTICALL_SELECTORS: ReadonlySet<string> = new Set([
   '0x252dba42', // aggregate((address,bytes)[])
@@ -22,6 +54,16 @@ const SINGLE_ADDR_SELECTORS: ReadonlySet<string> = new Set([
   '0x70a08231', // ERC20.balanceOf(address)
   '0xdd62ed3e', // ERC20.allowance(address owner, address spender) -> arg1 is owner
   '0x4d2301cc', // Multicall3.getEthBalance(address)
+  '0xe985e9c5', // ERC721/ERC1155.isApprovedForAll(address owner, address operator) -> arg1 is owner
+  '0x00fdd58e', // ERC1155.balanceOf(address account, uint256 id) -> arg1 is owner
+]);
+
+/** Single-sender write simulation selectors whose calldata recipient/spender is not a second user wallet. */
+const SINGLE_SENDER_TX_SELECTORS: ReadonlySet<string> = new Set([
+  '0xa9059cbb', // ERC20.transfer(address to, uint256 amount)
+  '0x095ea7b3', // ERC20.approve(address spender, uint256 amount)
+  '0x39509351', // ERC20.increaseAllowance(address spender, uint256 addedValue)
+  '0xa457c2d7', // ERC20.decreaseAllowance(address spender, uint256 subtractedValue)
 ]);
 
 /** Safe parameterless public metadata / block-info selectors permitted inside single-account Multicall3. */
@@ -266,6 +308,8 @@ export async function executeDecoyRead<T>(opts: ExecuteDecoyReadOptions<T>): Pro
 export interface RpcLinkageInspection {
   method: string;
   accounts: string[];
+  /** True when querying bytecode metadata (`eth_getCode`) of a known public protocol/token contract. */
+  isPublicContractRead: boolean;
   isMulticall: boolean;
   /** True when a Multicall3 call could not be safely decoded or contains unverified/nested sub-calls. */
   multicallUnverified: boolean;
@@ -341,12 +385,27 @@ function inspectMulticallSubcalls(
   }
 }
 
+function extractUnknownCalldataAddresses(dataLower: string, targetContract: string | null): string[] {
+  if (dataLower.length < 10 + 64) return [];
+  const argsHex = dataLower.slice(10);
+  const found = new Set<string>();
+  for (let offset = 0; offset + 64 <= argsHex.length; offset += 64) {
+    const candidate = extractAbiWordAddress(argsHex.slice(offset, offset + 64));
+    if (!candidate) continue;
+    if (candidate === targetContract) continue;
+    if (KNOWN_PUBLIC_CONTRACTS.has(candidate)) continue;
+    found.add(candidate);
+  }
+  return [...found];
+}
+
 /**
  * Inspects a single JSON-RPC call to identify account addresses, Multicall3 / batch aggregation,
  * broadcast requests, and key-bearing methods.
  */
 export function inspectRpcAccountLinkage(method: string, params: unknown[] = []): RpcLinkageInspection {
   const accounts = new Set<string>();
+  let isPublicContractRead = false;
   let isMulticall = false;
   let multicallUnverified = false;
   let multicallSubcallCount = 0;
@@ -361,7 +420,13 @@ export function inspectRpcAccountLinkage(method: string, params: unknown[] = [])
     method === 'eth_getProof'
   ) {
     const a = normalizeAddr(params[0]);
-    if (a) accounts.add(a);
+    if (a) {
+      if (method === 'eth_getCode' && KNOWN_PUBLIC_CONTRACTS.has(a)) {
+        isPublicContractRead = true;
+      } else {
+        accounts.add(a);
+      }
+    }
   } else if (method === 'eth_call' || method === 'eth_estimateGas' || method === 'eth_createAccessList') {
     const call = params[0] as { to?: unknown; from?: unknown; data?: unknown; input?: unknown } | undefined;
     const fromAddr = normalizeAddr(call?.from);
@@ -390,6 +455,16 @@ export function inspectRpcAccountLinkage(method: string, params: unknown[] = [])
     } else if (SINGLE_ADDR_SELECTORS.has(selector)) {
       const arg1 = extractAbiWordAddress(data.slice(10, 74));
       if (arg1) accounts.add(arg1);
+    } else if (
+      method === 'eth_call' &&
+      !(fromAddr && SINGLE_SENDER_TX_SELECTORS.has(selector)) &&
+      !SAFE_PUBLIC_SUBCALL_SELECTORS.has(selector)
+    ) {
+      // Scan ABI words of unknown read-only eth_call payloads (e.g. balance-checker `balances(address[],address[])`)
+      // so multi-account calls are rejected in --strict mode instead of falling through to read:global.
+      for (const candidate of extractUnknownCalldataAddresses(data, toAddr)) {
+        accounts.add(candidate);
+      }
     }
   } else if (method === 'eth_getLogs') {
     const filter = params[0] as { topics?: unknown[] } | undefined;
@@ -406,6 +481,7 @@ export function inspectRpcAccountLinkage(method: string, params: unknown[] = [])
   return {
     method,
     accounts: [...accounts],
+    isPublicContractRead,
     isMulticall,
     multicallUnverified,
     multicallSubcallCount,

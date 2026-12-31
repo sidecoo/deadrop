@@ -676,6 +676,21 @@ export interface ControlledFailureDrillResult {
   verdict: 'FAIL_CLOSED_VERIFIED' | 'LEAK_DETECTED';
 }
 
+export interface IframeHealthProbeResult {
+  ok: boolean;
+  clientId?: string;
+  privacyConfig?: TunnelPrivacyConfig;
+  rpcOperator?: string;
+  verifiedGatewayCount?: number;
+  setupMs?: number;
+  rpcMs?: number;
+  exit?: ExitIdentity;
+  blockNumber?: number;
+  routeEntries?: number;
+  indexedDbWiped?: boolean;
+  error?: string;
+}
+
 export interface IframeBroadcastResult {
   ok: boolean;
   clientId?: string;
@@ -738,6 +753,20 @@ function runIsolatedTunnelFrame<T>(
 
     window.addEventListener('message', onMsg);
     document.body.appendChild(iframe);
+  });
+}
+
+export function runIframeHealthProbe(
+  chainId: number,
+  opts?: { excludeExits?: readonly ExitIdentity[] },
+): Promise<IframeHealthProbeResult> {
+  return runIsolatedTunnelFrame<IframeHealthProbeResult>({
+    type: 'deadrop:health-probe',
+    chainId,
+    excludeExitIps: (opts?.excludeExits ?? []).map((e) => e.ip).filter(Boolean),
+    excludeNodeIds: (opts?.excludeExits ?? [])
+      .map((e) => e.nodeId)
+      .filter((id): id is number => id !== undefined),
   });
 }
 
@@ -811,7 +840,7 @@ export async function runDualAccountSplitDemo(
 
   if (resA.ok && resA.exit && resB.ok && resB.exit) {
     try {
-      assertExitIsolated(resB.exit, [resA.exit]);
+      assertExitIsolated(resB.exit, [resA.exit], { requireNodeId: true });
     } catch {
       onProgress?.(`Exit collision detected (${resB.exit.ip}); hot-swapping Account B to a disjoint Nym exit…`);
       resB = await runIframeReadAccount(chainId, accountB, { excludeExits: [resA.exit] });

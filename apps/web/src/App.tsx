@@ -101,7 +101,7 @@ export function App() {
             <span className="badge badge--mainnet">{DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs (incl. BSC Mainnet 56)</span>
             <span className="badge badge--deposit">0 Direct RPCs</span>
             <span className="badge badge--spend">1-RTT Single-Account Multicall3</span>
-            <span className="badge badge--neutral">17×4 Airlock + Blackhole Recovery</span>
+            <span className="badge badge--neutral">16×4 Airlock + Blackhole Recovery</span>
           </div>
         </section>
 

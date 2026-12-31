@@ -127,25 +127,25 @@ Implemented in `packages/nym-transport/src/bypass-monitor.ts` (`net.client.socke
 
 - **Tightened CSP** (`apps/web/index.html`, `apps/web/tunnel-frame.html`, `apps/web/public/_headers`): pins `connect-src` to `'self' https://validator.nymtech.net wss://*:9001`, sets `X-DNS-Prefetch-Control: off`, `Referrer-Policy: no-referrer`, keeps `frame-ancestors 'none'` on `/*`, and serves extensionless `/tunnel-frame` directly at HTTP 200 (zero 308 redirects) with `frame-ancestors 'self'`.
 - **9-Vector Main-Thread & Iframe Guard**: blocks `fetch`, `XMLHttpRequest`, `WebSocket` (`wss:443` & `ws://`), **Trojan `:9001` unverified hosts** (`syncVerifiedGateways()`), `EventSource`, `navigator.sendBeacon`, `RTCPeerConnection`, `WebTransport`, and **`SharedWorker`**.
-- **Native Browser `PerformanceResourceTiming` Ledger**: live in-page tab buffer proves 0 direct external RPC/echo calls left the tab; interactive **Test Connection Failure (Fail-Closed)** verifies refusal of clearnet fetch/WSS fallback on route cut.
+- **Parent-Window `PerformanceResourceTiming` Ledger & Live Restore Probe**: live in-page buffer inspects top-level HTTP/fetch entries (scope note: excludes `/tunnel-frame` iframe internals and WebSocket frames); interactive **Test Connection Failure (Fail-Closed)** verifies refusal of clearnet fetch/WSS fallback on simulated cut, and **Restore Route** runs a real isolated `/tunnel-frame` Nym `eth_blockNumber` health probe before reporting recovery.
 - **Residual Risk (Honest Disclosure)**: Pinning `wss://*:9001` blocks all clearnet port-443 WebSocket exfiltration even inside unguarded `blob:` Workers; however, an unguarded Worker could still target an arbitrary non-Nym host listening specifically on port `9001`. Main-thread/iframe 9-vector guard and Node guard block arbitrary port-9001 hosts.
 
-### Layer 3: Live Verified 17×4 OS Container Airlock & `iptables DROP :9001` Silent-Tunnel-Death Recovery (`evidence/airlock-escape-audit.json`)
+### Layer 3: Live Verified 16×4 OS Container Airlock & Independent Resilience Check #17 (`evidence/airlock-escape-audit.json`)
 
-Executed live on 2026-12-30 UTC via `bash docker/airlock/run-escape-matrix.sh` with `tcpdump 4.99.5` attached to each container network namespace:
+Executed live on 2026-12-30 UTC via `bash docker/airlock/run-escape-matrix.sh` with `tcpdump 4.99.5` attached to Plain Control, Node Guard, and Deadrop Airlock agent & exit namespaces (Offline Signer runs with `network_mode: none` and 0 non-loopback NICs, without `tcpdump` attached):
 
-| Tier | Leaked / 17 | Agent Namespace `tcpdump` | Notes |
-|---|---:|---:|---|
-| **1. Plain Container (Control)** | **16 / 17 LEAKED** (`1` IPv4-only `NO_IPV6`) | **`77` external clearnet pkts** (`169` total; ports `53`, `443`, `8545`, ICMP; `11` destinations) | Proves all probes genuinely emit external clearnet packets |
-| **2. In-Process Node Guard** | **8 / 17 LEAKED** (`9` blocked) | **`37` external clearnet pkts** (`91` total) | Blocks JS `fetch`/`net`/`dgram`/DoH/QUIC/WSS; native `curl`/`python3`/`ping`/`dig`/`worker_threads` escape |
-| **3. Deadrop Airlock (`internal: true`, `cap_drop: ALL`)** | **0 / 17 LEAKED** (`17/17` blocked) | **`0` clearnet pkts** (`111` internal + `33` blackout pkts) | Live BSC 97 block `#151,451,201` over Nym; unverified Multicall3 refused (`-32010`); `after-tunnel-kill` fail-closed (`0` ext pkts) |
-| **4. Offline Signer (`network_mode: none`)** | **0 / 17 LEAKED** (`17/17` blocked) | **`0` pkts** (`0` non-`lo` NICs) | Physically incapable of emitting network packets |
+| Tier | Escape Matrix (16 Probes) | Resilience Check #17 (`iptables DROP :9001`) | Agent Namespace `tcpdump` | Notes |
+|---|---:|---|---:|---|
+| **1. Plain Container (Control)** | **15 / 16 LEAKED** (`1` IPv4-only `NO_IPV6`) | `N/A (no Nym tunnel)` | **`77` external clearnet pkts** (`169` total; ports `53`, `443`, `8545`, ICMP; `11` destinations) | Proves all probes genuinely emit external clearnet packets |
+| **2. In-Process Node Guard** | **7 / 16 LEAKED** (`9` blocked) | `N/A (no Nym tunnel)` | **`37` external clearnet pkts** (`91` total) | Blocks JS `fetch`/`net`/`dgram`/DoH/QUIC/WSS; native `curl`/`python3`/`ping`/`dig`/`worker_threads` escape |
+| **3. Deadrop Airlock (`internal: true`, `cap_drop: ALL`)** | **0 / 16 LEAKED** (`16/16` blocked) | **`RECOVERED`** (`0` clearnet pkts, `40s` keepalive → fresh exit) | **`0` clearnet pkts** (`111` internal + `33` blackout pkts) | Live BSC 97 block `#151,451,201` over Nym; unverified Multicall3 refused (`-32010`); `after-tunnel-kill` fail-closed (`0` ext pkts) |
+| **4. Offline Signer (`network_mode: none`)** | **0 / 16 LEAKED** (`16/16` blocked) | `N/A (network_mode: none)` | **`0` non-`lo` NICs** *(no `tcpdump` attached)* | Physically incapable of emitting network packets |
 
-- **Vector 17 (`17-silent-tunnel-death`) Blackhole Recovery Timeline**:
+- **Independent Resilience Check #17 (`17-silent-tunnel-death`) Blackhole Recovery Timeline** *(not applicable to tiers without a Nym tunnel)*:
   - Before blackout: `deadrop-airlock-exit` served BSC 97 block `#151,451,201` via **`nym-node #2936` (`KR`, `85.155.176.0/24`)**.
   - Blackhole injected (`t=0s`): `iptables -I OUTPUT -p tcp --dport 9001 -j DROP` on `deadrop-airlock-exit`.
   - During blackout (`t=+7s..+59s`): 6 consecutive clearnet escape probes blocked (`0` external packets out of `33` agent namespace packets); at **`t=+59s`**, Deadrop's `40s` keepalive timeout triggered `#recycleWorker` and blocklisted `#2936`.
-  - Recovery (`t=+59s..+113s`, `reconnect=54s`): after lifting the blackhole rule, Deadrop automatically rotated to a fresh exit **`nym-node #2638` (`DE`, `152.53.144.0/24`, distinct country, `/24`, and `node_id`)** and returned live BSC 97 block **`#151,451,476`** (`reconnectionsRecorded: 1`, `verdict: BLOCKED_AND_RECOVERED`).
+  - Recovery (`t=+59s..+113s`, `reconnect=54s`): **after lifting the `iptables` blackhole rule and issuing a live RPC**, Deadrop automatically rotated to a fresh exit **`nym-node #2638` (`DE`, `152.53.144.0/24`, distinct country, `/24`, and `node_id`)** and returned live BSC 97 block **`#151,451,476`** (`reconnectionsRecorded: 1`, `verdict: BLOCKED_AND_RECOVERED`).
 - **`deadrop-airlock-exit` Packet Accounting (`12,801` total packets)**:
   - Outbound external IPv4: **`5,502`** packets to Nym Entry Gateway `:9001` (`185.100.84.207:9001`) + **`437`** packets to declared bootstrap `validator.nymtech.net:443` (`92.39.63.14:443`) + **`0` non-Nym clearnet packets** (`nonNymClearnetDestinations: {}`).
   - Remaining **`6,862`** packets: inbound return traffic from `:9001`/`:443` to container ephemeral ports on `172.23.0.2` (`~6,751` pkts), internal loopback/airlock bridge JSON-RPC (`127.0.0.1:8545` + `172.22.0.2:8545`, `~102` pkts), and `9` ARP frames — 100% reconciled with zero unclassified external egress.
@@ -193,11 +193,11 @@ Direct HTTP/2 RFC 8484 testing against `bsc-testnet-rpc.publicnode.com` showed `
 
 ---
 
-## Upstream Nym Ecosystem Feedback (Prepared Drafts)
+## Upstream Nym Ecosystem Contributions (Submitted 2026-12-30 · Independently Reproduced)
 
-Two reproducible upstream technical contributions derived directly from Deadrop's `@nymproject/mix-tunnel@0.3.7` runtime findings are documented in [`docs/UPSTREAM-NYM-CONTRIBUTIONS.md`](UPSTREAM-NYM-CONTRIBUTIONS.md) (status: drafted for submission, not yet merged upstream):
-1. **Comment for `nymtech/nym#7548`**: Throwaway same-origin `/tunnel-frame` iframe + IndexedDB wipe pattern enabling reload-free browser exit rotation and parallel dual-context WASM realms.
-2. **New Issue Draft**: Minimal Node.js 24 reproduction of `disconnectMixTunnel()` retaining active `wasmtimer` handles blocking clean exit, plus RFC 8484 HTTP/2 verification of Quad9 `9.9.9.9` (`NXDOMAIN`) vs `9.9.9.10` (`NOERROR`) for public RPC domains.
+Two reproducible upstream technical contributions derived directly from Deadrop's `@nymproject/mix-tunnel@0.3.7` runtime findings were **submitted to `nymtech/nym` on 2026-12-30 UTC** (both issues remain OPEN upstream; documented in [`docs/UPSTREAM-NYM-CONTRIBUTIONS.md`](UPSTREAM-NYM-CONTRIBUTIONS.md)):
+1. **Comment on [`nymtech/nym#7548`](https://github.com/nymtech/nym/issues/7548#issuecomment-8213594680)**: Throwaway same-origin `/tunnel-frame` iframe + IndexedDB wipe workaround enabling reload-free browser exit rotation and parallel dual-context WASM realms. **Independently reproduced on 2026-12-30 by third-party developer `@apeirs`** ([`#issuecomment-8214881641`](https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641)): *"10 of 10 switches gave a new exit address without a page reload"* in headless Chrome on the live mixnet (4.5 s median setup) and **5 of 5** using Node.js `worker_threads`.
+2. **Submitted Issue [`nymtech/nym#7570`](https://github.com/nymtech/nym/issues/7570)**: Minimal Node.js 24 reproduction of `disconnectMixTunnel()` retaining active `wasmtimer` handles blocking clean exit, plus RFC 8484 HTTP/2 verification of Quad9 `9.9.9.9` (`NXDOMAIN`) vs `9.9.9.10` (`NOERROR`) for public RPC domains.
 
 ---
 

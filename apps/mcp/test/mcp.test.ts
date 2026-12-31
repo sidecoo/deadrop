@@ -200,12 +200,23 @@ describe('@deadrop/mcp (N2 zero-key dual-channel isolated MCP server)', () => {
     // Same /24 subnet fails closed
     const badRes = await mcp.callTool('deadrop_verify_isolation', {
       chainId: 97,
-      readExit: { ip: '185.100.86.10', subnet24: '185.100.86.0/24', nodeId: 100 },
-      broadcastExit: { ip: '185.100.86.99', subnet24: '185.100.86.0/24', nodeId: 101 },
+      readExit: { ip: '185.100.86.10', subnet24: '185.100.86.0/24', nodeId: 100, matchedDirectory: true },
+      broadcastExit: { ip: '185.100.86.99', subnet24: '185.100.86.0/24', nodeId: 101, matchedDirectory: true },
     });
     expect(badRes.isError).toBe(true);
     const badJson = JSON.parse(badRes.content[0]!.text);
     expect(badJson.isolated).toBe(false);
+
+    // Missing nodeId / unattributed directory fails closed (requireNodeId: true)
+    const noNodeIdRes = await mcp.callTool('deadrop_verify_isolation', {
+      chainId: 97,
+      readExit: { ip: '45.10.20.1', subnet24: '45.10.20.0/24', nodeId: 100, matchedDirectory: true },
+      broadcastExit: { ip: '91.226.40.2', subnet24: '91.226.40.0/24', matchedDirectory: false },
+    });
+    expect(noNodeIdRes.isError).toBe(true);
+    const noNodeIdJson = JSON.parse(noNodeIdRes.content[0]!.text);
+    expect(noNodeIdJson.isolated).toBe(false);
+    expect(noNodeIdJson.error).toMatch(/missing-node-id|node_id/i);
 
     // Audit routing returns zeroKeyInvariant & defaults
     const auditRes = await mcp.callTool('deadrop_audit_routing', { chainId: 97 });

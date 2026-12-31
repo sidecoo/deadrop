@@ -16,7 +16,7 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
 
   const testVerifiedDistinct = () => {
     try {
-      assertExitIsolated(bcastExit, [readExit]);
+      assertExitIsolated(bcastExit, [readExit], { requireNodeId: true });
       setIsolationCheckOk(true);
       setIsolationCheckMsg(
         `PASS — Read exit ${readExit.ip} (${readExit.subnet24}, nym-node #${readExit.nodeId}) vs Broadcast exit ${bcastExit.ip} (${bcastExit.subnet24}, nym-node #${bcastExit.nodeId}) pass IP, /24 subnet, and node_id isolation.`,
@@ -35,7 +35,7 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
       nodeId: (readExit.nodeId ?? 100) + 1,
     };
     try {
-      assertExitIsolated(sameSubnetPeer, [readExit]);
+      assertExitIsolated(sameSubnetPeer, [readExit], { requireNodeId: true });
       setIsolationCheckOk(false);
       setIsolationCheckMsg('UNEXPECTED ALLOW');
     } catch (e) {
@@ -50,7 +50,7 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
       nodeId: readExit.nodeId,
     };
     try {
-      assertExitIsolated(sameNodePeer, [readExit]);
+      assertExitIsolated(sameNodePeer, [readExit], { requireNodeId: true });
       setIsolationCheckOk(false);
       setIsolationCheckMsg('UNEXPECTED ALLOW');
     } catch (e) {

@@ -3,9 +3,12 @@ import {
   collectBrowserResourceLedger,
   runControlledFailureDrill,
   runDualAccountSplitDemo,
+  runIframeHealthProbe,
   type BrowserResourceLedger,
   type ControlledFailureDrillResult,
   type DualAccountSplitResult,
+  type ExitIdentity,
+  type IframeHealthProbeResult,
 } from '../lib/nym-bridge.ts';
 import { DEPLOYMENT_PROOF, MAINNET_PROOF } from '../data/captures.ts';
 
@@ -38,7 +41,9 @@ export function RpcPerspectivePanel({ onLedgerChange, onSplitComplete }: RpcPers
 
   const [drillBusy, setDrillBusy] = useState(false);
   const [drillResult, setDrillResult] = useState<ControlledFailureDrillResult | null>(null);
-  const [routeRestored, setRouteRestored] = useState(false);
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [restoreResult, setRestoreResult] = useState<IframeHealthProbeResult | null>(null);
+  const [restoreError, setRestoreError] = useState<string | null>(null);
 
   const [ledger, setLedger] = useState<BrowserResourceLedger>(() => collectBrowserResourceLedger());
   const [showLedgerRows, setShowLedgerRows] = useState(false);
@@ -86,7 +91,8 @@ export function RpcPerspectivePanel({ onLedgerChange, onSplitComplete }: RpcPers
 
   const handleFailureDrill = async () => {
     setDrillBusy(true);
-    setRouteRestored(false);
+    setRestoreResult(null);
+    setRestoreError(null);
     try {
       const res = await runControlledFailureDrill();
       setDrillResult(res);
@@ -96,10 +102,44 @@ export function RpcPerspectivePanel({ onLedgerChange, onSplitComplete }: RpcPers
     }
   };
 
-  const handleRestoreRoute = () => {
-    setRouteRestored(true);
+  /**
+   * Real live recovery probe: launches an independent isolated `/tunnel-frame` WASM realm,
+   * fetches a fresh Nym exit (excluding prior observed exits if any) with `requireNodeId: true`,
+   * and executes a live `eth_blockNumber` RPC call over Nym before reporting recovery.
+   */
+  const handleRestoreRoute = async () => {
+    setRestoreBusy(true);
+    setRestoreResult(null);
+    setRestoreError(null);
+    try {
+      const excludeExits: ExitIdentity[] = [
+        splitResult?.resultA.exit,
+        splitResult?.resultB.exit,
+        restoreResult?.exit,
+      ].filter((e): e is ExitIdentity => Boolean(e && e.ip));
+      const res = await runIframeHealthProbe(chainId, { excludeExits });
+      refreshLedger();
+      if (res.ok && res.exit && res.blockNumber !== undefined) {
+        setRestoreResult(res);
+      } else {
+        setRestoreError(res.error ?? 'Live /tunnel-frame Nym recovery probe failed to retrieve a verified exit and blockNumber.');
+      }
+    } catch (e) {
+      setRestoreError(e instanceof Error ? e.message : String(e));
+      refreshLedger();
+    } finally {
+      setRestoreBusy(false);
+    }
+  };
+
+  const handleResetDrill = () => {
+    setDrillResult(null);
+    setRestoreResult(null);
+    setRestoreError(null);
     refreshLedger();
   };
+
+  const liveRouteVerified = Boolean(restoreResult?.ok && restoreResult.exit && restoreResult.blockNumber !== undefined);
 
   const deadropVerdictBadge = !splitResult
     ? { cls: 'badge--deposit', text: 'UNLINKABLE BY DESIGN (CLICK TO PROVE LIVE)' }
@@ -217,14 +257,18 @@ export function RpcPerspectivePanel({ onLedgerChange, onSplitComplete }: RpcPers
             <dt>Computed Isolation</dt>
             <dd className="mono">
               {splitResult
-                ? `IP≠${splitResult.distinctIp ? 'YES' : 'NO'} · /24≠${splitResult.distinctSubnet24 ? 'YES' : 'NO'} · nodeId≠${splitResult.distinctNodeId ? 'YES' : 'NO'} · Read≠Broadcast`
+                ? `IP≠${splitResult.distinctIp ? 'YES' : 'NO'} · /24≠${splitResult.distinctSubnet24 ? 'YES' : 'NO'} · nodeId≠${splitResult.distinctNodeId ? 'YES' : 'NO'} (2 Read lanes)`
                 : 'Parallel WASM iframes + assertExitIsolated(requireNodeId: true)'}
             </dd>
           </dl>
           <footer className="compare-card-foot">
             <span className="mono">
               {splitResult
-                ? `Measured: A ${splitResult.resultA.setupMs ?? 0}ms / B ${splitResult.resultB.setupMs ?? 0}ms · IDB wiped`
+                ? `Measured: A ${splitResult.resultA.setupMs ?? 0}ms / B ${splitResult.resultB.setupMs ?? 0}ms · ${
+                    splitResult.resultA.indexedDbWiped && splitResult.resultB.indexedDbWiped
+                      ? 'IDB wipe verified'
+                      : 'iframes destroyed'
+                  }`
                 : 'Zero clearnet requests on page load'}
             </span>
           </footer>
@@ -276,42 +320,80 @@ export function RpcPerspectivePanel({ onLedgerChange, onSplitComplete }: RpcPers
       {drillResult && (
         <div className="failure-panel" role="region" aria-label="Fail-closed connection failure verification">
           <div className="btn-row flex-between mb-sm">
-            <strong>Controlled Connection Failure Drill — Fail-Closed Proof (0 Packets Left Device)</strong>
+            <strong>Controlled Connection Failure Drill — In-Tab Fail-Closed Check (0 Packets Left Device)</strong>
             <div className="btn-row">
               <span
                 className={`badge ${
-                  drillResult.verdict === 'FAIL_CLOSED_VERIFIED' ? 'badge--deposit' : 'badge--danger'
+                  restoreError
+                    ? 'badge--danger'
+                    : liveRouteVerified || drillResult.verdict === 'FAIL_CLOSED_VERIFIED'
+                      ? 'badge--deposit'
+                      : 'badge--danger'
                 }`}
               >
-                {routeRestored ? 'ROUTE RESTORED · ISOLATION RE-VERIFIED' : drillResult.verdict}
+                {restoreError
+                  ? 'RESTORE PROBE FAILED'
+                  : liveRouteVerified
+                    ? 'ROUTE RESTORED · LIVE EXIT RE-VERIFIED'
+                    : drillResult.verdict}
               </span>
-              {!routeRestored && (
-                <button type="button" className="btn btn--deposit" onClick={handleRestoreRoute}>
-                  Restore Route
-                </button>
-              )}
+              <button
+                type="button"
+                className="btn btn--deposit"
+                onClick={handleRestoreRoute}
+                disabled={restoreBusy}
+              >
+                {restoreBusy ? 'Probing Fresh Nym Exit…' : liveRouteVerified ? 'Re-Verify Fresh Exit' : 'Restore Route (Live Nym Probe)'}
+              </button>
+              <button type="button" className="btn" onClick={handleResetDrill} disabled={restoreBusy}>
+                Reset Drill
+              </button>
             </div>
           </div>
 
+          {restoreError && (
+            <div className="callout callout--danger mb-sm" role="alert">
+              <strong>Live /tunnel-frame Nym probe failed (route NOT marked restored):</strong> {restoreError}
+            </div>
+          )}
+
           <div className="grid-2">
             <div className="ctx-card ctx-card--deposit">
-              <strong>Before Interruption (Normal Operation)</strong>
+              <strong>Nym Route Status (Measured)</strong>
               <dl className="kv-list">
-                <dt>Nym Route</dt>
-                <dd className="mono">CONNECTED (Isolated /tunnel-frame)</dd>
-                <dt>RPC Request</dt>
-                <dd className="mono">ROUTED VIA NYM MIXNET</dd>
-                <dt>Direct Clearnet RPC</dt>
-                <dd className="mono">0 observed (PerformanceResourceTiming)</dd>
+                <dt>Before Drill</dt>
+                <dd className="mono">
+                  {splitResult?.resultA.ok && splitResult.resultA.exit
+                    ? `PRIOR LIVE SPLIT OBSERVED (#${splitResult.resultA.exit.nodeId} / #${splitResult.resultB.exit?.nodeId ?? '?'})`
+                    : 'ON-DEMAND IDLE (0 packets until a live probe runs)'}
+                </dd>
+                <dt>Live Restore Probe</dt>
+                <dd className="mono">
+                  {restoreBusy
+                    ? 'RUNNING ISOLATED /tunnel-frame PROBE…'
+                    : liveRouteVerified && restoreResult?.exit
+                      ? `LIVE EXIT ${restoreResult.exit.ip} (#${restoreResult.exit.nodeId}, ${restoreResult.exit.location ?? '?'}) · block #${restoreResult.blockNumber?.toLocaleString()} (${restoreResult.setupMs ?? 0}ms setup, ${restoreResult.rpcMs ?? 0}ms RPC, ${restoreResult.indexedDbWiped ? 'IDB wipe verified' : 'iframe closed'})`
+                      : restoreError
+                        ? 'PROBE FAILED — NOT RESTORED'
+                        : 'NOT YET PROBED (click Restore Route to run real /tunnel-frame RPC)'}
+                </dd>
+                <dt>Parent Tab Direct RPCs</dt>
+                <dd className="mono">
+                  {ledger.directExternalCount} observed (parent-window PerformanceResourceTiming only; excludes iframes &amp; WebSockets)
+                </dd>
                 <dt>Funds at Risk</dt>
                 <dd className="mono">None (Zero-Key Transport)</dd>
               </dl>
             </div>
             <div className="ctx-card ctx-card--spend">
-              <strong>During Interruption (Controlled Cut)</strong>
+              <strong>During Interruption (Controlled Guard Check)</strong>
               <dl className="kv-list">
-                <dt>Nym Route</dt>
-                <dd className="mono">{routeRestored ? 'RECOVERED (Fresh Exit)' : 'UNAVAILABLE (Simulated Cut)'}</dd>
+                <dt>Simulated Cut State</dt>
+                <dd className="mono">
+                  {liveRouteVerified && restoreResult?.exit
+                    ? `LIVE PROBE PASSED (#${restoreResult.exit.nodeId}, block #${restoreResult.blockNumber?.toLocaleString()})`
+                    : 'UNAVAILABLE (Simulated Cut — Fail-Closed Enforced)'}
+                </dd>
                 <dt>Direct RPC Fallback</dt>
                 <dd className="mono">
                   {drillResult.directFetchBlocked ? 'BLOCKED' : 'LEAKED'} ({drillResult.directFetchError.slice(0, 60)})
@@ -322,16 +404,15 @@ export function RpcPerspectivePanel({ onLedgerChange, onSplitComplete }: RpcPers
                 <dd className="mono">
                   {drillResult.roleRefusalVerified ? 'REFUSED (Read ≠ Broadcast)' : 'LEAKED'}
                 </dd>
-                <dt>Direct Clearnet RPCs</dt>
+                <dt>Parent Tab Clearnet RPCs</dt>
                 <dd className="mono">
-                  <strong>{drillResult.observedDirectClearnetRpcs} observed</strong> (browser kernel ResourceTiming)
+                  <strong>{drillResult.observedDirectClearnetRpcs} observed</strong> (parent-window ResourceTiming; excludes iframes &amp; WS)
                 </dd>
               </dl>
             </div>
           </div>
           <p className="panel-subtitle mt-sm">
-            Scope note: This browser check verifies in-tab guard &amp; ResourceTiming enforcement; for kernel-level{' '}
-            <code>iptables DROP :9001</code> blackhole recovery with <code>tcpdump</code>, see the 17×4 Airlock Escape Matrix below.
+            Scope note: This drill verifies in-tab guard enforcement &amp; parent-window <code>PerformanceResourceTiming</code> (which does not record iframe internals or WebSockets); clicking <strong>Restore Route</strong> runs a real isolated <code>/tunnel-frame</code> Nym RPC health probe. For kernel-level <code>iptables DROP :9001</code> blackhole recovery with <code>tcpdump</code>, see Resilience Check #17 below.
           </p>
         </div>
       )}
@@ -339,7 +420,7 @@ export function RpcPerspectivePanel({ onLedgerChange, onSplitComplete }: RpcPers
       {/* Native Browser PerformanceResourceTiming 0-Direct-RPC Connection Ledger */}
       <div className="ledger-bar" aria-label="Browser native PerformanceResourceTiming connection ledger">
         <div className="ribbon-group">
-          <strong>Live Browser ResourceTiming Ledger:</strong>
+          <strong>Parent-Window ResourceTiming Ledger (HTTP/Fetch Only; Excludes Iframes &amp; WebSockets):</strong>
           <span className="badge badge--neutral">Same-Origin: {ledger.sameOriginCount}</span>
           <span className="badge badge--spend">Nym Bootstrap: {ledger.bootstrapCount}</span>
           <span
@@ -367,7 +448,7 @@ export function RpcPerspectivePanel({ onLedgerChange, onSplitComplete }: RpcPers
         <div className="table-wrapper mt-sm" tabIndex={0} role="region" aria-label="PerformanceResourceTiming entries">
           <table className="data-table">
             <caption>
-              Live output of <code>performance.getEntriesByType(&apos;resource&apos;)</code> in this browser tab
+              Live output of <code>performance.getEntriesByType(&apos;resource&apos;)</code> in the parent window (scopes to top-level HTTP/fetch entries only — does not inspect inside <code>/tunnel-frame</code> iframes or WebSocket frames)
             </caption>
             <thead>
               <tr>

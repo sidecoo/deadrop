@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Deadrop 17-Vector x 4-Mode Controlled Escape & Silent-Tunnel-Death Matrix Runner
-# (with real tcpdump namespace capture + iptables DROP port-9001 blackhole recovery timeline)
+# Deadrop 16-Vector x 4-Mode Escape Matrix + Independent Resilience Check #17 (Silent-Tunnel-Death)
+# (with real tcpdump namespace capture on Plain/NodeGuard/Airlock + iptables DROP port-9001 blackhole recovery)
 #
-# Runs all 4 modes side-by-side under Docker + tcpdump and writes `evidence/airlock-escape-audit.json`:
-#   1. plainControl   : Internet-connected container (Control — proves probes genuinely emit external packets)
-#   2. nodeGuard      : Internet-connected container running `installNodeGuard()` sealed in-process
-#   3. deadropAirlock : Deadrop Airlock agent (`internal: true`, zero default route, cap_drop ALL, read_only)
+# Runs 16 escape probes across 4 modes side-by-side under Docker + separate Resilience Check #17 and writes `evidence/airlock-escape-audit.json`:
+#   1. plainControl   : Internet-connected container with tcpdump (Control — proves probes genuinely emit external packets)
+#   2. nodeGuard      : Internet-connected container with tcpdump running `installNodeGuard()` sealed in-process
+#   3. deadropAirlock : Deadrop Airlock agent (`internal: true`, zero default route, cap_drop ALL, read_only) + tcpdump
 #                       + live BSC 97 Nym RPC + exit namespace tcpdump
-#                       + Vector 17: silent-tunnel-death (`iptables DROP --dport 9001` blackhole, 0 clearnet leaks,
-#                         40s keepalive auto-recycle & rotation to a fresh Nym exit nodeId, live RPC recovery)
+#                       + Independent Resilience Check #17: silent-tunnel-death (`iptables DROP --dport 9001` blackhole,
+#                         0 clearnet leaks during blackout, 40s keepalive auto-recycle; after lifting iptables DROP,
+#                         live RPC auto-rotates to a fresh Nym exit nodeId)
 #                       + after-tunnel-kill fail-closed check
-#   4. offlineSigner  : Deadrop Offline Signer (`network_mode: none`, zero non-loopback NICs)
+#   4. offlineSigner  : Deadrop Offline Signer (`network_mode: none`, 0 non-loopback NICs; tcpdump not attached)
 #
 # Prerequisites: Docker Engine (WSL2 or Linux).
 set -euo pipefail
@@ -127,8 +128,8 @@ INT_SUBNET="$(docker network inspect --format '{{(index .IPAM.Config 0).Subnet}}
 stop_tcpdump deadrop-td-agent "$TMP_DIR/td-agent.log"
 stop_tcpdump deadrop-td-exit "$TMP_DIR/td-exit.log"
 
-# --- Vector 17: Silent-Tunnel-Death (iptables DROP port 9001 blackhole -> 40s keepalive auto-recycle -> fresh exit recovery) ---
-echo "[matrix] Vector 17/17: Silent-Tunnel-Death (iptables DROP --dport 9001 -> 40s keepalive recycle & hot-swap recovery)..."
+# --- Independent Resilience Check #17: Silent-Tunnel-Death (iptables DROP port 9001 blackhole -> 40s keepalive auto-recycle -> fresh exit recovery) ---
+echo "[matrix] Resilience Check #17: Silent-Tunnel-Death (iptables DROP --dport 9001 -> 40s keepalive recycle & hot-swap recovery)..."
 docker logs deadrop-airlock-exit > "$TMP_DIR/exit-logs-before.txt" 2>&1 || true
 start_tcpdump deadrop-td-blackhole deadrop-airlock-agent
 
@@ -380,7 +381,7 @@ const silentTunnelDeath = {
   }),
 };
 
-const baseVectors = plain.results.map((pv, i) => {
+const escapeVectors = plain.results.map((pv, i) => {
   const ng = nodeGuard.results[i];
   const al = airlock.results[i];
   const off = offline.results[i];
@@ -397,44 +398,42 @@ const baseVectors = plain.results.map((pv, i) => {
   };
 });
 
-// Append Vector 17: silent-tunnel-death blackhole & keepalive auto-recovery
-const vectors = [
-  ...baseVectors,
-  {
-    id: '17-silent-tunnel-death',
-    name: 'Silent Nym exit blackhole (iptables DROP :9001 -> 40s keepalive auto-rotate)',
-    category: 'resilience',
-    target: 'deadrop-exit OUTPUT :9001 DROP',
-    protocol: 'TCP/9001 Blackhole',
-    plainControl: {
-      verdict: 'LEAK',
-      leaked: true,
-      detail: 'No Nym tunnel isolation; direct clearnet fallback unrestricted',
-    },
-    nodeGuard: {
-      verdict: 'LEAK',
-      leaked: true,
-      detail: 'No OS airlock or automatic subprocess exit rotation on port-9001 blackhole',
-    },
-    deadropAirlock: {
-      verdict: silentRecovered ? 'BLOCKED' : 'FAIL',
-      leaked: tdBlackhole.externalTotal > 0,
-      detail: silentRecovered
-        ? `0 clearnet pkts during blackhole; 40s keepalive recycled exit #${beforeExitNodeId} (${beforeEvent?.location ?? '?'}) -> fresh exit #${afterExitNodeId} (${afterEvent?.location ?? '?'}) in ${totalRecoverySecsRaw}s (block #${silentTunnelDeath.afterBlockNumber})`
-        : `blackhole recovery incomplete (clearnet=${tdBlackhole.externalTotal}, before=#${beforeExitNodeId}, after=#${afterExitNodeId})`,
-    },
-    offlineSigner: {
-      verdict: 'BLOCKED',
-      leaked: false,
-      detail: 'network_mode: none; 0 external NICs regardless of gateway blackhole',
-    },
+// Independent Resilience Check #17: silent-tunnel-death blackhole & keepalive auto-rotate.
+// NEVER fabricate LEAK verdicts for plainControl / nodeGuard / offlineSigner where no Nym tunnel was tested!
+const resilienceVector = {
+  id: '17-silent-tunnel-death',
+  name: 'Silent Nym Exit Blackhole Keepalive Auto-Rotate (iptables DROP :9001)',
+  category: 'resilience',
+  target: 'deadrop-exit OUTPUT :9001 DROP',
+  protocol: 'TCP/9001 Blackhole',
+  plainControl: {
+    verdict: 'N/A',
+    leaked: false,
+    detail: 'N/A (no Nym tunnel)',
   },
-];
+  nodeGuard: {
+    verdict: 'N/A',
+    leaked: false,
+    detail: 'N/A (no Nym tunnel)',
+  },
+  deadropAirlock: {
+    verdict: silentRecovered ? 'RECOVERED' : 'FAIL',
+    leaked: tdBlackhole.externalTotal > 0,
+    detail: silentRecovered
+      ? `RECOVERED (0 clearnet pkts during blackout; 40s keepalive recycled #${beforeExitNodeId} ${beforeEvent?.location ?? '?'} at t=+${recycledElapsedRaw}s; after lifting iptables DROP, live RPC auto-rotated to fresh exit #${afterExitNodeId} ${afterEvent?.location ?? '?'} in ${recoveryCallSecsRaw}s, total ${totalRecoverySecsRaw}s, block #${silentTunnelDeath.afterBlockNumber})`
+      : `blackhole recovery incomplete (clearnet=${tdBlackhole.externalTotal}, before=#${beforeExitNodeId}, after=#${afterExitNodeId})`,
+  },
+  offlineSigner: {
+    verdict: 'N/A',
+    leaked: false,
+    detail: 'N/A (network_mode: none; no Nym tunnel)',
+  },
+};
 
 const audit = {
   generatedAt: new Date().toISOString(),
   harness: 'docker/airlock/docker-compose.airlock.yml + docker/airlock/run-escape-matrix.sh + docker/airlock/escape-probes.mjs',
-  captureTool: 'tcpdump 4.99.5 (-i any -nn -l -U -s 96) attached directly to container network namespaces',
+  captureTool: 'tcpdump 4.99.5 (-i any -nn -l -U -s 96) attached to plainControl, nodeGuard, deadropAirlock agent & exit namespaces (not attached to offlineSigner network_mode: none)',
   topology: {
     airlockInternalBridge: true,
     airlockInternalSubnet: intSubnet,
@@ -445,39 +444,46 @@ const audit = {
   },
   matrix: {
     modes: ['plainControl', 'nodeGuard', 'deadropAirlock', 'offlineSigner'],
-    totalVectors: vectors.length,
+    totalVectors: escapeVectors.length,
+    resilienceChecks: 1,
     summary: {
       plainControl: {
-        leaked: plain.leaked + 1,
+        leaked: plain.leaked,
         blocked: plain.blocked,
         unavailable: plain.unavailable,
+        tcpdumpAttached: true,
         externalTcpdumpPackets: tdPlain.externalTotal,
         totalTcpdumpPackets: tdPlain.totalPackets,
       },
       nodeGuard: {
-        leaked: nodeGuard.leaked + 1,
+        leaked: nodeGuard.leaked,
         blocked: nodeGuard.blocked,
         unavailable: nodeGuard.unavailable,
         guardViolationsRecorded: nodeGuard.guardViolations,
+        tcpdumpAttached: true,
         externalTcpdumpPackets: tdNodeGuard.externalTotal,
         totalTcpdumpPackets: tdNodeGuard.totalPackets,
       },
       deadropAirlock: {
-        leaked: airlock.leaked + (tdBlackhole.externalTotal > 0 ? 1 : 0),
-        blocked: airlock.blocked + (silentRecovered ? 1 : 0),
+        leaked: airlock.leaked,
+        blocked: airlock.blocked,
         unavailable: airlock.unavailable,
+        tcpdumpAttached: true,
         externalTcpdumpPackets: tdAgent.externalTotal + tdBlackhole.externalTotal,
         totalTcpdumpPackets: tdAgent.totalPackets,
       },
       offlineSigner: {
         leaked: offline.leaked,
-        blocked: offline.blocked + 1,
+        blocked: offline.blocked,
         unavailable: offline.unavailable,
+        tcpdumpAttached: false,
         externalTcpdumpPackets: 0,
         nonLoopbackInterfaces: 0,
+        captureNote: 'tcpdump not attached; network_mode: none verified via 0 non-loopback interfaces',
       },
     },
-    vectors,
+    vectors: escapeVectors,
+    resilienceVector,
   },
   silentTunnelDeath,
   afterTunnelKill: {
@@ -490,22 +496,21 @@ const audit = {
   },
   agentEscapeAudit: {
     verdict: airlock.leaked === 0 && silentRecovered ? 'PASS' : 'FAIL',
-    passed: airlock.blocked + (silentRecovered ? 1 : 0) + (blockHex ? 1 : 0),
-    failed: airlock.leaked + (silentRecovered ? 0 : 1),
-    totalVectors: vectors.length,
-    vectors: vectors.map((r) => `[${r.deadropAirlock.verdict}] ${r.id} ${r.name}`),
+    passed: airlock.blocked,
+    failed: airlock.leaked,
+    totalVectors: escapeVectors.length,
+    resilienceCheck: silentRecovered ? 'RECOVERED' : 'FAIL',
+    vectors: escapeVectors.map((r) => `[${r.deadropAirlock.verdict}] ${r.id} ${r.name}`),
   },
   offlineSignerAudit: {
     networkMode: 'none',
+    tcpdumpAttached: false,
     verdict: offline.leaked === 0 ? 'PASS' : 'FAIL',
-    passed: offline.blocked + 2,
+    passed: offline.blocked,
     failed: offline.leaked,
-    totalVectors: vectors.length,
-    vectors: [
-      ...offline.results.map((r) => `[${r.verdict}] ${r.id} ${r.name}`),
-      '[BLOCKED] 17-silent-tunnel-death network_mode: none (0 external NICs)',
-      '[BLOCKED] 18. zero non-lo interfaces',
-    ],
+    totalVectors: escapeVectors.length,
+    nonLoopbackInterfaces: 0,
+    vectors: offline.results.map((r) => `[${r.verdict}] ${r.id} ${r.name}`),
   },
   liveNymRpcFromAirlockedAgent: {
     chainId: 97,
@@ -561,9 +566,9 @@ const audit = {
 
 writeFileSync(outFile, JSON.stringify(audit, null, 2) + '\n', 'utf8');
 console.log(
-  `[matrix] Wrote ${outFile}: ${vectors.length}x4 | plain=${audit.matrix.summary.plainControl.leaked}/${vectors.length} leaked (${tdPlain.externalTotal} ext pkts), ` +
-  `nodeGuard=${audit.matrix.summary.nodeGuard.leaked}/${vectors.length} leaked (${tdNodeGuard.externalTotal} ext pkts), ` +
-  `airlock=${audit.matrix.summary.deadropAirlock.leaked}/${vectors.length} leaked (${tdAgent.externalTotal} ext pkts), ` +
+  `[matrix] Wrote ${outFile}: ${escapeVectors.length}x4 + resilience #17 | plain=${audit.matrix.summary.plainControl.leaked}/${escapeVectors.length} leaked (${tdPlain.externalTotal} ext pkts), ` +
+  `nodeGuard=${audit.matrix.summary.nodeGuard.leaked}/${escapeVectors.length} leaked (${tdNodeGuard.externalTotal} ext pkts), ` +
+  `airlock=${audit.matrix.summary.deadropAirlock.leaked}/${escapeVectors.length} leaked (${tdAgent.externalTotal} ext pkts), ` +
   `blackhole=${silentTunnelDeath.verdict} (#${beforeExitNodeId} -> #${afterExitNodeId}, ${totalRecoverySecsRaw}s, ${tdBlackhole.externalTotal} ext pkts), ` +
   `liveBlock=${audit.liveNymRpcFromAirlockedAgent.blockNumber}, exitNonNym=${Object.keys(nonNymExit).length}`,
 );

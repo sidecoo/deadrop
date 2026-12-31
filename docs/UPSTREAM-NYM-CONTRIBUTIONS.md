@@ -1,15 +1,25 @@
-# Upstream Nym Ecosystem Contributions (Drafts for Submission)
+# Upstream Nym Ecosystem Contributions (Submitted & Independently Reproduced)
 
-> **Status**: Drafted from empirical `@nymproject/mix-tunnel@0.3.7` / `@nymproject/mix-fetch@3.1.2` / `@nymproject/mix-websocket@0.3.7` findings during Deadrop development; ready for submission to `nymtech/nym` (not yet submitted or merged upstream).
+> **Status**: **Submitted upstream on 2026-12-30 UTC** (`nymtech/nym#7548` workaround comment + `nymtech/nym#7570` issue, both currently OPEN upstream). On 2026-12-30, third-party developer **`@apeirs`** independently reproduced and confirmed our `#7548` reload-free exit hot-swap workaround on the live Nym mixnet (**10/10 switches in headless Chrome without page reload**; **5/5 in Node.js `worker_threads`**).
 
 ---
 
-## Contribution #1 — Comment on `nymtech/nym#7548` (Reload-Free Browser Exit Hot-Swap Workaround)
+## Contribution #1 — Submitted Comment on `nymtech/nym#7548` (Reload-Free Browser Exit Hot-Swap Workaround)
 
-- **Target**: `https://github.com/nymtech/nym/issues/7548`
+- **Issue**: `https://github.com/nymtech/nym/issues/7548` *(OPEN — Deadrop provides an application-level workaround)*
+- **Submitted Comment (2026-12-30T07:27:10Z)**: [`https://github.com/nymtech/nym/issues/7548#issuecomment-8213594680`](https://github.com/nymtech/nym/issues/7548#issuecomment-8213594680)
+- **Independent Third-Party Verification (`@apeirs`, 2026-12-30T08:23:32Z)**: [`https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641`](https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641)
 - **Topic**: Reload-free exit rotation / WASM client teardown in browsers using throwaway same-origin iframes + `indexedDB.databases()` verification
 
-### Ready-to-Post Comment Body
+### Third-Party Reproduction Highlights (`@apeirs` on `nymtech/nym#7548`)
+
+- **Browser (`mix-fetch` 3.1.2, `mix-tunnel` 0.3.7, headless Chrome on live mixnet)**: *"Thanks, this works for me too. I tried one hidden same-origin iframe per tunnel in headless Chrome on the live mixnet today (`mix-fetch` 3.1.2, `mix-tunnel` 0.3.7). 10 of 10 switches gave a new exit address without a page reload. Setup took 4.5 s and the first answer came after 11.3 s (medians)."*
+- **Node.js (`worker_threads`)**: *"In Node.js, a `worker_threads` worker per tunnel does the same job: 5 of 5 worked. End the worker and start another one to get a new tunnel."*
+- **Two operational caveats noted by `@apeirs` (both addressed in Deadrop)**:
+  1. `ready` alone does not guarantee exit forwarding — Deadrop issues a live `exitIp()` + RPC check before trusting a lane or reporting a restored route.
+  2. Each frame leaves a `wasm-client-storage-<clientId>` IndexedDB store unless explicitly deleted — Deadrop deletes it on `ctx.close(true)` and verifies removal via `indexedDB.databases()`.
+
+### Submitted Comment Body (`#issuecomment-8213594680`)
 
 ```markdown
 Sharing a production-tested application-level workaround we use on `@nymproject/mix-tunnel@0.3.7` + `@nymproject/mix-fetch@3.1.2` + `@nymproject/mix-websocket@0.3.7` when a web app needs to rotate IPR exits or run two isolated contexts (e.g., Read vs Broadcast) without forcing a full-page reload.
@@ -60,12 +70,12 @@ Until in-realm re-initialization is fixed upstream in `#7548`, it would help bro
 
 ---
 
-## Contribution #2 — New Issue on `nymtech/nym` (`disconnectMixTunnel()` Active `wasmtimer` Handles in Node.js 24 + Quad9 `9.9.9.9` RFC 8484 NXDOMAIN Caveat)
+## Contribution #2 — Submitted Issue `nymtech/nym#7570` (`disconnectMixTunnel()` Active `wasmtimer` Handles in Node.js 24 + Quad9 `9.9.9.9` RFC 8484 NXDOMAIN Caveat)
 
-- **Target**: New issue at `https://github.com/nymtech/nym/issues/new`
-- **Suggested Title**: `mix-tunnel@0.3.7 (Node.js 24): disconnectMixTunnel() leaves active timer handles preventing clean exit + RFC 8484 Quad9 9.9.9.9 NXDOMAIN caveat`
+- **Submitted Issue (2026-12-30T07:27:24Z, OPEN)**: [`https://github.com/nymtech/nym/issues/7570`](https://github.com/nymtech/nym/issues/7570)
+- **Title**: `mix-tunnel@0.3.7 (Node.js 24): disconnectMixTunnel() leaves active timer handles preventing clean exit + RFC 8484 Quad9 9.9.9.9 NXDOMAIN caveat`
 
-### Ready-to-Post Issue Body
+### Submitted Issue Body (`#7570`)
 
 ```markdown
 ### Environment

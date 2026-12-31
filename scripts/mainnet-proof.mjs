@@ -107,6 +107,11 @@ try {
 } finally {
   orchGuard.seal();
 }
+if (nodes.length === 0) {
+  orchGuard.uninstall();
+  console.error('[mainnet-proof] Refusing fail-open startup: Nym validator directory returned 0 described nodes.');
+  process.exit(1);
+}
 
 const childScript = `
   import {
@@ -188,7 +193,7 @@ const childScript = `
         }),
       );
     } else {
-      assertExitIsolated(exit, [p.readExit]);
+      assertExitIsolated(exit, [p.readExit], { requireNodeId: true });
       const delayMs = await waitBroadcastDelay({ meanMs: 450, minMs: 150, maxMs: 1200 });
       const tBcast = Date.now();
       const txHash = await prov.request({ method: 'eth_sendRawTransaction', params: [p.rawTx] });

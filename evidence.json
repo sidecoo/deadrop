@@ -142,45 +142,45 @@
   {
     "kind": "audit",
     "ref": "docs/ROUTING-REPORT.md",
-    "what": "Complete 4-part Nym Routing Report Checklist with peer-reviewed citations (PoPETs 2026 10.56553/popets-2026-0055, Outfox WPES 2025 arXiv:2412.19937, ACM CCS 2025 TRAP arXiv:2508.21440, NDSS 2020 DoH), BSC Mainnet 56 proof, 17x4 blackhole recovery, 2048B padding stats, and 5 official limits",
-    "at": "2026-12-30T07:17:00Z"
+    "what": "Complete 4-part Nym Routing Report Checklist with peer-reviewed citations (PoPETs 2026 10.56553/popets-2026-0055, Outfox WPES 2025 arXiv:2412.19937, ACM CCS 2025 TRAP arXiv:2508.21440, NDSS 2020 DoH), BSC Mainnet 56 proof, 16x4 escape matrix + Resilience Check #17 blackhole recovery, submitted upstream #7548/@apeirs + #7570, 2048B padding stats, and 5 official limits",
+    "at": "2026-12-31T00:45:00Z"
   },
   {
     "kind": "audit",
     "ref": "docs/JUDGING-MAP.md",
-    "what": "Nym track judging map linking 30% Coverage / 25% Routing Report / 25% E2E BNB Execution / 20% BNB Stack Fit criteria to source files, 9 live txs incl. BSC Mainnet 56, 17x4 airlock, deadrop wrap, official @bnb-chain/mcp, and verify-submission.mjs",
-    "at": "2026-12-30T07:17:00Z"
+    "what": "Nym track judging map linking 30% Coverage / 25% Routing Report / 25% E2E BNB Execution / 20% BNB Stack Fit criteria to source files, 9 live txs incl. BSC Mainnet 56, 16x4 airlock + Resilience Check #17, submitted #7548/@apeirs + #7570, deadrop wrap, official @bnb-chain/mcp, and verify-submission.mjs",
+    "at": "2026-12-31T00:45:00Z"
   },
   {
     "kind": "audit",
     "ref": "docs/UPSTREAM-NYM-CONTRIBUTIONS.md",
-    "what": "Reproducible upstream nymtech/nym technical contribution drafts: #7548 throwaway /tunnel-frame reload-free exit hot-swap workaround + new Node 24 disconnectMixTunnel() wasmtimer & Quad9 9.9.9.9 NXDOMAIN issue reproduction",
-    "at": "2026-12-30T07:17:00Z"
+    "what": "Submitted upstream nymtech/nym technical contributions: #7548 throwaway /tunnel-frame reload-free exit hot-swap comment (independently reproduced 10/10 in Chrome & 5/5 in Node worker_threads by @apeirs on 2026-12-30) + submitted issue #7570 (Node 24 disconnectMixTunnel wasmtimer & Quad9 9.9.9.9 NXDOMAIN)",
+    "at": "2026-12-31T00:45:00Z"
   },
   {
     "kind": "audit",
     "ref": "docker/airlock/docker-compose.airlock.yml",
-    "what": "Optional Tier-3 OS-level container airlock (internal: true no-default-route bridge + network_mode: none offline signer + 17x4 run-escape-matrix.sh + iptables DROP :9001 blackhole recovery + tcpdump audit)",
-    "at": "2026-12-30T07:17:00Z"
+    "what": "Optional Tier-3 OS-level container airlock (internal: true no-default-route bridge + network_mode: none offline signer + 16x4 run-escape-matrix.sh + independent Resilience Check #17 iptables DROP :9001 blackhole recovery + tcpdump audit)",
+    "at": "2026-12-31T00:45:00Z"
   },
   {
     "kind": "audit",
     "chain": "docker-airlock-tcpdump",
     "ref": "evidence/airlock-escape-audit.json",
-    "what": "Live 17-vector x 4-tier OS container airlock & dual-namespace tcpdump 4.99.5 capture: Plain 16/17 leaked (77 ext pkts) -> Node Guard 8/17 leaked (37 ext pkts) -> Deadrop Airlock 0/17 leaked (111 internal + 33 blackout pkts, 0 clearnet IPv4/IPv6) -> Offline Signer 0/17; Vector 17 iptables DROP :9001 blackhole auto-rotated #2936 KR -> #2638 DE in 113s (0 clearnet pkts, recovered block #151451476); live BSC 97 block #151451201; exit capture 12,801 pkts strictly :9001 (5,502) + validator.nymtech.net:443 (437), 0 non-Nym clearnet packets",
-    "at": "2026-12-30T07:14:32Z"
+    "what": "Live 16-vector x 4-tier OS container airlock escape matrix + independent Resilience Check #17 (tcpdump 4.99.5 on Plain/NodeGuard/Airlock; Offline Signer network_mode: none with 0 non-lo NICs): Plain 15/16 leaked (77 ext pkts) -> Node Guard 7/16 leaked (37 ext pkts) -> Deadrop Airlock 0/16 leaked (111 internal + 33 blackout pkts, 0 clearnet IPv4/IPv6) -> Offline Signer 0/16; Resilience Check #17 iptables DROP :9001 N/A on non-Nym tiers & RECOVERED on Airlock (#2936 KR -> #2638 DE in 113s after lifting block, 0 clearnet pkts, block #151451476); live BSC 97 block #151451201; exit capture 12,801 pkts strictly :9001 (5,502) + validator.nymtech.net:443 (437), 0 non-Nym clearnet packets",
+    "at": "2026-12-31T00:45:00Z"
   },
   {
     "kind": "test",
     "ref": "packages/nym-transport/test/privacy-hardening.test.ts",
-    "what": "@deadrop/nym-transport unit suite (75 tests across 9 files, incl. eth_getCode/getStorageAt/getProof account partitioning, disjoint Read vs Broadcast fallback RPCs, fail-closed missing-node-id, Single-Account Multicall3, PancakeSwap V2 quote, register.ts wrap hook, and ethers v6)",
-    "at": "2026-12-30T07:05:08Z"
+    "what": "@deadrop/nym-transport unit suite (76 tests across 9 files, incl. multi-account unknown eth_call block, isApprovedForAll, known public contract read lane, eth_getCode/getStorageAt/getProof partitioning, disjoint Read vs Broadcast fallback RPCs, fail-closed missing-node-id, Single-Account Multicall3, PancakeSwap V2 quote, register.ts wrap hook, and ethers v6)",
+    "at": "2026-12-31T00:45:00Z"
   },
   {
     "kind": "test",
     "ref": "apps/cli/test/proxy.test.ts",
-    "what": "@deadrop/cli suite (13 tests across 2 files, incl. 4 P0 isolation counter-example tests: concurrent startup exit race rotation, directory/nodeId failure fail-closed, eth_getCode/getStorageAt/getProof lane partitioning, pre-dispatch txHash receipt pinning after broadcast timeout, plus opt-in --allow-mainnet-broadcast and deadrop wrap CLI parsing)",
-    "at": "2026-12-30T07:05:08Z"
+    "what": "@deadrop/cli suite (16 tests across 2 files, incl. 4 P0 isolation counter-example tests, 3-request concurrent crash & timeout orphan-free worker recovery, public-contract lane non-exhaustion, unknown multi-account eth_call block, X-Deadrop-Account exact 4-lane routing, opt-in --allow-mainnet-broadcast, and deadrop wrap CLI parsing)",
+    "at": "2026-12-31T00:45:00Z"
   },
   {
     "kind": "test",
@@ -197,7 +197,7 @@
   {
     "kind": "test",
     "ref": "apps/web/test/zero-external.test.ts",
-    "what": "Web static dist & UI suite (8 tests across 3 files verifying v6 hero 3-column split, 1-RTT Multicall3, 9 Live Txs, 9-vector guard, strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 remnants, and Cloudflare Pages <25 MiB cap)",
-    "at": "2026-12-30T07:17:00Z"
+    "what": "Web static dist & UI suite (9 tests across 3 files verifying v6 hero 3-column split, live Restore Route probe + Reset Drill, 16x4 Airlock + Resilience Check #17, 1-RTT Multicall3, 9 Live Txs, 9-vector guard, strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 remnants, and Cloudflare Pages <25 MiB cap)",
+    "at": "2026-12-31T00:45:00Z"
   }
 ]

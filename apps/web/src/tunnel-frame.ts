@@ -56,7 +56,15 @@ interface LiveAuditFrameCmd {
   excludeNodeIds?: number[];
 }
 
-type FrameCmd = ReadFrameCmd | PortfolioFrameCmd | BroadcastFrameCmd | LiveAuditFrameCmd;
+interface HealthProbeFrameCmd {
+  type: 'deadrop:health-probe';
+  requestId: string;
+  chainId: number;
+  excludeExitIps?: string[];
+  excludeNodeIds?: number[];
+}
+
+type FrameCmd = ReadFrameCmd | PortfolioFrameCmd | BroadcastFrameCmd | LiveAuditFrameCmd | HealthProbeFrameCmd;
 
 interface ChainProbeEntry {
   chainId: number;
@@ -485,6 +493,79 @@ window.addEventListener('message', async (ev: MessageEvent) => {
     return;
   }
 
+  if (msg.type === 'deadrop:health-probe') {
+    const routeLog = new MemoryRouteLog();
+    guard.open();
+    const nodes = await fetchAndPinDirectory();
+    const excludeIps = msg.excludeExitIps ?? [];
+    const excludeNodeIds = msg.excludeNodeIds ?? [];
+    const preferredIpr =
+      excludeIps.length > 0 || excludeNodeIds.length > 0
+        ? selectAlternativeIpr(nodes, { ips: excludeIps, nodeIds: excludeNodeIds })?.iprAddress
+        : undefined;
+
+    const ctx = createTunnelContext({
+      role: 'readonly',
+      preferredIpr,
+      routeLog,
+      egress: createEgressPolicy({ mode: 'dapp', role: 'readonly' }),
+      backend: createNymBackend(),
+    });
+    try {
+      const t0 = performance.now();
+      await ctx.ready();
+      guard.seal();
+      const setupMs = Math.round(performance.now() - t0);
+      const ip = await withTimeout(ctx.exitIp(), 20_000, 'exitIp');
+      const exit = attributeExitNode(ip, nodes);
+      // Fail-closed: require verified Nym validator node_id attribution before claiming live route recovery
+      assertExitIsolated(exit, [], { requireNodeId: true });
+
+      const tRpc = performance.now();
+      const prov = createNymProvider({
+        chainId: msg.chainId,
+        context: ctx,
+        perEndpointTimeoutMs: 12_000,
+        perEndpointRetries: 0,
+      });
+      const hexBlock = (await withTimeout(prov.request({ method: 'eth_blockNumber' }) as Promise<string>, 22_000, 'eth_blockNumber'));
+      const blockNumber = parseInt(hexBlock, 16);
+      if (!Number.isFinite(blockNumber) || blockNumber <= 0) {
+        throw new Error(`Invalid block number "${hexBlock}"`);
+      }
+      const rpcMs = Math.round(performance.now() - tRpc);
+      await ctx.close(true);
+      const indexedDbWiped = await verifyIdbWiped(ctx.clientId);
+      reply({
+        type: 'deadrop:frame-result',
+        requestId: msg.requestId,
+        ok: true,
+        role: 'readonly',
+        clientId: ctx.clientId,
+        privacyConfig: ctx.privacyConfig,
+        rpcOperator: new URL(defaultRpcUrlsForRole(msg.chainId, 'readonly')[0]!).hostname,
+        verifiedGatewayCount: extractVerifiedEntryGateways(nodes).length,
+        setupMs,
+        rpcMs,
+        exit,
+        blockNumber,
+        routeEntries: routeLog.entries.length,
+        indexedDbWiped,
+      });
+    } catch (err) {
+      await ctx.close(true).catch(() => {});
+      guard.seal();
+      reply({
+        type: 'deadrop:frame-result',
+        requestId: msg.requestId,
+        ok: false,
+        role: 'readonly',
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+    return;
+  }
+
   if (msg.type === 'deadrop:broadcast-raw-tx') {
     const routeLog = new MemoryRouteLog();
     guard.open();
@@ -509,7 +590,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
       const setupMs = Math.round(performance.now() - t0);
       const ip = await ctx.exitIp();
       const exit = attributeExitNode(ip, nodes);
-      assertExitIsolated(exit, [msg.readExit]);
+      assertExitIsolated(exit, [msg.readExit], { requireNodeId: true });
 
       const delayMs = await waitBroadcastDelay({ meanMs: 400, minMs: 120, maxMs: 900 });
       const prov = createNymProvider({ chainId: msg.chainId, context: ctx, perEndpointTimeoutMs: 15_000, perEndpointRetries: 0 });

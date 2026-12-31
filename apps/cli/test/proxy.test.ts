@@ -716,4 +716,367 @@ describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
       await proxy204.close();
     }
   });
+
+  // =========================================================================
+  // P1 Concurrency, Orphan-Free Worker Recovery, Public-Contract Lane & Strict Unknown Call Tests
+  // =========================================================================
+
+  it('[P1-6 Crash Recovery] 3 concurrent requests hitting a crashed worker share 1 replacement worker, succeed 3/3, and leave 0 orphan workers', async () => {
+    const sampleNodes: NymDescribedNodeRaw[] = [
+      {
+        node_id: 3001,
+        description: {
+          host_information: { ip_address: ['45.20.10.1'], hostname: 'exit-1.nym.test' },
+          declared_role: { exit_ipr: true, entry: true },
+          auxiliary_details: { location: 'DE' },
+          ip_packet_router: { address: 'ipr-1@k1' },
+        },
+      },
+      {
+        node_id: 3002,
+        description: {
+          host_information: { ip_address: ['91.226.50.2'], hostname: 'exit-2.nym.test' },
+          declared_role: { exit_ipr: true, entry: true },
+          auxiliary_details: { location: 'NL' },
+          ip_packet_router: { address: 'ipr-2@k2' },
+        },
+      },
+    ];
+    const exit1: ExitIdentity = { ip: '45.20.10.1', subnet24: '45.20.10.0/24', nodeId: 3001, location: 'DE', matchedDirectory: true };
+    const exit2: ExitIdentity = { ip: '91.226.50.2', subnet24: '91.226.50.0/24', nodeId: 3002, location: 'NL', matchedDirectory: true };
+
+    const spawned: Array<{ id: number; killed: boolean; exited: boolean }> = [];
+
+    const router = new SubprocessNymProxyRouter({
+      chainId: 97,
+      padBytes: 2048,
+      keepaliveMs: 0,
+      loadDirectory: async () => sampleNodes,
+      spawnWorker: (init: WorkerSpawnInit): SpawnedWorkerProcess => {
+        const myId = spawned.length + 1;
+        const chosenExit = myId === 1 ? exit1 : exit2;
+        const stdout = new PassThrough();
+        const rec = { id: myId, killed: false, exited: false };
+        spawned.push(rec);
+        const exitListeners: Array<(c: number | null) => void> = [];
+        let receivedRpcs = 0;
+
+        const emitExit = (code: number | null) => {
+          if (rec.exited) return;
+          rec.exited = true;
+          stdout.end();
+          for (const fn of exitListeners) fn(code);
+        };
+
+        setTimeout(() => {
+          if (rec.killed || rec.exited) return;
+          stdout.write(
+            JSON.stringify({
+              type: 'ready',
+              role: init.role,
+              chainId: init.chainId,
+              exit: chosenExit,
+              dohOperator: 'Quad9',
+              rpcOperator: 'rpc.test',
+            }) + '\n',
+          );
+        }, myId === 1 ? 5 : 25);
+
+        return {
+          stdout,
+          stdin: {
+            write(chunk: string) {
+              const msg = JSON.parse(chunk.trim()) as { id?: string; type: string; method?: string };
+              if (msg.type === 'rpc') {
+                receivedRpcs += 1;
+                if (myId === 1) {
+                  // Once all 3 concurrent requests have landed on worker #1, crash worker #1 abruptly!
+                  if (receivedRpcs === 3) {
+                    setTimeout(() => emitExit(137), 10);
+                  }
+                } else {
+                  setTimeout(() => {
+                    if (rec.killed || rec.exited) return;
+                    stdout.write(
+                      JSON.stringify({ type: 'rpc_result', id: msg.id, ok: true, result: `0xok_${msg.method}` }) + '\n',
+                    );
+                  }, 5);
+                }
+              }
+            },
+          },
+          kill() {
+            rec.killed = true;
+            emitExit(0);
+          },
+          on(_ev, fn) {
+            exitListeners.push(fn);
+          },
+        };
+      },
+    });
+
+    try {
+      const [a, b, c] = await Promise.all([
+        router.dispatch({
+          role: 'read',
+          laneId: 'read:acct-a',
+          pinnedAccount: ALICE,
+          chainId: 97,
+          method: 'eth_getBalance',
+          params: [ALICE, 'latest'],
+          paddedBody: '{}',
+          padBytes: 0,
+        }),
+        router.dispatch({
+          role: 'read',
+          laneId: 'read:acct-a',
+          pinnedAccount: ALICE,
+          chainId: 97,
+          method: 'eth_getTransactionCount',
+          params: [ALICE, 'pending'],
+          paddedBody: '{}',
+          padBytes: 0,
+        }),
+        router.dispatch({
+          role: 'read',
+          laneId: 'read:acct-a',
+          pinnedAccount: ALICE,
+          chainId: 97,
+          method: 'eth_gasPrice',
+          params: [],
+          paddedBody: '{}',
+          padBytes: 0,
+        }),
+      ]);
+
+      expect([a, b, c]).toEqual(['0xok_eth_getBalance', '0xok_eth_getTransactionCount', '0xok_eth_gasPrice']);
+      // Strictly 2 spawns total: initial worker #1 + ONE deduplicated replacement worker #2 (zero duplicate/orphan spawns!)
+      expect(spawned).toHaveLength(2);
+      expect(spawned[0]?.exited).toBe(true);
+      expect(router.listLanes()).toHaveLength(1);
+      expect(router.listLanes()[0]?.exit?.nodeId).toBe(3002);
+    } finally {
+      await router.close();
+    }
+    // After close(), every single spawned worker has been terminated (0 orphans)
+    expect(spawned.every((w) => w.killed || w.exited)).toBe(true);
+  });
+
+  it('[P1-6 Timeout Recovery] 3 concurrent requests hitting dispatch timeout recycle worker once, retry recycled siblings, and succeed 3/3 with 0 orphans', async () => {
+    const sampleNodes: NymDescribedNodeRaw[] = [
+      {
+        node_id: 4001,
+        description: {
+          host_information: { ip_address: ['45.30.10.1'], hostname: 'exit-t1.nym.test' },
+          declared_role: { exit_ipr: true, entry: true },
+          auxiliary_details: { location: 'SE' },
+          ip_packet_router: { address: 'ipr-t1@k1' },
+        },
+      },
+      {
+        node_id: 4002,
+        description: {
+          host_information: { ip_address: ['91.226.60.2'], hostname: 'exit-t2.nym.test' },
+          declared_role: { exit_ipr: true, entry: true },
+          auxiliary_details: { location: 'CH' },
+          ip_packet_router: { address: 'ipr-t2@k2' },
+        },
+      },
+    ];
+    const exit1: ExitIdentity = { ip: '45.30.10.1', subnet24: '45.30.10.0/24', nodeId: 4001, location: 'SE', matchedDirectory: true };
+    const exit2: ExitIdentity = { ip: '91.226.60.2', subnet24: '91.226.60.0/24', nodeId: 4002, location: 'CH', matchedDirectory: true };
+
+    const spawned: Array<{ id: number; killed: boolean }> = [];
+
+    const router = new SubprocessNymProxyRouter({
+      chainId: 97,
+      padBytes: 2048,
+      keepaliveMs: 0,
+      dispatchTimeoutMs: 40, // short deterministic timeout for unit test
+      loadDirectory: async () => sampleNodes,
+      spawnWorker: (init: WorkerSpawnInit): SpawnedWorkerProcess => {
+        const myId = spawned.length + 1;
+        const chosenExit = myId === 1 ? exit1 : exit2;
+        const stdout = new PassThrough();
+        const rec = { id: myId, killed: false };
+        spawned.push(rec);
+        const exitListeners: Array<(c: number | null) => void> = [];
+
+        setTimeout(() => {
+          if (rec.killed) return;
+          stdout.write(
+            JSON.stringify({
+              type: 'ready',
+              role: init.role,
+              chainId: init.chainId,
+              exit: chosenExit,
+              dohOperator: 'Quad9',
+              rpcOperator: 'rpc.test',
+            }) + '\n',
+          );
+        }, myId === 1 ? 5 : 20);
+
+        return {
+          stdout,
+          stdin: {
+            write(chunk: string) {
+              const msg = JSON.parse(chunk.trim()) as { id?: string; type: string; method?: string };
+              if (msg.type === 'rpc' && myId >= 2) {
+                // Worker #1 never answers (triggers dispatchTimeoutMs -> #recycleWorker -> sibling requests get "recycled" error)
+                // Worker #2 responds promptly to all 3 retried requests
+                setTimeout(() => {
+                  if (rec.killed) return;
+                  stdout.write(
+                    JSON.stringify({ type: 'rpc_result', id: msg.id, ok: true, result: `0xrecovered_${msg.method}` }) + '\n',
+                  );
+                }, 5);
+              }
+            },
+          },
+          kill() {
+            rec.killed = true;
+            stdout.end();
+            for (const fn of exitListeners) fn(0);
+          },
+          on(_ev, fn) {
+            exitListeners.push(fn);
+          },
+        };
+      },
+    });
+
+    try {
+      const results = await Promise.all([
+        router.dispatch({
+          role: 'read',
+          laneId: 'read:acct-a',
+          pinnedAccount: ALICE,
+          chainId: 97,
+          method: 'eth_getBalance',
+          params: [ALICE, 'latest'],
+          paddedBody: '{}',
+          padBytes: 0,
+        }),
+        router.dispatch({
+          role: 'read',
+          laneId: 'read:acct-a',
+          pinnedAccount: ALICE,
+          chainId: 97,
+          method: 'eth_getTransactionCount',
+          params: [ALICE, 'pending'],
+          paddedBody: '{}',
+          padBytes: 0,
+        }),
+        router.dispatch({
+          role: 'read',
+          laneId: 'read:acct-a',
+          pinnedAccount: ALICE,
+          chainId: 97,
+          method: 'eth_gasPrice',
+          params: [],
+          paddedBody: '{}',
+          padBytes: 0,
+        }),
+      ]);
+
+      expect(results).toEqual([
+        '0xrecovered_eth_getBalance',
+        '0xrecovered_eth_getTransactionCount',
+        '0xrecovered_eth_gasPrice',
+      ]);
+      expect(spawned).toHaveLength(2);
+      expect(spawned[0]?.killed).toBe(true);
+      expect(router.listLanes()).toHaveLength(1);
+      expect(router.listLanes()[0]?.exit?.nodeId).toBe(4002);
+    } finally {
+      await router.close();
+    }
+    expect(spawned.every((w) => w.killed)).toBe(true);
+  });
+
+  it('[P1-7 & P1-8 & P1-5] routes known public contract eth_getCode without exhausting account lanes, blocks unknown multi-account eth_call, and keeps dual-account gasPrice inside exact 4 lanes', async () => {
+    const { router, calls } = createMockRouter();
+    const proxy = await startDeadropProxy({
+      host: '127.0.0.1',
+      port: 0,
+      chainId: CHAIN_BSC,
+      strict: true,
+      allowMainnetBroadcast: true,
+      maxReadLanes: 4, // default cap
+      kAnon: 0,
+      padBytes: 2048,
+      router,
+    });
+    const USDT_BSC = '0x55d398326f99059fF775485246999027B3197955';
+    const RECIPIENT_1 = '0x3333333333333333333333333333333333333333';
+    const RECIPIENT_2 = '0x4444444444444444444444444444444444444444';
+
+    try {
+      // 1. P1-7: Account A + Account B + USDT contract + 2 recipients = 5 targets, all allowed under maxReadLanes=4
+      const rA = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 60, method: 'eth_getBalance', params: [ALICE, 'latest'] })).json();
+      const rB = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 61, method: 'eth_getBalance', params: [BOB, 'latest'] })).json();
+      const rUsdt = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 62, method: 'eth_getCode', params: [USDT_BSC, 'latest'] })).json();
+      const rRec1 = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 63, method: 'eth_getCode', params: [RECIPIENT_1, 'latest'] })).json();
+      const rRec2 = await (await postRpc(proxy.url, { jsonrpc: '2.0', id: 64, method: 'eth_getCode', params: [RECIPIENT_2, 'latest'] })).json();
+      expect(rA.error).toBeUndefined();
+      expect(rB.error).toBeUndefined();
+      expect(rUsdt.error).toBeUndefined();
+      expect(rRec1.error).toBeUndefined();
+      expect(rRec2.error).toBeUndefined();
+
+      expect(calls[2]?.laneId).toBe('read:public-contracts');
+      // A, B, RECIPIENT_1, RECIPIENT_2 each occupy distinct per-account lanes (never mixed!)
+      const userLaneIds = new Set([calls[0]?.laneId, calls[1]?.laneId, calls[3]?.laneId, calls[4]?.laneId]);
+      expect(userLaneIds.size).toBe(4);
+      expect(userLaneIds.has('read:public-contracts')).toBe(false);
+      expect(userLaneIds.has('read:global')).toBe(false);
+
+      // 2. P1-5: X-Deadrop-Account keeps eth_gasPrice on ALICE's and BOB's own Read lanes (never spawns read:global)
+      const gA = await (
+        await postRpc(proxy.url, { jsonrpc: '2.0', id: 65, method: 'eth_gasPrice', params: [] }, { 'x-deadrop-account': ALICE })
+      ).json();
+      const gB = await (
+        await postRpc(proxy.url, { jsonrpc: '2.0', id: 66, method: 'eth_gasPrice', params: [] }, { 'x-deadrop-account': BOB })
+      ).json();
+      expect(gA.error).toBeUndefined();
+      expect(gB.error).toBeUndefined();
+      expect(calls[5]?.laneId).toBe(calls[0]?.laneId);
+      expect(calls[6]?.laneId).toBe(calls[1]?.laneId);
+      expect(calls.some((c) => c.laneId === 'read:global')).toBe(false);
+
+      // Conflicting X-Deadrop-Account header is rejected in --strict mode
+      const conflictRes = await (
+        await postRpc(
+          proxy.url,
+          { jsonrpc: '2.0', id: 67, method: 'eth_getBalance', params: [BOB, 'latest'] },
+          { 'x-deadrop-account': ALICE },
+        )
+      ).json();
+      expect(conflictRes.error?.code).toBe(-32010);
+
+      // 3. P1-8: Unknown multi-account eth_call `balances([ALICE, BOB], [USDT])` is refused in --strict mode
+      const batchAbi = parseAbi(['function balances(address[] users, address[] tokens) view returns (uint256[])']);
+      const multiData = encodeFunctionData({
+        abi: batchAbi,
+        functionName: 'balances',
+        args: [
+          [ALICE as `0x${string}`, BOB as `0x${string}`],
+          [USDT_BSC as `0x${string}`],
+        ],
+      });
+      const blockedMulti = await (
+        await postRpc(proxy.url, {
+          jsonrpc: '2.0',
+          id: 68,
+          method: 'eth_call',
+          params: [{ to: '0x7777777777777777777777777777777777777777', data: multiData }, 'latest'],
+        })
+      ).json();
+      expect(blockedMulti.error?.code).toBe(-32010);
+      expect(blockedMulti.error?.data?.code).toBe('cross_account_batch');
+    } finally {
+      await proxy.close();
+    }
+  });
 });

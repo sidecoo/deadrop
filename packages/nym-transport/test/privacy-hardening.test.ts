@@ -330,4 +330,48 @@ describe('N1 Privacy Hardening: 2048B Padding, Epoch-Pinned Decoy Rings, and Str
       ),
     ).toThrow(/missing-node-id/);
   });
+
+  it('blocks multi-account unknown eth_call (e.g. balances(address[],address[])), partitions isApprovedForAll, and marks known public contracts', () => {
+    const USDT_BSC = '0x55d398326f99059fF775485246999027B3197955';
+    const OPERATOR = '0x9999999999999999999999999999999999999999';
+
+    // Known public contract eth_getCode is tagged isPublicContractRead and does not consume an EOA account slot
+    const usdtCode = inspectRpcAccountLinkage('eth_getCode', [USDT_BSC, 'latest']);
+    expect(usdtCode.isPublicContractRead).toBe(true);
+    expect(usdtCode.accounts).toEqual([]);
+
+    // Arbitrary EOA / recipient eth_getCode still stays account-scoped
+    const aliceCode = inspectRpcAccountLinkage('eth_getCode', [ALICE, 'latest']);
+    expect(aliceCode.isPublicContractRead).toBe(false);
+    expect(aliceCode.accounts).toEqual([ALICE]);
+
+    // isApprovedForAll(ALICE, OPERATOR) routes to ALICE's lane (not read:global and not cross-account)
+    const approvalAbi = parseAbi(['function isApprovedForAll(address owner, address operator) view returns (bool)']);
+    const approvalData = encodeFunctionData({
+      abi: approvalAbi,
+      functionName: 'isApprovedForAll',
+      args: [ALICE as `0x${string}`, OPERATOR as `0x${string}`],
+    });
+    const approvalInfo = inspectRpcAccountLinkage('eth_call', [{ to: OPERATOR, data: approvalData }, 'latest']);
+    expect(approvalInfo.accounts).toEqual([ALICE]);
+
+    // Unknown multi-account balance-checker call `balances([ALICE, BOB], [USDT])` (0xf0002ea9) -> BLOCKED in --strict!
+    const batchCheckerAbi = parseAbi(['function balances(address[] users, address[] tokens) view returns (uint256[])']);
+    const batchData = encodeFunctionData({
+      abi: batchCheckerAbi,
+      functionName: 'balances',
+      args: [
+        [ALICE as `0x${string}`, BOB as `0x${string}`],
+        [USDT_BSC as `0x${string}`],
+      ],
+    });
+    expect(batchData.slice(0, 10)).toBe('0xf0002ea9');
+    const batchVerdict = evaluateStrictLinkagePolicy([
+      { method: 'eth_call', params: [{ to: '0x7777777777777777777777777777777777777777', data: batchData }, 'latest'] },
+    ]);
+    expect(batchVerdict.allowed).toBe(false);
+    expect(batchVerdict.code).toBe('cross_account_batch');
+    expect(batchVerdict.accounts).toContain(ALICE);
+    expect(batchVerdict.accounts).toContain(BOB);
+  });
 });

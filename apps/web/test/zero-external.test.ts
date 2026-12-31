@@ -29,6 +29,7 @@ const FORBIDDEN_REMNANTS: ReadonlyArray<{ name: string; regex: RegExp }> = [
   { name: 'Legacy Privacy Pools UI/selectors', regex: /PrivacyPoolsPanel|0xbow|PoolVault|Keystore|nullif|\/labels\//i },
   { name: 'Local filesystem path', regex: /file:\/\/\/|(?:^|[^a-zA-Z0-9+.-])[CD]:[\\/]|C:[\\/]Users|D:[\\/]AI|CryptoH/i },
   { name: 'AI co-author attribution', regex: /Co-Authored-By:/i },
+  { name: 'Fake Restore Route verification strings', regex: /ISOLATION RE-VERIFIED|RECOVERED \(Fresh Exit\)|CONNECTED \(Isolated \/tunnel-frame\)/ },
 ];
 
 function walkFiles(dir: string): string[] {

@@ -205,8 +205,12 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
       const bcastRes = await runIframeBroadcastRawTx(97, signed, chosenRead.exit);
       setIframeBcastRes(bcastRes);
       if (bcastRes.ok) {
+        const statusSummary =
+          bcastRes.status === 'confirmed'
+            ? `confirmed (block #${bcastRes.blockNumber ?? '?'})`
+            : 'broadcast submitted (receipt pending — verify on explorer)';
         setIframeNotice(
-          `One-click Chain-97 dual-context send confirmed! Read exit #${chosenRead.exit.nodeId} (${chosenRead.exit.location ?? '?'}) ≠ Broadcast exit #${bcastRes.exit?.nodeId} (${bcastRes.exit?.location ?? '?'}) · tx ${bcastRes.txHash}`,
+          `One-click Chain-97 dual-context send ${statusSummary}! Read exit #${chosenRead.exit.nodeId} (${chosenRead.exit.location ?? '?'}) ≠ Broadcast exit #${bcastRes.exit?.nodeId} (${bcastRes.exit?.location ?? '?'}) · tx ${bcastRes.txHash}`,
         );
       } else {
         setIframeNotice(`Iframe B broadcast error: ${bcastRes.error}`);
@@ -294,8 +298,8 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
   const explorerTxBase = txChainId === 5611 ? 'https://opbnb-testnet.bscscan.com/tx/' : 'https://testnet.bscscan.com/tx/';
   const matrixSummary = (AIRLOCK_AUDIT as { matrix?: { totalVectors: number; summary: { deadropAirlock: { leaked: number } } } }).matrix;
   const airlockBadgeText = matrixSummary
-    ? `${matrixSummary.summary.deadropAirlock.leaked}/${matrixSummary.totalVectors} Leaks`
-    : '0 Leaks';
+    ? `${matrixSummary.summary.deadropAirlock.leaked}/${matrixSummary.totalVectors} Escape Leaks`
+    : '0/16 Escape Leaks';
 
   const statusCalloutClass = !auditResult
     ? 'callout callout--deposit'
@@ -792,7 +796,7 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
         </section>
       )}
 
-      {/* 5. Interactive 17-Vector x 4-Mode Escape & Blackhole Recovery Matrix */}
+      {/* 5. Interactive 16-Vector x 4-Mode Escape Matrix + Independent Resilience Check #17 */}
       <EscapeMatrixPanel />
 
       {/* 6. Technical Proof Overview Strip (Including BSC Mainnet 56 Live Proof) */}
