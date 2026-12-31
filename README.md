@@ -25,7 +25,7 @@
 
 | Step | Time | Action | What It Proves |
 |---|---:|---|---|
-| **1. Independent Cryptographic Verifier** | 5 s | `node scripts/verify-submission.mjs` *(zero `npm install`, Node >= 22)* | SHA-256 digests (`evidence/checksums.json`, 1-byte tamper → FAIL), cross-file metric consistency, zero-redirect `/tunnel-frame` HTTP 200 + strict `wss://*:9001` CSP, **9 live 100%-Nym txs** (incl. BSC Mainnet 56 `0x28c366…db90`), 3× Sourcify `exact_match`, **16×4 Airlock Escape Matrix + independent Resilience Check #17 (`iptables DROP :9001`)**, `deadrop wrap` & official `@bnb-chain/mcp` over Nym |
+| **1. Independent Cryptographic Verifier** | 5 s | `node scripts/verify-submission.mjs` *(zero `npm install`, Node >= 22)* | SHA-256 digests (`evidence/checksums.json`, 1-byte tamper → FAIL), cross-file metric consistency, zero-redirect `/tunnel-frame` HTTP 200 + strict `wss://*:9001` CSP, **13 live 100%-Nym txs** (**5 Mainnet**: opBNB 204 `0xc87749…85ff6`, BSC 56 ERC-8004 `#426304` `0xdff11b…b5557`, 4-lane Dual-Account BSC 56 USDT `0x5316c3…e75fb` + `0x18f070…2c1b4` across US/UA/FI/NL, & BSC 56 `0x28c366…db90` + 8 Testnet), 3× Sourcify `exact_match`, **16×4 Airlock Escape Matrix + independent Resilience Check #17 (`iptables DROP :9001`)**, `deadrop wrap` & official `@bnb-chain/mcp` over Nym |
 | **2. Live Browser Console** | 20 s | Open [`https://deadrop.sidecoo.com`](https://deadrop.sidecoo.com) | Run **Account A vs B Live Split** (2 parallel `/tunnel-frame` iframes), **Test Connection Failure (Fail-Closed)** + live `/tunnel-frame` **Restore Route** probe + parent-window `PerformanceResourceTiming` ledger, **1-RTT Single-Account `Multicall3` BSC/opBNB Portfolio & PancakeSwap V2 Quote**, or **One-Click Judge Testnet Send** |
 | **3. Zero-Code-Change Agent Wrapper** | 15 s | `node apps/cli/src/main.ts wrap --chain 97 -- node examples/unmodified-viem-agent.mjs` | Wraps any unmodified `viem`/`ethers` script or official `@bnb-chain/mcp` over dual-context Nym exits while blocking direct clearnet `fetch('https://example.com')` fail-closed |
 | **4. Routing Report & Upstream Nym** | 10 s | Read [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md) & [`docs/UPSTREAM-NYM-CONTRIBUTIONS.md`](docs/UPSTREAM-NYM-CONTRIBUTIONS.md) | 4-part Nym checklist, PoPETs 2026 / Outfox / TRAP / DoH foundations, 20-run benchmark, and **submitted** `nymtech/nym` contributions ([`#7548` comment](https://github.com/nymtech/nym/issues/7548#issuecomment-8213594680) independently reproduced **10/10** by `@apeirs` in [reply](https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641) + [`#7570`](https://github.com/nymtech/nym/issues/7570)) |
@@ -68,12 +68,15 @@
 
 ---
 
-## Verified 100%-Nym On-Chain Proof (9 Live Txs · 3× Sourcify `exact_match` · 0 Clearnet RPCs)
+## Verified 100%-Nym On-Chain Proof (13 Live Txs · 5 Mainnet Across BSC 56 & opBNB 204 · 3× Sourcify `exact_match` · 0 Clearnet RPCs)
 
 Every transaction ran with `installNodeGuard()` installed and sealed on both orchestrator (`orchestratorGuardViolations: 0`) and child processes (`PASS` bypass verdict on 100% of runs). *Honest scope*: Deadrop protects network-layer metadata (IP, DNS, timing, RPC/account clustering); on-chain sender/recipient addresses remain public on BNB Chain per Nym track rules.
 
 | Chain | Contract / Proof | Sourcify / Explorer | 100%-Nym Live Txs (Zero Clearnet RPCs) |
 |---|---|---|---|
+| **opBNB Mainnet (204)** | **5-Dimension Dual-Context Self-Transfer** (`0 BNB`, `21,000` gas, `0.000000021 BNB` L2 fee) | [opBNBScan](https://opbnbscan.com/tx/0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6) · [`evidence/mainnet-v6-multichain-and-8004.json`](evidence/mainnet-v6-multichain-and-8004.json) | Tx **`0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6`** (block `#222,366,622`, `status=0x1`) · Read `DE #2233` (`202.61.201.0/24`, Quad9, `opbnb-mainnet-rpc.bnbchain.org`) ≠ Broadcast `JP #2193` (`179.48.250.0/24`, AdGuard, `opbnb-rpc.publicnode.com`) · `11 of 11` `2048B` padded · `extraGlobalLaneSpawned: false` |
+| **BSC Mainnet (56)** | **Official ERC-8004 AgentIdentity `#426304`**<br>Registry `0x8004A169FB4a3325136EB29fA0ceB6D2e539a432` | [BscScan Mainnet](https://bscscan.com/tx/0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557) · [`evidence/mainnet-v6-multichain-and-8004.json`](evidence/mainnet-v6-multichain-and-8004.json) | Tx **`0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557`** (block `#142,534,169`, `661,510` gas, `0.0000330755 BNB`) · Minted **`agentId #426304`** · Read `CA #1500` (`209.200.246.0/24`, Quad9, PublicNode) ≠ Broadcast `DE #2679` (`89.58.14.0/24`, AdGuard, BNB Official) · `8 of 8` `2048B` padded |
+| **BSC Mainnet (56)** | **4-Lane Dual-Account BEP-20 USDT (`A→A` + `B→B`)**<br>4 pairwise-distinct exits in 4 countries (`US` / `UA` / `FI` / `NL`) | [Tx A](https://bscscan.com/tx/0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb) · [Tx B](https://bscscan.com/tx/0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4) · [`evidence/wallet-mainnet-session.json`](evidence/wallet-mainnet-session.json) | **Acct A (`0xD422…700b`)**: **`0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb`** (`#142,534,666`, Read `US #2989` ≠ Bcast `UA #3484`)<br>**Acct B (`0x9EbC…80Fd`)**: **`0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4`** (`#142,534,794`, Read `FI #2927` ≠ Bcast `NL #3116`) · `exactFourLanesVerified: true` · `14 of 14` `2048B` padded |
 | **BSC Mainnet (56)** | **5-Dimension Dual-Context Self-Transfer Proof** (`0 BNB`, `21,000` gas, `0.0000021 BNB` fee) | [BscScan Mainnet](https://bscscan.com/tx/0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90) · [`evidence/mainnet-proof.json`](evidence/mainnet-proof.json) | Tx **`0x28c366…db90`** (block `#141,472,498`, `status=0x1`) · Read `AU #2578` (Quad9 + PublicNode) ≠ Broadcast `NL #3278` (AdGuard + BNB Official) · `2048B` pad + `898 ms` jitter · `0` bypasses |
 | **BSC Testnet (97 · Hooke)** | **`DeadropPQAttestor.sol`** (BEP-736 `0x71` ML-DSA-65, 9k gas precompile)<br>`0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De` | [`exact_match` (#63232025)](https://repo.sourcify.dev/contracts/full_match/97/0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De/) | Deploy `0x68e7e5...70b6326` (exit `#3347 CH`, `963,186` gas)<br>**ML-DSA-65 `attestPostQuantum` `0xdf0588...b847d916`** (exit `#2680 AT`, `554,820` gas, Read preflight `#2734 DE`) |
 | **BSC Testnet (97)** | **`DeadropEnvelope.sol`**<br>`0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21` | [`exact_match` (#62634280)](https://repo.sourcify.dev/contracts/full_match/97/0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21/) | Deploy `0x3365a2...dec2538` · Attest `0xdbc179...c71a0` · Dispatch `0xce0d62...4401e` |
@@ -105,10 +108,10 @@ node apps/cli/src/main.ts proxy --port 8545 --chain 97 --strict --pad-bytes 2048
 # Opt-in BSC Mainnet (56) or opBNB Mainnet (204) signed rawTx relay (zero keys held by proxy; both stay read-only by default):
 node apps/cli/src/main.ts proxy --port 8545 --chain 56 --strict --pad-bytes 2048 --allow-mainnet-broadcast
 
-# Dual-account BSC Mainnet USDT independent self-transfer workflow (A->A & B->B across exact 4 exits; dry-run by default):
+# Dual-account BSC Mainnet USDT independent self-transfer workflow (proven live in evidence/wallet-mainnet-session.json; safe dry-run by default):
 node scripts/dual-account-mainnet-usdt.mjs
 
-# Dual-mainnet opBNB (204) self-transfer + BSC (56) ERC-8004 IdentityRegistry workflow (live RPC --dry-run by default; WAL + keccak256 pre-pinning):
+# Dual-mainnet opBNB (204) self-transfer + BSC (56) ERC-8004 IdentityRegistry workflow (proven live in evidence/mainnet-v6-multichain-and-8004.json; safe dry-run by default):
 node scripts/mainnet-v6-multichain-and-8004.mjs --dry-run
 ```
 - **Why Custom RPC Alone Is Not Enough (Browser Wallet Telemetry Side-Channel Audit)**: Pointing MetaMask `13.61.x` to a local proxy protects JSON-RPC calls, yet extensions still emit clearnet background traffic (`api.cx.metamask.io`, Infura default endpoints, token/price/portfolio sync, MetaMetrics). Deadrop solves this at **two layers** — ① Web zero-install `/tunnel-frame` + strict `wss://*:9001` CSP blocks every third-party telemetry domain; ② Desktop/Agent `deadrop airlock` Linux Network Namespace (`16×4` `tcpdump` `0` clearnet packets) and `deadrop wrap` enforce fail-closed containment, paired with an explicit MetaMask `13.61.x` toggle-off checklist in [`THREAT-MODEL.md`](THREAT-MODEL.md#2-browser-wallet-telemetry-side-channel-audit-why-custom-rpc-alone-is-insufficient) and [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md).
@@ -139,13 +142,13 @@ Reproducible via `bash docker/airlock/run-escape-matrix.sh` with `tcpdump 4.99.5
 Run from repository root (install `packages/nym-transport` first):
 
 ```bash
-# 0. Zero-dependency end-to-end submission verifier (SHA-256 + consistency + live CSP + 9 txs + 3x Sourcify)
+# 0. Zero-dependency end-to-end submission verifier (SHA-256 + consistency + live CSP + 13 txs incl. opBNB 204 & BSC 56 ERC-8004 + 3x Sourcify)
 node scripts/verify-submission.mjs
 
 # 1. @deadrop/nym-transport (76 tests across 9 files, incl. unknown multi-account eth_call block, public-contract lane, register.ts wrap hook & disjoint fallback RPCs)
 (cd packages/nym-transport && npm install && npm run typecheck && npm test)
 
-# 2. @deadrop/cli (16 tests across 2 files, incl. 4 P0 isolation counter-example tests, 3-request concurrent crash/timeout orphan-free recovery & exact 4-lane routing)
+# 2. @deadrop/cli (17 tests across 2 files, incl. 4 P0 isolation counter-example tests, hyper/gateway transport error exit rotation, 3-request concurrent crash/timeout orphan-free recovery & exact 4-lane routing)
 (cd apps/cli && npm install && npm run typecheck && npm test)
 
 # 3. @deadrop/mcp (5 tests, incl. requireNodeId fail-closed verification)

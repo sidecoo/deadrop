@@ -13,3 +13,4 @@ anvil-state*.json
 .state/
 .work/
 .wrangler/
+.wal-*.json

@@ -1,7 +1,7 @@
 {
   "version": 4,
   "project": "deadrop",
-  "notes": "Network-layer selective visibility matrix for Deadrop per-account & dual-context Nym mixnet transport across BSC Mainnet (56), BSC Testnet (97), opBNB Mainnet (204 RO), and opBNB Testnet (5611). Separate wallet accounts get distinct Nym exits (/24 + verified node_id); Read and Broadcast contexts additionally use distinct non-Cloudflare DoH operators (9.9.9.10 vs 94.140.14.140) and disjoint BNB RPC operators (both primary and fallbacks). Inner HTTPS/TLS encrypts JSON-RPC payloads from Nym exit nodes.",
+  "notes": "Network-layer selective visibility matrix for Deadrop per-account & dual-context Nym mixnet transport across BSC Mainnet (56), opBNB Mainnet (204), BSC Testnet (97), and opBNB Testnet (5611). Separate wallet accounts get distinct Nym exits (/24 + verified node_id); Read and Broadcast contexts additionally use distinct non-Cloudflare DoH operators (9.9.9.10 vs 94.140.14.140) and disjoint BNB RPC operators (both primary and fallbacks). Inner HTTPS/TLS encrypts JSON-RPC payloads from Nym exit nodes.",
   "actors": [
     "public",
     "rpc_read",
@@ -60,9 +60,9 @@
       "how": "Carried over @nymproject/mix-websocket (MixWebSocket) with TLS inside the Read tunnel; direct clearnet wss://:443 WebSockets are blocked by CSP (wss://*:9001) and the 9-vector browser guard (incl. SharedWorker & Trojan :9001 pinning)."
     },
     {
-      "fact": "On-chain DeadropEnvelope & DeadropPQAttestor commitments (9 live txs incl. BSC Mainnet 56)",
+      "fact": "On-chain DeadropEnvelope, DeadropPQAttestor & Mainnet proofs (13 live txs across BSC 56, opBNB 204, BSC 97 & opBNB 5611)",
       "visible_to": ["public"],
-      "how": "Public commitment anchors on BSC Testnet (97 · Hooke BEP-736 0x71) and opBNB Testnet (5611), plus live BSC Mainnet (56) dual-context self-transfer proof (0x28c366...db90). Contracts store only salted keccak256 commitments and reportHash — never plaintext client IPs or plaintext exit node_ids."
+      "how": "Public commitment anchors on BSC Testnet (97 · Hooke BEP-736 0x71) and opBNB Testnet (5611), plus 5 live Mainnet 100%-Nym txs: opBNB Mainnet (204) dual-context self-transfer (0xc87749...85ff6), BSC Mainnet (56) official ERC-8004 AgentIdentity #426304 registration (0xdff11b...b5557), 4-lane Dual-Account BSC Mainnet USDT (0x5316c3...e75fb & 0x18f070...2c1b4 across US/UA/FI/NL exits), and BSC Mainnet (56) self-transfer (0x28c366...db90). Contracts store only salted keccak256 commitments and reportHash — never plaintext client IPs or plaintext exit node_ids."
     },
     {
       "fact": "Private signing keys",

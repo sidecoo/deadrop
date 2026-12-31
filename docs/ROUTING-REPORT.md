@@ -2,7 +2,7 @@
 
 **Project**: Deadrop (`@deadrop/nym-transport`, `@deadrop/cli`, `@deadrop/mcp`, `@deadrop/web`, `DeadropEnvelope.sol`, `DeadropPQAttestor.sol`, `docker/airlock`)  
 **Target Track**: Nym — Network Privacy for Wallets, Apps and Agents ($10,000)  
-**Measurement Dates**: 2026-12-19, 2026-12-23, 2026-12-25 & 2026-12-30 (UTC) · **Runtime**: Node.js `v24.22.1`  
+**Measurement Dates**: 2026-12-19, 2026-12-23, 2026-12-25, 2026-12-30 & 2026-12-31 (UTC) · **Runtime**: Node.js `v24.22.1`  
 **Installed Nym SDK Versions** *(auto-read from `node_modules/@nymproject/*/package.json`)*: `@nymproject/mix-fetch@3.1.2`, `@nymproject/mix-tunnel@0.3.7`, `@nymproject/mix-websocket@0.3.7`
 
 ---
@@ -69,6 +69,28 @@ Measured live by `packages/nym-transport/scripts/routing-report.ts` (direct clea
 - **Nym Mixnet Echo (Workflow Run)**: `185.246.188.216` (`185.246.188.0/24`, `nym-node #3127`)
 - **Verified**: `directDiffersFromMixnetExit = true`
 
+### 100%-Nym Live opBNB Mainnet (204) & BSC Mainnet (56) ERC-8004 `#426304` Proof (`evidence/mainnet-v6-multichain-and-8004.json`)
+
+Executed on 2026-12-31 UTC via `deadrop proxy --strict --pad-bytes 2048 --allow-mainnet-broadcast` with `requireNodeId: true`, `exactTwoLanesVerified: true`, and `extraGlobalLaneSpawned: false` on both chains:
+
+| Context & Role | Observed Exit IP | `/24` Subnet | Nym Validator Attribution | DoH Operator | RPC Operator | Padding & Scope |
+|---|---|---|---|---|---|---|
+| **opBNB Mainnet (204) Read Lane** (`read:acct-1-15657ba8`, 6 reqs) | `202.61.201.53` | `202.61.201.0/24` | `nym-node #2233` (**DE**) | **Quad9 Unfiltered (`9.9.9.10`)** | `opbnb-mainnet-rpc.bnbchain.org` | `11 of 11` `2048B` padded |
+| **opBNB Mainnet (204) Broadcast Lane** (tx [`0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6`](https://opbnbscan.com/tx/0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6), block `#222,366,622`, `21,000` gas, `0.000000021 BNB`) | `179.48.250.68` | `179.48.250.0/24` | `nym-node #2193` (`nym-jap.turquoiselab.io`, **JP**) | **AdGuard Unfiltered (`94.140.14.140`)** | `opbnb-rpc.publicnode.com` | `status=0x1` · `extraGlobalLaneSpawned=false` |
+| **BSC Mainnet (56) ERC-8004 Read Lane** (`read:acct-1-15657ba8`, 6 reqs) | `209.200.246.179` | `209.200.246.0/24` | `nym-node #1500` (`exit-gatewayfsf.testnet25.capetown`, **CA**) | **Quad9 Unfiltered (`9.9.9.10`)** | `bsc-rpc.publicnode.com` | `8 of 8` `2048B` padded |
+| **BSC Mainnet (56) ERC-8004 Broadcast Lane** (official `0x8004A169…a432`, minted **`agentId #426304`**, tx [`0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557`](https://bscscan.com/tx/0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557), block `#142,534,169`, `661,510` gas, `0.0000330755 BNB`) | `89.58.14.29` | `89.58.14.0/24` | `nym-node #2679` (`de1.oceanus-nym-vpn-exit.ch`, **DE**) | **AdGuard Unfiltered (`94.140.14.140`)** | `bsc-dataseed.bnbchain.org` | `status=0x1` · `extraGlobalLaneSpawned=false` |
+
+### 100%-Nym 4-Lane Dual-Account BSC Mainnet (56) USDT Proof (`evidence/wallet-mainnet-session.json`)
+
+Executed on 2026-12-31 UTC across **4 pairwise-distinct Nym exits in 4 countries (`US` / `UA` / `FI` / `NL`)** with `exactFourLanesVerified: true`, `distinctExitsVerified: true`, `extraGlobalLaneSpawned: false`, and `14 of 14` `2048B` padded payloads (`0.01 USDT` independent self-transfers `A→A` and `B→B`, zero direct on-chain `A↔B` transfer):
+
+| Account & Lane | Observed Exit IP | `/24` Subnet | Nym Validator Attribution | DoH / RPC Operator | Confirmed Mainnet Tx |
+|---|---|---|---|---|---|
+| **Account A (`0xD422…700b`) · Read** | `152.53.82.11` | `152.53.82.0/24` | `nym-node #2989` (`gw-us-04.nym.aethergate.org`, **US**) | Quad9 `9.9.9.10` / `bsc-rpc.publicnode.com` | 6 read reqs (incl. `eth_gasPrice` via `X-Deadrop-Account`) |
+| **Account A (`0xD422…700b`) · Broadcast** | `185.254.197.159` | `185.254.197.0/24` | `nym-node #3484` (`nym-exit.ua18.bhsysmx.st`, **UA**) | AdGuard `94.140.14.140` / `bsc-dataseed.bnbchain.org` | [`0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb`](https://bscscan.com/tx/0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb) (block `#142,534,666`, `26,891` gas) |
+| **Account B (`0x9EbC…80Fd`) · Read** | `185.100.86.109` | `185.100.86.0/24` | `nym-node #2927` (`exit-node.finland-4.nym.cat`, **FI**) | Quad9 `9.9.9.10` / `bsc-rpc.publicnode.com` | 4 read reqs (incl. `eth_gasPrice` via `X-Deadrop-Account`) |
+| **Account B (`0x9EbC…80Fd`) · Broadcast** | `185.246.188.205` | `185.246.188.0/24` | `nym-node #3116` (`nym-exit.nl-5.silentriver.foo`, **NL**) | AdGuard `94.140.14.140` / `bsc-dataseed.bnbchain.org` | [`0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4`](https://bscscan.com/tx/0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4) (block `#142,534,794`, `26,891` gas) |
+
 ### 100%-Nym Live BSC Mainnet (Chain 56) Five-Dimension Dual-Context Proof (`evidence/mainnet-proof.json`)
 
 Executed on 2026-12-25 UTC on **BNB Smart Chain Mainnet (Chain 56)** with `orchestratorGuardViolations: 0`, `zeroDirectBypassVerified: true`, `2048B` padding, Cover Traffic ON, Poisson ON, and `898 ms` bounded broadcast delay:
@@ -96,10 +118,13 @@ Executed on 2026-12-23 UTC on **BSC Testnet (97 · Hooke hard fork)** with `orch
 | **PQ Broadcast #1 — Deploy `DeadropPQAttestor`** (`0x6Eea3a2a...46De`, Sourcify `#63232025`, `963,186` gas) | `217.118.194.67` | `217.118.194.0/24` | `nym-node #3347` (`ch2.oceanus-nym-vpn-exit.ch`, CH) | AdGuard `94.140.14.140` / `data-seed-prebsc-1-s1.bnbchain.org` | **PASS** (0 bypass) |
 | **PQ Broadcast #2 — `attestPostQuantum` (ML-DSA-65)** (tx `0xdf0588...b847d916`, block `150177754`, `554,820` gas, 3 logs) | `152.53.95.239` | `152.53.95.0/24` | `nym-node #2680` (`at1.oceanus-nym-vpn-exit.ch`, AT) | AdGuard `94.140.14.140` / `data-seed-prebsc-1-s1.bnbchain.org` | **PASS** (0 bypass) |
 
-### Verified On-Chain Execution Summary (9 Live 100%-Nym Transactions, 3× Sourcify `exact_match`)
+### Verified On-Chain Execution Summary (13 Live 100%-Nym Transactions, 5 Mainnet Across BSC 56 & opBNB 204, 3× Sourcify `exact_match`)
 
 | Chain | Contract / Proof | Tx Hash(es) & Block | Verification |
 |---|---|---|---|
+| **opBNB Mainnet (204)** | **Dual-Context Self-Transfer** (`0 BNB`, `21,000` gas, `0.000000021 BNB`, `DE #2233` ≠ `JP #2193`) | [`0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6`](https://opbnbscan.com/tx/0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6) (block `222366622`, `2026-12-31T09:17:36Z`) | Confirmed `status=0x1`, `evidence/mainnet-v6-multichain-and-8004.json` |
+| **BSC Mainnet (56)** | **Official ERC-8004 AgentIdentity `#426304`** (`0x8004A169…a432`, `661,510` gas, `CA #1500` ≠ `DE #2679`) | [`0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557`](https://bscscan.com/tx/0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557) (block `142534169`, `2026-12-31T09:17:36Z`) | Confirmed `status=0x1`, `agentId #426304`, `evidence/mainnet-v6-multichain-and-8004.json` |
+| **BSC Mainnet (56)** | **4-Lane Dual-Account BEP-20 USDT** (`A→A` + `B→B`, `US #2989` / `UA #3484` / `FI #2927` / `NL #3116`) | Acct A [`0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb`](https://bscscan.com/tx/0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb) (`142534666`) · Acct B [`0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4`](https://bscscan.com/tx/0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4) (`142534794`, `2026-12-31T09:22:17Z`) | Confirmed `status=0x1`, `exactFourLanesVerified=true`, `evidence/wallet-mainnet-session.json` |
 | **BSC Mainnet (56)** | **Dual-Context Self-Transfer Proof** (`0 BNB`, `21,000` gas, `0.0000021 BNB`) | [`0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90`](https://bscscan.com/tx/0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90) (block `141472498`, `2026-12-25T20:28:19Z`) | Confirmed `status=0x1`, `evidence/mainnet-proof.json` |
 | **BSC Testnet (97 · Hooke)** | **`DeadropPQAttestor`** [`0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De`](https://repo.sourcify.dev/contracts/full_match/97/0x6Eea3a2a9922c2FeA4E4eb3743Cd1Baf826346De/) | Deploy `0x68e7e558...70b6326` (`150177614`) · `attestPostQuantum` `0xdf0588a3...b847d916` (`150177754`, `554,820` gas; `9,000` gas `0x71` precompile) | Sourcify `exact_match` (#63232025) |
 | **BSC Testnet (97)** | **`DeadropEnvelope`** [`0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21`](https://repo.sourcify.dev/contracts/full_match/97/0x2Fb0fEB00C8B9cC8B65fb794fDb464dF4A764B21/) | Deploy `0x3365a228...dec2538` (`149403869`) · Attest `0xdbc179ff...c71a0` (`149404418`) · Dispatch `0xce0d62c3...4401e` (`149404439`) | Sourcify `exact_match` (#62634280) |
@@ -184,6 +209,9 @@ Direct HTTP/2 RFC 8484 testing against `bsc-testnet-rpc.publicnode.com` showed `
 | **4. Live Block Stream** (`MixWebSocket newHeads`, BSC 97) | connect `587 ms` · 1st head `1,221 ms` | connect `3,278 ms` · 1st head `4,218 ms` | Live `eth_subscribe("newHeads")` over Nym WSS |
 | **5. BSC Mainnet (56) Read-Only Block Query** (+ opBNB 204 RO) | `272 / 578 / 581 ms` | `573 / 914 / 8,614 ms` | Live block `#140277017` verified over Nym (`~1.6×` steady-state) |
 | **6. BSC Mainnet (56) 5-Dim Dual-Context Self-Transfer** (`0x28c366…db90`) | `~289 ms` baseline | Read `15,732 ms` (AU `#2578`) · Broadcast `7,277 ms` + Receipt `1,436 ms` (NL `#3278`) | Block `#141,472,498`, `0.0000021 BNB`, `898 ms` Poisson delay, `2048B` pad, 0 bypasses |
+| **7. opBNB Mainnet (204) Dual-Context Self-Transfer** (`0xc87749…85ff6`) | `~45 ms` baseline | Read `DE #2233` (6 reqs) · Broadcast `JP #2193` (4 reqs) via `deadrop proxy` | Block `#222,366,622`, `21,000` gas, `0.000000021 BNB`, `11 of 11` `2048B` padded, `exactTwoLanesVerified=true` |
+| **8. BSC Mainnet (56) Official ERC-8004 Register `#426304`** (`0xdff11b…b5557`) | `~289 ms` baseline | Read `CA #1500` (6 reqs) · Broadcast `DE #2679` (2 reqs) via `deadrop proxy` | Block `#142,534,169`, `661,510` gas, `0.0000330755 BNB`, `8 of 8` `2048B` padded, `0x8004A169…a432` |
+| **9. 4-Lane Dual-Account BSC Mainnet (56) USDT** (`0x5316c3…e75fb` & `0x18f070…2c1b4`) | `~289 ms` baseline | 4 pairwise-distinct exits: `US #2989` / `UA #3484` / `FI #2927` / `NL #3116` | Blocks `#142,534,666` & `#142,534,794`, `exactFourLanesVerified=true`, `14 of 14` `2048B` padded, `extraGlobalLaneSpawned=false` |
 
 ### Part 4B — 2048B Wire-Size Padding Normalization Statistics (`padJsonRpcBody`)
 

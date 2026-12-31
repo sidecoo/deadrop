@@ -1,16 +1,18 @@
 {
-  "generatedAt": "2026-12-31T02:44:00.036Z",
+  "generatedAt": "2026-12-31T09:32:43.168Z",
   "algorithm": "sha256",
   "files": {
-    "evidence.json": "7382bb5d0192277ce3f40e42d0e51fcc03a56116e6d0c7fb2d87fc23ed716adb",
-    "visibility.json": "d05f39b9e42f87a10521309cfc9b2b2cd2e7c8f5a99d99be7bd02bc1f03058b9",
+    "evidence.json": "3534b7cb4cbe7b3060603bac8d1cb2670f692e0d914d93c6a6bb4947a886bdc6",
+    "visibility.json": "ed5a58d10925594e224f17bde402172d60693d45e416026adb54e7bcc7152934",
     "evidence/mainnet-proof.json": "02a90f0ae15d6629bb74f5db9bfdfd847bbb6ea31e29873c83f065281ac77e0a",
+    "evidence/mainnet-v6-multichain-and-8004.json": "44aa76c09b6bf2ae9b1a8a1c91037faa2358f1fb53dc6a4c32a2ac92ee5218d5",
+    "evidence/wallet-mainnet-session.json": "2abd3fbb1e514a18bb9b06589f5866ba8828c3bdc8548644d7e6d34b212d7381",
     "evidence/live-pq-attest-bsc97.json": "fda501c04a47b41735bd0507f3f834e825418c291380e000e1e53b8cc36f2537",
     "evidence/airlock-escape-audit.json": "c9bbaf979aa1450f648ae38cf03d6772f29672af1543087918a7bebef5f64f7f",
     "evidence/deadrop-wrap-viem.json": "4ca0b22424b1941c652f83a41f209665d65c8f44a3070b3e6c89cb9493bca219",
     "evidence/official-bnb-mcp-over-nym.json": "9756b967cfd2a33cc7797eced00633b9b7c633b4db4aa3f39bec9fcabc85f3f7",
-    "docs/ROUTING-REPORT.md": "6924ca901521cbea0ed8fbceaeacff85f8376f76f63bfead64c18cd0d5b92eb3",
-    "docs/JUDGING-MAP.md": "928a5ca20cb772147dd5adda525042e7c5bd870d69dc163c2b6d766351817c86",
+    "docs/ROUTING-REPORT.md": "2fbce3c7546092a4f6dd6f7aa422ee036d4c0b15557780752a5bc2624d32333c",
+    "docs/JUDGING-MAP.md": "3bc94c23ee1a577d712c79eef1f3d778f76404123b95eff0e62e86ba694f514f",
     "docs/UPSTREAM-NYM-CONTRIBUTIONS.md": "3eb5452eac9d758ca7bd5085ac22ced989de6ec323fee7e7baa8613f86031de9",
     "THREAT-MODEL.md": "c15c18783c6d354fc173afc49d6ef429f76f7309de4363f17ae734f63a08c95d"
   }

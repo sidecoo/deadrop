@@ -154,7 +154,7 @@ const FAILED_EXIT_TTL_MS = 15 * 60_000;
 const MAX_TX_LANE_MAP = 256;
 const MAX_ISOLATION_RETRIES = 3;
 
-function isTransportOrTimeoutFailure(err: unknown): boolean {
+export function isTransportOrTimeoutFailure(err: unknown): boolean {
   const e = err as { code?: number; message?: string };
   if (typeof e?.code === 'number' && e.code !== -32603) return false;
   const msg = String(e?.message ?? err).toLowerCase();
@@ -166,6 +166,11 @@ function isTransportOrTimeoutFailure(err: unknown): boolean {
     msg.includes('recycled') ||
     msg.includes('all rpc endpoints failed') ||
     msg.includes('tunnel') ||
+    msg.includes('hyper error') ||
+    msg.includes('connection error') ||
+    msg.includes('connection closed') ||
+    msg.includes('gateway client error') ||
+    msg.includes('gateway selection error') ||
     msg.includes('socket') ||
     msg.includes('econn') ||
     msg.includes('epipe') ||

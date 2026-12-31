@@ -98,8 +98,10 @@ export function App() {
             Standard wallets — and even a single Nym tunnel — send every address through one IP, letting RPCs cluster your accounts. Deadrop gives each wallet its own isolated Nym exit (<code>/24</code> &amp; <code>node_id</code>) and splits balance reads from transaction broadcasts across separate Nym exits, separate DNS resolvers, and disjoint BNB Chain RPC providers — in your browser, local wallet proxy, <code>deadrop wrap</code>, or zero-internet container.
           </p>
           <div className="btn-row">
-            <span className="badge badge--mainnet">{DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs (incl. BSC Mainnet 56)</span>
-            <span className="badge badge--deposit">0 Direct RPCs</span>
+            <span className="badge badge--mainnet">
+              {DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs (BSC 56 + opBNB 204 Mainnet)
+            </span>
+            <span className="badge badge--deposit">ERC-8004 #426304 · 4-Lane USDT (US/UA/FI/NL)</span>
             <span className="badge badge--spend">1-RTT Single-Account Multicall3</span>
             <span className="badge badge--neutral">16×4 Airlock + Blackhole Recovery</span>
           </div>

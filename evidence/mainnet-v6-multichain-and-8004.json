@@ -1,0 +1,141 @@
+{
+  "generatedAt": "2026-12-31T09:17:36.668Z",
+  "status": "completed",
+  "protocol": "deadrop-v6-multichain-and-erc8004",
+  "padBytes": 2048,
+  "requireNodeId": true,
+  "legs": {
+    "opbnbMainnet204": {
+      "leg": "opbnb-mainnet-204-self-transfer",
+      "chainId": 204,
+      "network": "opBNB Mainnet",
+      "from": "0x15657ba8D60B4Ee0FF2d04920bA7B7eCE3c3D445",
+      "to": "0x15657ba8D60B4Ee0FF2d04920bA7B7eCE3c3D445",
+      "valueWei": "0",
+      "nonce": 0,
+      "blockNumberAtRead": 222365953,
+      "gasPriceWei": "1000000",
+      "txHash": "0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6",
+      "explorerUrl": "https://opbnbscan.com/tx/0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6",
+      "bscscanUrl": "https://opbnb.bscscan.com/tx/0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6",
+      "blockNumber": 222366622,
+      "gasUsed": "21000",
+      "status": "0x1",
+      "broadcastWarning": null,
+      "isolation": {
+        "chainId": 204,
+        "exactTwoLanesVerified": true,
+        "extraGlobalLaneSpawned": false,
+        "readLane": {
+          "laneId": "read:acct-1-15657ba8",
+          "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+          "rpcOperator": "opbnb-mainnet-rpc.bnbchain.org",
+          "exit": {
+            "ip": "202.61.201.53",
+            "subnet24": "202.61.201.0/24",
+            "nodeId": 2233,
+            "location": "DE",
+            "ed25519": "BzN6LTfLUrgToXkE4eqsh3aZgZPDmoWLpCJYYCraYSRT",
+            "iprAddress": "GQLSDmFZp8oqwc4ME2jf4UT7gAMwrUirNfAaP3HCC3vH.44paXB7fQdiUdnAhLEKyyD4noXnEBVACEUaNpFuih152@BzN6LTfLUrgToXkE4eqsh3aZgZPDmoWLpCJYYCraYSRT",
+            "matchedDirectory": true
+          },
+          "requestsServed": 6
+        },
+        "broadcastLane": {
+          "laneId": "broadcast:acct-1-15657ba8",
+          "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+          "rpcOperator": "opbnb-rpc.publicnode.com",
+          "exit": {
+            "ip": "179.48.250.68",
+            "subnet24": "179.48.250.0/24",
+            "nodeId": 2193,
+            "hostname": "nym-jap.turquoiselab.io",
+            "ed25519": "5wF5wN7T2UuSsiUcQyL77NwdnXwAXxFttpZ1dR1nu4kR",
+            "iprAddress": "D2RRh92yohpGccKXMcartcUv84cMDPppyy35vcAD1gPK.GgUrhVxfhMgPNEeVScN9TzPHm91ZTq9etrT44rbiwEsz@5wF5wN7T2UuSsiUcQyL77NwdnXwAXxFttpZ1dR1nu4kR",
+            "matchedDirectory": true
+          },
+          "requestsServed": 4
+        },
+        "stats": {
+          "totalRequests": 11,
+          "readRequests": 6,
+          "broadcastRequests": 5,
+          "blockedRequests": 0,
+          "decoyQueriesEmitted": 0,
+          "paddedPayloads": 11
+        }
+      },
+      "l2FeeWei": "21000000000",
+      "l2FeeBnb": "0.000000021"
+    },
+    "bscMainnet56Erc8004": {
+      "leg": "bsc-mainnet-56-erc8004-register",
+      "chainId": 56,
+      "network": "BNB Smart Chain Mainnet",
+      "registryAddress": "0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
+      "registryExplorerUrl": "https://bscscan.com/address/0x8004A169FB4a3325136EB29fA0ceB6D2e539a432",
+      "from": "0x15657ba8D60B4Ee0FF2d04920bA7B7eCE3c3D445",
+      "nonce": 0,
+      "blockNumberAtRead": 142534098,
+      "simulatedAgentId": "426303",
+      "agentId": "426304",
+      "agentURI": "data:application/json;base64,eyJ0eXBlIjoiaHR0cHM6Ly9laXBzLmV0aGVyZXVtLm9yZy9FSVBTL2VpcC04MDA0I3JlZ2lzdHJhdGlvbi12MSIsIm5hbWUiOiJEZWFkcm9wIiwiZGVzY3JpcHRpb24iOiJQZXItYWNjb3VudCBhbmQgZHVhbC1jb250ZXh0IE55bSBtaXhuZXQgcHJpdmFjeSBmb3IgQk5CIENoYWluIGFuZCBvcEJOQiB3YWxsZXRzLCBhcHBzLCBhbmQgYWdlbnRzICg1LWRpbSBSZWFkIT1Ccm9hZGNhc3QgaXNvbGF0aW9uLCAyMDQ4QiBwYWQsIFBvaXNzb24gYW50aS1UUkFQLCBDU1AgL3R1bm5lbC1mcmFtZSwgZGVhZHJvcCB3cmFwLCAxNng0IGFpcmxvY2spLiIsImV4dGVybmFsX3VybCI6Imh0dHBzOi8vZGVhZHJvcC5zaWRlY29vLmNvbSIsInNlcnZpY2VzIjpbeyJuYW1lIjoid2ViIiwiZW5kcG9pbnQiOiJodHRwczovL2RlYWRyb3Auc2lkZWNvby5jb20ifSx7Im5hbWUiOiJtY3AiLCJlbmRwb2ludCI6Imh0dHBzOi8vZ2l0aHViLmNvbS9zaWRlY29vL2RlYWRyb3AifV0sIng0MDJTdXBwb3J0IjpmYWxzZSwiYWN0aXZlIjp0cnVlfQ==",
+      "calldataSelector": "0xf2c298be",
+      "gasLimit": "809215",
+      "gasPriceWei": "50000000",
+      "txHash": "0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557",
+      "explorerUrl": "https://bscscan.com/tx/0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557",
+      "blockNumber": 142534169,
+      "gasUsed": "661510",
+      "status": "0x1",
+      "broadcastWarning": null,
+      "isolation": {
+        "chainId": 56,
+        "exactTwoLanesVerified": true,
+        "extraGlobalLaneSpawned": false,
+        "readLane": {
+          "laneId": "read:acct-1-15657ba8",
+          "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+          "rpcOperator": "bsc-rpc.publicnode.com",
+          "exit": {
+            "ip": "209.200.246.179",
+            "subnet24": "209.200.246.0/24",
+            "nodeId": 1500,
+            "hostname": "exit-gatewayfsf.testnet25.capetown",
+            "location": "CA",
+            "ed25519": "GdHP4EBxedpozYhu8CbiTKR3jTS89yqTcd6TYrPSSb7o",
+            "iprAddress": "DfCQoL7sLZEqeJJjhTe9vLt7bYryrJMe4411y9DYpZ6L.7CZpci2uam5ETnt5ZimbucqjjisP4PscCBrnaS4P1WXq@GdHP4EBxedpozYhu8CbiTKR3jTS89yqTcd6TYrPSSb7o",
+            "matchedDirectory": true
+          },
+          "requestsServed": 6
+        },
+        "broadcastLane": {
+          "laneId": "broadcast:acct-1-15657ba8",
+          "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+          "rpcOperator": "bsc-dataseed.bnbchain.org",
+          "exit": {
+            "ip": "89.58.14.29",
+            "subnet24": "89.58.14.0/24",
+            "nodeId": 2679,
+            "hostname": "de1.oceanus-nym-vpn-exit.ch",
+            "location": "DE",
+            "ed25519": "DoezvC92kAVDhFpBbsRj52rErhikj2vtPi1Lup2EhbZ4",
+            "iprAddress": "4nTpYeqWSfmbYi4CLwQZJMF2FSfkRES9fveNwiwyxj3R.B47dBwBRC2tSjbjr296BjTUP9Xht7dKxetugubwUKaT1@DoezvC92kAVDhFpBbsRj52rErhikj2vtPi1Lup2EhbZ4",
+            "matchedDirectory": true
+          },
+          "requestsServed": 2
+        },
+        "stats": {
+          "totalRequests": 8,
+          "readRequests": 6,
+          "broadcastRequests": 2,
+          "blockedRequests": 0,
+          "decoyQueriesEmitted": 0,
+          "paddedPayloads": 8
+        }
+      },
+      "totalFeeWei": "33075500000000",
+      "totalFeeBnb": "0.0000330755"
+    }
+  }
+}

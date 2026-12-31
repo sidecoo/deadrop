@@ -22,7 +22,7 @@ interface HeaderBarProps {
 
 const NAV_ITEMS: ReadonlyArray<{ id: PrimarySection; label: string }> = [
   { id: 'live-audit', label: 'Live Privacy Console' },
-  { id: 'dual-context', label: 'Dual-Context & 9 On-Chain Txs' },
+  { id: 'dual-context', label: 'Dual-Context & 13 On-Chain Txs' },
   { id: 'routing-report', label: '4-Part Routing Report' },
   { id: 'visibility-sdk', label: 'Threat Model, SDK & Evidence' },
 ];
@@ -110,7 +110,7 @@ export function HeaderBar({ section, onSectionChange, activeContext }: HeaderBar
           </div>
 
           <div className="btn-row" aria-label="Transport Invariants">
-            <span className="badge badge--mainnet">BSC Mainnet Live (56)</span>
+            <span className="badge badge--mainnet">BSC 56 + opBNB 204 Live</span>
             <span className="badge badge--deposit">Cover Traffic ON</span>
             <span className="badge badge--deposit">Poisson ON</span>
             <span className="badge badge--spend">forceTls: true</span>

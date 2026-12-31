@@ -583,20 +583,34 @@ async function runLeg1OpbnbMainnet(signer) {
     state.legs.opbnbMainnet204 = record;
     persistWalAndOutput('leg1-wal-persisted');
 
-    try {
-      const returnedHash = await proxyRpc(proxy.url, 'eth_sendRawTransaction', [rawTx], signer.address);
-      if (typeof returnedHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(returnedHash)) {
-        record.txHash = returnedHash;
-        record.explorerUrl = `https://opbnbscan.com/tx/${returnedHash}`;
-        record.bscscanUrl = `https://opbnb.bscscan.com/tx/${returnedHash}`;
+    const broadcastResilient = async () => {
+      let lastErr = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const returnedHash = await proxyRpc(proxy.url, 'eth_sendRawTransaction', [rawTx], signer.address);
+          if (typeof returnedHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(returnedHash)) {
+            record.txHash = returnedHash;
+            record.explorerUrl = `https://opbnbscan.com/tx/${returnedHash}`;
+            record.bscscanUrl = `https://opbnb.bscscan.com/tx/${returnedHash}`;
+          }
+          record.broadcastWarning = null;
+          record.status = 'broadcasted-polling-receipt';
+          persistWalAndOutput('leg1-broadcasted');
+          return;
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          lastErr = msg;
+          record.broadcastWarning = `attempt ${attempt}: ${msg}`;
+          record.status = 'broadcast-warning-polling-receipt';
+          persistWalAndOutput(`leg1-broadcast-warning-${attempt}`);
+          if (/already known|nonce too low/i.test(msg)) return;
+          const quick = await pollReceiptResilient(proxy.url, record.txHash, signer.address, 2);
+          if (quick.receipt && quick.receipt.status === '0x1') return;
+        }
       }
-      record.status = 'broadcasted-polling-receipt';
-      persistWalAndOutput('leg1-broadcasted');
-    } catch (e) {
-      record.broadcastWarning = e instanceof Error ? e.message : String(e);
-      record.status = 'broadcast-warning-polling-receipt';
-      persistWalAndOutput('leg1-broadcast-warning');
-    }
+      if (lastErr) record.broadcastWarning = lastErr;
+    };
+    await broadcastResilient();
 
     const { receipt, lastPollError } = await pollReceiptResilient(proxy.url, record.txHash, signer.address, 35);
     record.isolation = verifyTwoLaneIsolation(proxy, signer.address, CHAIN_OPBNB_MAINNET);
@@ -748,19 +762,33 @@ async function runLeg2BscErc8004(signer) {
     state.legs.bscMainnet56Erc8004 = record;
     persistWalAndOutput('leg2-wal-persisted');
 
-    try {
-      const returnedHash = await proxyRpc(proxy.url, 'eth_sendRawTransaction', [rawTx], signer.address);
-      if (typeof returnedHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(returnedHash)) {
-        record.txHash = returnedHash;
-        record.explorerUrl = `https://bscscan.com/tx/${returnedHash}`;
+    const broadcastResilient = async () => {
+      let lastErr = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const returnedHash = await proxyRpc(proxy.url, 'eth_sendRawTransaction', [rawTx], signer.address);
+          if (typeof returnedHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(returnedHash)) {
+            record.txHash = returnedHash;
+            record.explorerUrl = `https://bscscan.com/tx/${returnedHash}`;
+          }
+          record.broadcastWarning = null;
+          record.status = 'broadcasted-polling-receipt';
+          persistWalAndOutput('leg2-broadcasted');
+          return;
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          lastErr = msg;
+          record.broadcastWarning = `attempt ${attempt}: ${msg}`;
+          record.status = 'broadcast-warning-polling-receipt';
+          persistWalAndOutput(`leg2-broadcast-warning-${attempt}`);
+          if (/already known|nonce too low/i.test(msg)) return;
+          const quick = await pollReceiptResilient(proxy.url, record.txHash, signer.address, 2);
+          if (quick.receipt && quick.receipt.status === '0x1') return;
+        }
       }
-      record.status = 'broadcasted-polling-receipt';
-      persistWalAndOutput('leg2-broadcasted');
-    } catch (e) {
-      record.broadcastWarning = e instanceof Error ? e.message : String(e);
-      record.status = 'broadcast-warning-polling-receipt';
-      persistWalAndOutput('leg2-broadcast-warning');
-    }
+      if (lastErr) record.broadcastWarning = lastErr;
+    };
+    await broadcastResilient();
 
     const { receipt, lastPollError } = await pollReceiptResilient(proxy.url, record.txHash, signer.address, 40);
     record.isolation = verifyTwoLaneIsolation(proxy, signer.address, CHAIN_BSC_MAINNET);

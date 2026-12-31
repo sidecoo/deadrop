@@ -2,6 +2,8 @@ import visibilityData from '../../../../visibility.json';
 import evidenceData from '../../../../evidence.json';
 import airlockAuditData from '../../../../evidence/airlock-escape-audit.json';
 import mainnetProofData from '../../../../evidence/mainnet-proof.json';
+import mainnetMultichain8004Data from '../../../../evidence/mainnet-v6-multichain-and-8004.json';
+import walletMainnetSessionData from '../../../../evidence/wallet-mainnet-session.json';
 import type { ExitIdentity } from '../lib/nym-bridge.ts';
 
 export interface VisibilityFact {
@@ -30,6 +32,8 @@ export const VISIBILITY = visibilityData as VisibilityMatrix;
 export const EVIDENCE = evidenceData as EvidenceEntry[];
 export const AIRLOCK_AUDIT = airlockAuditData;
 export const MAINNET_PROOF = mainnetProofData;
+export const MAINNET_MULTICHAIN_8004 = mainnetMultichain8004Data;
+export const WALLET_MAINNET_SESSION = walletMainnetSessionData;
 
 export const SOURCE_IP_PROOF = {
   redactedClientIp: '203.0.113.7',
@@ -201,6 +205,24 @@ export const LIVE_WORKFLOWS = [
     nymSummary: 'Read 15,732 ms (AU #2578) · Broadcast 7,277 ms + Receipt 1,436 ms (NL #3278)',
     notes: 'Live Chain 56 block #141,472,498 · 0.0000021 BNB fee · 898 ms Poisson delay · 2048B pad · 0 clearnet bypasses',
   },
+  {
+    workflow: '7. opBNB Mainnet (204) Dual-Context Self-Transfer (0xc87749…85ff6)',
+    directSummary: '~45 ms RPC baseline',
+    nymSummary: 'Read DE #2233 (6 reqs) · Broadcast JP #2193 (4 reqs) via deadrop proxy',
+    notes: 'Live Chain 204 block #222,366,622 · 21,000 gas · 0.000000021 BNB · 11 of 11 2048B padded · extraGlobalLaneSpawned=false',
+  },
+  {
+    workflow: '8. BSC Mainnet (56) Official ERC-8004 AgentIdentity #426304 (0xdff11b…b5557)',
+    directSummary: '~289 ms RPC baseline',
+    nymSummary: 'Read CA #1500 (6 reqs) · Broadcast DE #2679 (2 reqs) via deadrop proxy',
+    notes: 'Live Chain 56 block #142,534,169 · 661,510 gas · 0.0000330755 BNB · 8 of 8 2048B padded · 0x8004A169…a432',
+  },
+  {
+    workflow: '9. 4-Lane Dual-Account BSC Mainnet (56) USDT (0x5316c3…e75fb & 0x18f070…2c1b4)',
+    directSummary: '~289 ms RPC baseline',
+    nymSummary: '4 pairwise-distinct exits: US #2989 / UA #3484 / FI #2927 / NL #3116',
+    notes: 'Live Chain 56 blocks #142,534,666 & #142,534,794 · exactFourLanesVerified=true · 14 of 14 2048B padded · 0 A↔B link',
+  },
 ] as const;
 
 export const BENCHMARK_SUMMARY = {
@@ -313,17 +335,19 @@ export const DEPLOYMENT_PROOF: {
   }>;
 } = {
   deployer: '0x1996DF38B51d2976e6D10Eb0cB92b6C6a6426C45',
-  chains: [56, 97, 5611],
-  totalOnChainTxs: 9,
+  chains: [56, 204, 97, 5611],
+  totalOnChainTxs: 13,
   readDoh: 'Quad9 Unfiltered (9.9.9.10)',
   broadcastDoh: 'AdGuard Unfiltered (94.140.14.140)',
   readRpcOperators: {
     '56': 'bsc-rpc.publicnode.com',
+    '204': 'opbnb-mainnet-rpc.bnbchain.org',
     '97': 'bsc-testnet-rpc.publicnode.com',
     '5611': 'opbnb-testnet-rpc.bnbchain.org',
   },
   broadcastRpcOperators: {
     '56': 'bsc-dataseed.bnbchain.org',
+    '204': 'opbnb-rpc.publicnode.com',
     '97': 'data-seed-prebsc-1-s1.bnbchain.org',
     '5611': 'opbnb-testnet-rpc.publicnode.com',
   },
@@ -357,6 +381,51 @@ export const DEPLOYMENT_PROOF: {
     matchedDirectory: true,
   },
   rows: [
+    {
+      chainId: 204,
+      chainLabel: 'opBNB Mainnet (204)',
+      action: 'dual-context self-transfer (DE #2233 -> JP #2193)',
+      rpcOperator: 'opbnb-rpc.publicnode.com',
+      txHash: '0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6',
+      blockNumber: 222366622,
+      gasUsed: '21,000',
+      status: 'Confirmed · 2 Exact Lanes (0.000000021 BNB)',
+      explorerUrl: 'https://opbnbscan.com/tx/0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6',
+    },
+    {
+      chainId: 56,
+      chainLabel: 'BSC Mainnet (56)',
+      action: 'ERC-8004 AgentIdentity #426304 (CA #1500 -> DE #2679)',
+      rpcOperator: 'bsc-dataseed.bnbchain.org',
+      txHash: '0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557',
+      contractAddress: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432',
+      blockNumber: 142534169,
+      gasUsed: '661,510',
+      status: 'Confirmed · Minted agentId #426304',
+      explorerUrl: 'https://bscscan.com/tx/0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557',
+    },
+    {
+      chainId: 56,
+      chainLabel: 'BSC Mainnet (56)',
+      action: '4-Lane USDT Acct A self-transfer (US #2989 -> UA #3484)',
+      rpcOperator: 'bsc-dataseed.bnbchain.org',
+      txHash: '0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb',
+      blockNumber: 142534666,
+      gasUsed: '26,891',
+      status: 'Confirmed · 4-Country Pairwise Distinct (Leg A)',
+      explorerUrl: 'https://bscscan.com/tx/0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb',
+    },
+    {
+      chainId: 56,
+      chainLabel: 'BSC Mainnet (56)',
+      action: '4-Lane USDT Acct B self-transfer (FI #2927 -> NL #3116)',
+      rpcOperator: 'bsc-dataseed.bnbchain.org',
+      txHash: '0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4',
+      blockNumber: 142534794,
+      gasUsed: '26,891',
+      status: 'Confirmed · 4-Country Pairwise Distinct (Leg B)',
+      explorerUrl: 'https://bscscan.com/tx/0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4',
+    },
     {
       chainId: 56,
       chainLabel: 'BSC Mainnet (56)',

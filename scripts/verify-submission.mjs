@@ -9,10 +9,11 @@
  *   2. Cross-file metric & evidence consistency across README.md, THREAT-MODEL.md, visibility.json, evidence.json,
  *      docs/ROUTING-REPORT.md, docs/JUDGING-MAP.md, and apps/web/src/data/captures.ts (zero stale 7-vector/11/11/10,515)
  *   3. Structural proof checks: BEP-736 0x71 PQ 3-country isolation, BSC Mainnet (56) 5-dimension dual-context proof,
- *      16x4 Airlock Escape Matrix + independent Resilience Check #17 `iptables DROP :9001` blackhole recovery,
- *      and official `@bnb-chain/mcp` + `deadrop wrap` over Nym logs
+ *      opBNB Mainnet (204) dual-context + BSC Mainnet (56) ERC-8004 #426304 proof, 4-lane Dual-Account BSC Mainnet USDT
+ *      proof (4 countries: US/UA/FI/NL), 16x4 Airlock Escape Matrix + independent Resilience Check #17 `iptables DROP :9001`
+ *      blackhole recovery, and official `@bnb-chain/mcp` + `deadrop wrap` over Nym logs
  *   4. Live deployment HTTP security headers, strict `wss://*:9001` CSP, and zero-redirect HTTP 200 on `/tunnel-frame`
- *   5. All 9 on-chain transaction receipts (`status === 0x1`) across BSC Mainnet (56), BSC Testnet (97), and opBNB Testnet (5611)
+ *   5. All 13 on-chain transaction receipts (`status === 0x1`) across BSC Mainnet (56), opBNB Mainnet (204), BSC Testnet (97), and opBNB Testnet (5611)
  *   6. All 3 Sourcify `exact_match` contract verifications
  *
  * Usage:
@@ -36,12 +37,21 @@ const liveUrl = (urlIdx >= 0 && argv[urlIdx + 1] ? argv[urlIdx + 1] : 'https://d
 const RPC_BY_CHAIN = {
   56: ['https://bsc-dataseed.bnbchain.org', 'https://bsc-rpc.publicnode.com'],
   97: ['https://data-seed-prebsc-1-s1.bnbchain.org:8545', 'https://97.rpc.thirdweb.com', 'https://bsc-testnet-rpc.publicnode.com'],
+  204: ['https://opbnb-mainnet-rpc.bnbchain.org', 'https://opbnb-rpc.publicnode.com'],
   5611: ['https://opbnb-testnet-rpc.bnbchain.org', 'https://opbnb-testnet-rpc.publicnode.com'],
 };
 
 const MAINNET_TX_HASH = '0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90';
+const OPBNB_MAINNET_TX_HASH = '0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6';
+const ERC8004_MAINNET_TX_HASH = '0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557';
+const DUAL_USDT_A_TX_HASH = '0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb';
+const DUAL_USDT_B_TX_HASH = '0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4';
 
 const ONCHAIN_TXS = [
+  { chainId: 204, label: 'opBNB 204 Mainnet · dual-context self-transfer', hash: OPBNB_MAINNET_TX_HASH, block: 222366622 },
+  { chainId: 56, label: 'BSC 56 Mainnet · ERC-8004 AgentIdentity #426304', hash: ERC8004_MAINNET_TX_HASH, block: 142534169 },
+  { chainId: 56, label: 'BSC 56 Mainnet · 4-Lane Dual-Account USDT Leg A', hash: DUAL_USDT_A_TX_HASH, block: 142534666 },
+  { chainId: 56, label: 'BSC 56 Mainnet · 4-Lane Dual-Account USDT Leg B', hash: DUAL_USDT_B_TX_HASH, block: 142534794 },
   { chainId: 56, label: 'BSC 56 Mainnet · dual-context self-transfer', hash: MAINNET_TX_HASH, block: 141472498 },
   { chainId: 97, label: 'BSC 97 · deploy DeadropPQAttestor (0x71)', hash: '0x68e7e558d53cdf44f62595cbff1e789651c1198540f28c0be81fe0dd170b6326', block: 150177614 },
   { chainId: 97, label: 'BSC 97 · attestPostQuantum (ML-DSA-65)', hash: '0xdf0588a34c99b5fae7f81b79d4de0e37d2616c5973280b0282741c16b847d916', block: 150177754 },
@@ -167,7 +177,7 @@ try {
     if (/\b7-vector/i.test(txt)) staleHits.push(`${name}:7-vector`);
     if (/\b11\/11\b/.test(txt)) staleHits.push(`${name}:11/11`);
     if (/10,515/.test(txt)) staleHits.push(`${name}:10,515`);
-    if (/totalOnChainTxs:\s*8\b/.test(txt)) staleHits.push(`${name}:totalOnChainTxs:8`);
+    if (/totalOnChainTxs:\s*[89]\b/.test(txt)) staleHits.push(`${name}:totalOnChainTxs:stale`);
     if (/\b16\s*\/\s*17\b/.test(txt)) staleHits.push(`${name}:16/17`);
     if (/\b8\s*\/\s*17\b/.test(txt)) staleHits.push(`${name}:8/17`);
     if (/\b0\s*\/\s*17\b/.test(txt)) staleHits.push(`${name}:0/17`);
@@ -177,25 +187,34 @@ try {
     'consistency',
     'Zero stale metrics across docs & indices',
     staleHits.length === 0,
-    staleHits.length === 0 ? '0 stale hits (7-vector / 11/11 / 10,515 / 16/17 / 8/17 / totalOnChainTxs:8)' : `STALE: ${staleHits.join(', ')}`,
+    staleHits.length === 0 ? '0 stale hits (7-vector / 11/11 / 10,515 / 16/17 / 8/17 / totalOnChainTxs:8|9)' : `STALE: ${staleHits.join(', ')}`,
   );
 
-  // 2b. On-chain tx count (9) and BSC Mainnet 56 tx hash synchronized across ALL surfaces
+  // 2b. On-chain tx count (13) and all 5 Mainnet tx hashes synchronized across ALL surfaces
   const evTxCount = evJson.filter((item) => item.kind === 'tx').length;
   const capturesTxMatch = captures.match(/totalOnChainTxs:\s*(\d+)/);
   const capturesTxCount = capturesTxMatch ? Number(capturesTxMatch[1]) : -1;
-  const mainnetSynced =
-    evRaw.includes(MAINNET_TX_HASH) &&
-    captures.includes(MAINNET_TX_HASH) &&
-    routing.includes(MAINNET_TX_HASH) &&
-    judging.includes(MAINNET_TX_HASH) &&
-    readme.includes(MAINNET_TX_HASH);
+  const requiredMainnetHashes = [
+    MAINNET_TX_HASH,
+    OPBNB_MAINNET_TX_HASH,
+    ERC8004_MAINNET_TX_HASH,
+    DUAL_USDT_A_TX_HASH,
+    DUAL_USDT_B_TX_HASH,
+  ];
+  const mainnetSynced = requiredMainnetHashes.every(
+    (h) =>
+      evRaw.includes(h) &&
+      captures.includes(h) &&
+      routing.includes(h) &&
+      judging.includes(h) &&
+      readme.includes(h),
+  );
   const okTxSync = evTxCount === ONCHAIN_TXS.length && capturesTxCount === ONCHAIN_TXS.length && mainnetSynced;
   record(
     'consistency',
-    'Cross-file tx count & BSC Mainnet (56) proof sync',
+    'Cross-file tx count & 5 Mainnet proofs sync',
     okTxSync,
-    `evidence.json=${evTxCount} txs, captures.ts=${capturesTxCount} txs, expected=${ONCHAIN_TXS.length}, mainnetHashInAll5Docs=${mainnetSynced}`,
+    `evidence.json=${evTxCount} txs, captures.ts=${capturesTxCount} txs, expected=${ONCHAIN_TXS.length}, all5MainnetHashesInAll5Docs=${mainnetSynced}`,
   );
 
   // 2c. Airlock 16-vector escape matrix & Resilience Check #17 synced to evidence.json
@@ -262,6 +281,72 @@ try {
   );
 } catch (e) {
   record('evidence', 'BSC Mainnet (56) 5-dimension dual-context proof', false, String(e));
+}
+
+try {
+  const mc = JSON.parse(readFileSync(resolve(repoRoot, 'evidence/mainnet-v6-multichain-and-8004.json'), 'utf8'));
+  const leg1 = mc.legs?.opbnbMainnet204;
+  const leg2 = mc.legs?.bscMainnet56Erc8004;
+  const okLeg1 =
+    leg1?.chainId === 204 &&
+    leg1?.txHash === OPBNB_MAINNET_TX_HASH &&
+    leg1?.status === '0x1' &&
+    leg1?.isolation?.exactTwoLanesVerified === true &&
+    leg1?.isolation?.extraGlobalLaneSpawned === false &&
+    leg1?.isolation?.readLane?.exit?.subnet24 !== leg1?.isolation?.broadcastLane?.exit?.subnet24 &&
+    leg1?.isolation?.readLane?.exit?.nodeId !== leg1?.isolation?.broadcastLane?.exit?.nodeId &&
+    leg1?.isolation?.stats?.paddedPayloads === leg1?.isolation?.stats?.totalRequests;
+  const okLeg2 =
+    leg2?.chainId === 56 &&
+    leg2?.txHash === ERC8004_MAINNET_TX_HASH &&
+    leg2?.agentId === '426304' &&
+    leg2?.status === '0x1' &&
+    leg2?.isolation?.exactTwoLanesVerified === true &&
+    leg2?.isolation?.extraGlobalLaneSpawned === false &&
+    leg2?.isolation?.readLane?.exit?.subnet24 !== leg2?.isolation?.broadcastLane?.exit?.subnet24 &&
+    leg2?.isolation?.readLane?.exit?.nodeId !== leg2?.isolation?.broadcastLane?.exit?.nodeId &&
+    leg2?.isolation?.stats?.paddedPayloads === leg2?.isolation?.stats?.totalRequests;
+  record(
+    'evidence',
+    'opBNB Mainnet (204) & BSC Mainnet (56) ERC-8004 #426304 proof',
+    Boolean(okLeg1 && okLeg2),
+    `opBNB204=${leg1?.blockNumber} (DE #${leg1?.isolation?.readLane?.exit?.nodeId} != JP #${leg1?.isolation?.broadcastLane?.exit?.nodeId}) · ERC-8004=#${leg2?.agentId} (CA #${leg2?.isolation?.readLane?.exit?.nodeId} != DE #${leg2?.isolation?.broadcastLane?.exit?.nodeId})`,
+  );
+} catch (e) {
+  record('evidence', 'opBNB Mainnet (204) & BSC Mainnet (56) ERC-8004 #426304 proof', false, String(e));
+}
+
+try {
+  const dual = JSON.parse(readFileSync(resolve(repoRoot, 'evidence/wallet-mainnet-session.json'), 'utf8'));
+  const lanes = Array.isArray(dual.lanes) ? dual.lanes : [];
+  const txs = Array.isArray(dual.transactions) ? dual.transactions : [];
+  const uniqNodeIds = new Set(lanes.map((l) => l.exit?.nodeId).filter(Boolean));
+  const uniqSubnets = new Set(lanes.map((l) => l.exit?.subnet24).filter(Boolean));
+  const uniqCountries = new Set(lanes.map((l) => l.exit?.location).filter(Boolean));
+  const okDual =
+    dual.chainId === 56 &&
+    dual.exactFourLanesVerified === true &&
+    dual.distinctExitsVerified === true &&
+    dual.totalDistinctExits === 4 &&
+    dual.extraGlobalLaneSpawned === false &&
+    lanes.length === 4 &&
+    uniqNodeIds.size === 4 &&
+    uniqSubnets.size === 4 &&
+    uniqCountries.size === 4 &&
+    txs.length === 2 &&
+    txs[0]?.txHash === DUAL_USDT_A_TX_HASH &&
+    txs[0]?.status === '0x1' &&
+    txs[1]?.txHash === DUAL_USDT_B_TX_HASH &&
+    txs[1]?.status === '0x1' &&
+    dual.stats?.paddedPayloads === dual.stats?.totalRequests;
+  record(
+    'evidence',
+    '4-Lane Dual-Account BSC Mainnet (56) USDT proof (US/UA/FI/NL)',
+    okDual,
+    `4 lanes (${[...uniqCountries].join('/')}), nodes=${[...uniqNodeIds].join('/')}, padded=${dual.stats?.paddedPayloads}/${dual.stats?.totalRequests}`,
+  );
+} catch (e) {
+  record('evidence', '4-Lane Dual-Account BSC Mainnet (56) USDT proof (US/UA/FI/NL)', false, String(e));
 }
 
 try {
@@ -365,7 +450,7 @@ if (!offline) {
     record('live-web', `${liveUrl} HTTP + CSP`, false, e instanceof Error ? e.message : String(e));
   }
 
-  // 5. All 9 On-Chain Transaction Receipts (BSC Mainnet 56 + BSC 97 + opBNB 5611)
+  // 5. All 13 On-Chain Transaction Receipts (BSC Mainnet 56 + opBNB Mainnet 204 + BSC 97 + opBNB 5611)
   await Promise.all(
     ONCHAIN_TXS.map(async (tx) => {
       try {

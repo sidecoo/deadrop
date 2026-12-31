@@ -370,17 +370,25 @@ async function runSelfTransferLeg(sender, legLabel, txRecords, priorTx) {
   txRecords.push(legRecord);
   persistSession(txRecords, `broadcasting:${legLabel}`);
 
-  try {
-    const returnedHash = await rpc('eth_sendRawTransaction', [rawTx], sender.address);
-    if (typeof returnedHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(returnedHash)) {
-      legRecord.txHash = returnedHash;
-      legRecord.explorerUrl = `${explorerBase}${returnedHash}`;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      const returnedHash = await rpc('eth_sendRawTransaction', [rawTx], sender.address);
+      if (typeof returnedHash === 'string' && /^0x[0-9a-fA-F]{64}$/.test(returnedHash)) {
+        legRecord.txHash = returnedHash;
+        legRecord.explorerUrl = `${explorerBase}${returnedHash}`;
+      }
+      legRecord.broadcastWarning = null;
+      break;
+    } catch (e) {
+      // Do NOT abort immediately on broadcast timeout or "already known" — tx may already be in mempool.
+      // After proxy rotates a dead Nym exit lane on -32603 transport error, verify receipt first then retry the exact signed rawTx (idempotent).
+      const msg = e instanceof Error ? e.message : String(e);
+      legRecord.broadcastWarning = `attempt ${attempt}: ${msg}`;
+      persistSession(txRecords, `broadcast-warning-polling:${legLabel}:${attempt}`);
+      if (/already known|nonce too low/i.test(msg)) break;
+      const quick = await pollReceiptResilient(legRecord.txHash, sender.address, 2);
+      if (quick.receipt && quick.receipt.status === '0x1') break;
     }
-  } catch (e) {
-    // Do NOT abort immediately on broadcast timeout or "already known" — tx may already be in mempool.
-    // Continue polling receipt on the Broadcast lane using precomputedTxHash!
-    legRecord.broadcastWarning = e instanceof Error ? e.message : String(e);
-    persistSession(txRecords, `broadcast-warning-polling:${legLabel}`);
   }
 
   const { receipt, lastPollError } = await pollReceiptResilient(legRecord.txHash, sender.address, 30);

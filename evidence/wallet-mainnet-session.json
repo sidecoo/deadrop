@@ -1,0 +1,185 @@
+{
+  "generatedAt": "2026-12-31T09:22:17.120Z",
+  "status": "completed",
+  "chainId": 56,
+  "network": "BNB Smart Chain Mainnet",
+  "transferTopology": "independent-self-transfers (A -> A and B -> B; zero direct on-chain A<->B transfer)",
+  "honestScopeNote": "Deadrop isolates the network layer across 4 pairwise-distinct Nym exits; on-chain funding provenance and public EOA balances remain visible on BNB Chain.",
+  "proxyMode": "deadrop proxy --chain 56 --strict --pad-bytes 2048 --allow-mainnet-broadcast",
+  "distinctExitsVerified": true,
+  "totalDistinctExits": 4,
+  "exactFourLanesVerified": true,
+  "requiredLanesPresent": {
+    "accountA_read": true,
+    "accountA_broadcast": true,
+    "accountB_read": true,
+    "accountB_broadcast": true
+  },
+  "extraGlobalLaneSpawned": false,
+  "accountLaneMap": {
+    "accountA": {
+      "address": "0xD4227227cEe65e6946eAa556bDAF2652C33c700b",
+      "readLaneId": "read:acct-1-d4227227",
+      "readExit": {
+        "ip": "152.53.82.11",
+        "subnet24": "152.53.82.0/24",
+        "nodeId": 2989,
+        "hostname": "gw-us-04.nym.aethergate.org",
+        "location": "US",
+        "ed25519": "5snNTC3WCs56nDuD7tGYJtzMj6s9jNimCdYcDuzi9vzJ",
+        "iprAddress": "XgUzz6AEaVTQ5PnX7TS3DMYKYpCbEiHX1vMPcZzZZ2w.FZLVtFguGyXhJdUbjxQjBAB4gxNd657ViPektCrEh5NG@5snNTC3WCs56nDuD7tGYJtzMj6s9jNimCdYcDuzi9vzJ",
+        "matchedDirectory": true
+      },
+      "broadcastLaneId": "broadcast:acct-1-d4227227",
+      "broadcastExit": {
+        "ip": "185.254.197.159",
+        "subnet24": "185.254.197.0/24",
+        "nodeId": 3484,
+        "hostname": "nym-exit.ua18.bhsysmx.st",
+        "location": "UA",
+        "ed25519": "Afm2ey7qZSncpoaHGbFDQQvkfvP8uXqTRDbz11d68FdT",
+        "iprAddress": "43ap13NZMr3MmdNS8GzaovXcXY4DgBDkdmRUqQj7mKkt.82poEWDHPKktoVxD2r3BNSFv4sfB7h4qVpg9sJ7yNrW8@Afm2ey7qZSncpoaHGbFDQQvkfvP8uXqTRDbz11d68FdT",
+        "matchedDirectory": true
+      }
+    },
+    "accountB": {
+      "address": "0x9EbCC15e3b643283d8Bb196ADaD21cfF12ff80Fd",
+      "readLaneId": "read:acct-2-9ebcc15e",
+      "readExit": {
+        "ip": "185.100.86.109",
+        "subnet24": "185.100.86.0/24",
+        "nodeId": 2927,
+        "hostname": "exit-node.finland-4.nym.cat",
+        "location": "FI",
+        "ed25519": "CDm4igtCk4rsefUdy5do4Ypro9oBnreeXUE2Mufwctrf",
+        "iprAddress": "3rLJjYamooJCoqrg6c4dRe5BVbwqmFgTZeSJSicTUEBG.EFiLKrt5ZoUWEsMpfBaXFLZvSB677H6b4pHqm2UzvYNE@CDm4igtCk4rsefUdy5do4Ypro9oBnreeXUE2Mufwctrf",
+        "matchedDirectory": true
+      },
+      "broadcastLaneId": "broadcast:acct-2-9ebcc15e",
+      "broadcastExit": {
+        "ip": "185.246.188.205",
+        "subnet24": "185.246.188.0/24",
+        "nodeId": 3116,
+        "hostname": "nym-exit.nl-5.silentriver.foo",
+        "location": "NL",
+        "ed25519": "E8PxEEptxJ6vui5G6bDoYNekVH9X3CRjmARyy2bZDhoz",
+        "iprAddress": "DimBRNU49FtCNE1AAsn3JJDaaAovyfoNFH995AsfNdmU.6yL6QNTtZ71zUNdsWU9PKT7L7pRuadpfRpqPAJ2vfjHQ@E8PxEEptxJ6vui5G6bDoYNekVH9X3CRjmARyy2bZDhoz",
+        "matchedDirectory": true
+      }
+    }
+  },
+  "lanes": [
+    {
+      "laneId": "read:acct-1-d4227227",
+      "role": "read",
+      "pinnedAccount": "0xd4227227cee65e6946eaa556bdaf2652c33c700b",
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "rpcOperator": "bsc-rpc.publicnode.com",
+      "exit": {
+        "ip": "152.53.82.11",
+        "subnet24": "152.53.82.0/24",
+        "nodeId": 2989,
+        "hostname": "gw-us-04.nym.aethergate.org",
+        "location": "US",
+        "ed25519": "5snNTC3WCs56nDuD7tGYJtzMj6s9jNimCdYcDuzi9vzJ",
+        "iprAddress": "XgUzz6AEaVTQ5PnX7TS3DMYKYpCbEiHX1vMPcZzZZ2w.FZLVtFguGyXhJdUbjxQjBAB4gxNd657ViPektCrEh5NG@5snNTC3WCs56nDuD7tGYJtzMj6s9jNimCdYcDuzi9vzJ",
+        "matchedDirectory": true
+      },
+      "requestsServed": 6
+    },
+    {
+      "laneId": "broadcast:acct-1-d4227227",
+      "role": "broadcast",
+      "pinnedAccount": "0xd4227227cee65e6946eaa556bdaf2652c33c700b",
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "rpcOperator": "bsc-dataseed.bnbchain.org",
+      "exit": {
+        "ip": "185.254.197.159",
+        "subnet24": "185.254.197.0/24",
+        "nodeId": 3484,
+        "hostname": "nym-exit.ua18.bhsysmx.st",
+        "location": "UA",
+        "ed25519": "Afm2ey7qZSncpoaHGbFDQQvkfvP8uXqTRDbz11d68FdT",
+        "iprAddress": "43ap13NZMr3MmdNS8GzaovXcXY4DgBDkdmRUqQj7mKkt.82poEWDHPKktoVxD2r3BNSFv4sfB7h4qVpg9sJ7yNrW8@Afm2ey7qZSncpoaHGbFDQQvkfvP8uXqTRDbz11d68FdT",
+        "matchedDirectory": true
+      },
+      "requestsServed": 2
+    },
+    {
+      "laneId": "read:acct-2-9ebcc15e",
+      "role": "read",
+      "pinnedAccount": "0x9ebcc15e3b643283d8bb196adad21cff12ff80fd",
+      "dohOperator": "Quad9 Unfiltered (9.9.9.10)",
+      "rpcOperator": "bsc-rpc.publicnode.com",
+      "exit": {
+        "ip": "185.100.86.109",
+        "subnet24": "185.100.86.0/24",
+        "nodeId": 2927,
+        "hostname": "exit-node.finland-4.nym.cat",
+        "location": "FI",
+        "ed25519": "CDm4igtCk4rsefUdy5do4Ypro9oBnreeXUE2Mufwctrf",
+        "iprAddress": "3rLJjYamooJCoqrg6c4dRe5BVbwqmFgTZeSJSicTUEBG.EFiLKrt5ZoUWEsMpfBaXFLZvSB677H6b4pHqm2UzvYNE@CDm4igtCk4rsefUdy5do4Ypro9oBnreeXUE2Mufwctrf",
+        "matchedDirectory": true
+      },
+      "requestsServed": 4
+    },
+    {
+      "laneId": "broadcast:acct-2-9ebcc15e",
+      "role": "broadcast",
+      "pinnedAccount": "0x9ebcc15e3b643283d8bb196adad21cff12ff80fd",
+      "dohOperator": "AdGuard Unfiltered (94.140.14.140)",
+      "rpcOperator": "bsc-dataseed.bnbchain.org",
+      "exit": {
+        "ip": "185.246.188.205",
+        "subnet24": "185.246.188.0/24",
+        "nodeId": 3116,
+        "hostname": "nym-exit.nl-5.silentriver.foo",
+        "location": "NL",
+        "ed25519": "E8PxEEptxJ6vui5G6bDoYNekVH9X3CRjmARyy2bZDhoz",
+        "iprAddress": "DimBRNU49FtCNE1AAsn3JJDaaAovyfoNFH995AsfNdmU.6yL6QNTtZ71zUNdsWU9PKT7L7pRuadpfRpqPAJ2vfjHQ@E8PxEEptxJ6vui5G6bDoYNekVH9X3CRjmARyy2bZDhoz",
+        "matchedDirectory": true
+      },
+      "requestsServed": 2
+    }
+  ],
+  "stats": {
+    "totalRequests": 14,
+    "readRequests": 10,
+    "broadcastRequests": 4,
+    "blockedRequests": 0,
+    "decoyQueriesEmitted": 0,
+    "paddedPayloads": 14
+  },
+  "transactions": [
+    {
+      "leg": "accountA-self-transfer",
+      "from": "0xD4227227cEe65e6946eAa556bDAF2652C33c700b",
+      "to": "0xD4227227cEe65e6946eAa556bDAF2652C33c700b",
+      "token": "0x55d398326f99059fF775485246999027B3197955",
+      "usdtAmount": "0.01",
+      "txHash": "0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb",
+      "explorerUrl": "https://bscscan.com/tx/0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb",
+      "nonce": 0,
+      "gasPriceWei": "100000000",
+      "blockNumber": 142534666,
+      "gasUsed": "26891",
+      "status": "0x1",
+      "broadcastWarning": null
+    },
+    {
+      "leg": "accountB-self-transfer",
+      "from": "0x9EbCC15e3b643283d8Bb196ADaD21cfF12ff80Fd",
+      "to": "0x9EbCC15e3b643283d8Bb196ADaD21cfF12ff80Fd",
+      "token": "0x55d398326f99059fF775485246999027B3197955",
+      "usdtAmount": "0.01",
+      "txHash": "0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4",
+      "explorerUrl": "https://bscscan.com/tx/0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4",
+      "nonce": 0,
+      "gasPriceWei": "100000000",
+      "blockNumber": 142534794,
+      "gasUsed": "26891",
+      "status": "0x1",
+      "broadcastWarning": null
+    }
+  ]
+}

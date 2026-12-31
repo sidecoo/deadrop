@@ -15,6 +15,7 @@ import {
 import { parseCliArgs } from '../src/cli.ts';
 import {
   SubprocessNymProxyRouter,
+  isTransportOrTimeoutFailure,
   startDeadropProxy,
   type LaneSnapshot,
   type ProxyRouterBackend,
@@ -1107,5 +1108,131 @@ describe('deadrop proxy (N1 local wallet RPC proxy)', () => {
     } finally {
       await proxy.close();
     }
+  });
+
+  it('classifies Nym hyper/connection/gateway transport errors as recyclable and rotates dead exits cleanly', async () => {
+    const transportMessages = [
+      'hyper error: unexpected EOF while reading from Nym IPR',
+      'Connection Error: upstream peer dropped',
+      'connection closed before message completed',
+      'Nym gateway client error: disconnected',
+      'Gateway selection error: no healthy IPR responded',
+    ];
+    for (const msg of transportMessages) {
+      expect(isTransportOrTimeoutFailure(new Error(msg)), msg).toBe(true);
+      expect(isTransportOrTimeoutFailure({ code: -32603, message: msg }), `-32603 ${msg}`).toBe(true);
+      // Non-transport JSON-RPC codes (e.g. execution revert / invalid params / capability refused) must NOT recycle exits
+      expect(isTransportOrTimeoutFailure({ code: -32000, message: msg }), `-32000 ${msg}`).toBe(false);
+      expect(isTransportOrTimeoutFailure({ code: 4200, message: msg }), `4200 ${msg}`).toBe(false);
+    }
+    expect(isTransportOrTimeoutFailure(new Error('Proxy shutting down'))).toBe(false);
+    expect(isTransportOrTimeoutFailure(new Error('execution reverted: insufficient funds'))).toBe(false);
+
+    // End-to-end router check: -32603 hyper error recycles dead worker #1 and succeeds via fresh exit #2
+    const sampleNodes: NymDescribedNodeRaw[] = [
+      {
+        node_id: 5001,
+        description: {
+          host_information: { ip_address: ['45.40.10.1'], hostname: 'exit-h1.nym.test' },
+          declared_role: { exit_ipr: true, entry: true },
+          auxiliary_details: { location: 'DE' },
+          ip_packet_router: { address: 'ipr-h1@k1' },
+        },
+      },
+      {
+        node_id: 5002,
+        description: {
+          host_information: { ip_address: ['91.226.70.2'], hostname: 'exit-h2.nym.test' },
+          declared_role: { exit_ipr: true, entry: true },
+          auxiliary_details: { location: 'JP' },
+          ip_packet_router: { address: 'ipr-h2@k2' },
+        },
+      },
+    ];
+    const exit1: ExitIdentity = { ip: '45.40.10.1', subnet24: '45.40.10.0/24', nodeId: 5001, location: 'DE', matchedDirectory: true };
+    const exit2: ExitIdentity = { ip: '91.226.70.2', subnet24: '91.226.70.0/24', nodeId: 5002, location: 'JP', matchedDirectory: true };
+    const spawned: Array<{ id: number; killed: boolean }> = [];
+
+    const router = new SubprocessNymProxyRouter({
+      chainId: 204,
+      padBytes: 2048,
+      keepaliveMs: 0,
+      loadDirectory: async () => sampleNodes,
+      spawnWorker: (init: WorkerSpawnInit): SpawnedWorkerProcess => {
+        const myId = spawned.length + 1;
+        const chosenExit = myId === 1 ? exit1 : exit2;
+        const stdout = new PassThrough();
+        const rec = { id: myId, killed: false };
+        spawned.push(rec);
+        const exitListeners: Array<(c: number | null) => void> = [];
+
+        setTimeout(() => {
+          if (rec.killed) return;
+          stdout.write(
+            JSON.stringify({
+              type: 'ready',
+              role: init.role,
+              chainId: init.chainId,
+              exit: chosenExit,
+              dohOperator: 'AdGuard',
+              rpcOperator: 'opbnb-rpc.publicnode.com',
+            }) + '\n',
+          );
+        }, 5);
+
+        return {
+          stdout,
+          stdin: {
+            write(chunk: string) {
+              const msg = JSON.parse(chunk.trim()) as { id?: string; type: string };
+              if (msg.type === 'rpc') {
+                if (myId === 1) {
+                  stdout.write(
+                    JSON.stringify({
+                      type: 'rpc_result',
+                      id: msg.id,
+                      ok: false,
+                      code: -32603,
+                      message: 'hyper error: connection closed by Nym gateway client error',
+                    }) + '\n',
+                  );
+                } else {
+                  stdout.write(JSON.stringify({ type: 'rpc_result', id: msg.id, ok: true, result: '0xcc' }) + '\n');
+                }
+              }
+            },
+          },
+          kill() {
+            rec.killed = true;
+            stdout.end();
+            for (const fn of exitListeners) fn(0);
+          },
+          on(_ev, fn) {
+            exitListeners.push(fn);
+          },
+        };
+      },
+    });
+
+    try {
+      const res = await router.dispatch({
+        role: 'broadcast',
+        laneId: 'broadcast:acct-a',
+        pinnedAccount: ALICE,
+        chainId: 204,
+        method: 'eth_chainId',
+        params: [],
+        paddedBody: '{}',
+        padBytes: 0,
+      });
+      expect(res).toBe('0xcc');
+      expect(spawned).toHaveLength(2);
+      expect(spawned[0]?.killed).toBe(true);
+      expect(router.listLanes()).toHaveLength(1);
+      expect(router.listLanes()[0]?.exit?.nodeId).toBe(5002);
+    } finally {
+      await router.close();
+    }
+    expect(spawned.every((w) => w.killed)).toBe(true);
   });
 });

@@ -7,21 +7,23 @@ import {
   DEPLOYMENT_PROOF,
   DIRECT_BASELINES,
   LIVE_WORKFLOWS,
+  MAINNET_MULTICHAIN_8004,
   MAINNET_PROOF,
   METAMASK_HARDENING_CHECKLIST,
   OUTBOUND_FLOWS,
   PQ_ATTESTATION_PROOF,
   SOURCE_IP_PROOF,
   TELEMETRY_SIDECHANNEL_AUDIT,
+  WALLET_MAINNET_SESSION,
 } from '../data/captures.ts';
 
 type ReportTab = 'part1' | 'part2' | 'part3' | 'part4' | 'tradeoffs';
 
 const TABS: ReadonlyArray<{ id: ReportTab; label: string }> = [
   { id: 'part1', label: 'Part 1 · Outbound Flows' },
-  { id: 'part2', label: 'Part 2 · Source IP & Mainnet 56 Proof' },
+  { id: 'part2', label: 'Part 2 · Source IP & 5 Mainnet Proofs' },
   { id: 'part3', label: 'Part 3 · Bypass & Airlock tcpdump' },
-  { id: 'part4', label: 'Part 4 · 6 Workflows & 20-Run Bench' },
+  { id: 'part4', label: 'Part 4 · 9 Workflows & 20-Run Bench' },
   { id: 'tradeoffs', label: 'Considered & Intentionally Not Done' },
 ];
 
@@ -127,6 +129,86 @@ export function RoutingReportPanel() {
                     <td className="mono">salted SHA-256 committed</td>
                     <td>None (Clearnet Baseline — strictly post-app)</td>
                     <td className="mono">OS Resolver</td>
+                  </tr>
+                  <tr>
+                    <th>opBNB Mainnet (204) · Read Lane</th>
+                    <td className="mono">{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.readLane.exit.ip}</td>
+                    <td className="mono">{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.readLane.exit.subnet24}</td>
+                    <td className="mono">
+                      nym-node #{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.readLane.exit.nodeId} (DE)
+                    </td>
+                    <td className="mono">
+                      {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.readLane.dohOperator} ·{' '}
+                      {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.readLane.rpcOperator}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>opBNB Mainnet (204) · Broadcast Lane (tx 0xc87749…85ff6)</th>
+                    <td className="mono">{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.ip}</td>
+                    <td className="mono">{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.subnet24}</td>
+                    <td className="mono">
+                      nym-node #{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.nodeId} (JP)
+                    </td>
+                    <td className="mono">
+                      {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.dohOperator} ·{' '}
+                      {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.rpcOperator}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>BSC Mainnet (56) · ERC-8004 Read Lane</th>
+                    <td className="mono">{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.readLane.exit.ip}</td>
+                    <td className="mono">{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.readLane.exit.subnet24}</td>
+                    <td className="mono">
+                      nym-node #{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.readLane.exit.nodeId} (CA)
+                    </td>
+                    <td className="mono">
+                      {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.readLane.dohOperator} ·{' '}
+                      {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.readLane.rpcOperator}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>BSC Mainnet (56) · ERC-8004 Broadcast (#426304 · 0xdff11b…b5557)</th>
+                    <td className="mono">{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.broadcastLane.exit.ip}</td>
+                    <td className="mono">{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.broadcastLane.exit.subnet24}</td>
+                    <td className="mono">
+                      nym-node #{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.broadcastLane.exit.nodeId} (DE)
+                    </td>
+                    <td className="mono">
+                      {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.broadcastLane.dohOperator} ·{' '}
+                      {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.broadcastLane.rpcOperator}
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>BSC Mainnet (56) · 4-Lane USDT Acct A Read / Broadcast</th>
+                    <td className="mono">
+                      {WALLET_MAINNET_SESSION.accountLaneMap.accountA.readExit.ip} ≠{' '}
+                      {WALLET_MAINNET_SESSION.accountLaneMap.accountA.broadcastExit.ip}
+                    </td>
+                    <td className="mono">
+                      {WALLET_MAINNET_SESSION.accountLaneMap.accountA.readExit.subnet24} ≠{' '}
+                      {WALLET_MAINNET_SESSION.accountLaneMap.accountA.broadcastExit.subnet24}
+                    </td>
+                    <td className="mono">
+                      US #{WALLET_MAINNET_SESSION.accountLaneMap.accountA.readExit.nodeId} ≠ UA #
+                      {WALLET_MAINNET_SESSION.accountLaneMap.accountA.broadcastExit.nodeId}
+                    </td>
+                    <td className="mono">Quad9/PublicNode ≠ AdGuard/BNB Official (tx 0x5316c3…e75fb)</td>
+                  </tr>
+                  <tr>
+                    <th>BSC Mainnet (56) · 4-Lane USDT Acct B Read / Broadcast</th>
+                    <td className="mono">
+                      {WALLET_MAINNET_SESSION.accountLaneMap.accountB.readExit.ip} ≠{' '}
+                      {WALLET_MAINNET_SESSION.accountLaneMap.accountB.broadcastExit.ip}
+                    </td>
+                    <td className="mono">
+                      {WALLET_MAINNET_SESSION.accountLaneMap.accountB.readExit.subnet24} ≠{' '}
+                      {WALLET_MAINNET_SESSION.accountLaneMap.accountB.broadcastExit.subnet24}
+                    </td>
+                    <td className="mono">
+                      FI #{WALLET_MAINNET_SESSION.accountLaneMap.accountB.readExit.nodeId} ≠ NL #
+                      {WALLET_MAINNET_SESSION.accountLaneMap.accountB.broadcastExit.nodeId}
+                    </td>
+                    <td className="mono">Quad9/PublicNode ≠ AdGuard/BNB Official (tx 0x18f070…2c1b4)</td>
                   </tr>
                   <tr>
                     <th>BSC Mainnet (56) · Read Context</th>

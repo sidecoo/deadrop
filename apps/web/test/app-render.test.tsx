@@ -32,7 +32,7 @@ function mountApp(): HTMLDivElement {
 }
 
 describe('Deadrop Web Console UI', () => {
-  it('renders Live Privacy Console, 3-Column RPC Split, 1-RTT Multicall3, Dual-Context 9 Txs, 4-Part Routing Report, and SDK tabs', () => {
+  it('renders Live Privacy Console, 3-Column RPC Split, 1-RTT Multicall3, Dual-Context 13 Txs (incl. opBNB 204, ERC-8004 #426304, 4-Lane USDT), 4-Part Routing Report, and SDK tabs', () => {
     const container = mountApp();
     expect(container.textContent).toContain('Deadrop');
     expect(container.textContent).toContain('Your RPC knows which wallets are yours. Deadrop makes each one a stranger.');
@@ -45,7 +45,34 @@ describe('Deadrop Web Console UI', () => {
     expect(container.textContent).toContain('7/16 LEAKED');
     expect(container.textContent).toContain('0/16 LEAKED');
     expect(container.textContent).toContain('N/A (no Nym tunnel)');
-    expect(container.textContent).toContain('9 Live Txs');
+    expect(container.textContent).toContain('13 Live Txs');
+    expect(container.textContent).toContain('opBNB Mainnet (204) Dual-Context Tx');
+    expect(container.textContent).toContain('#426304');
+    expect(container.textContent).toContain('4-Lane Dual-Account BSC Mainnet USDT');
+    expect(container.textContent).toContain('US #2989');
+    expect(container.textContent).toContain('UA #3484');
+    expect(container.textContent).toContain('FI #2927');
+    expect(container.textContent).toContain('NL #3116');
+    expect(
+      container.querySelector(
+        'a[href="https://opbnbscan.com/tx/0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6"]',
+      ),
+    ).toBeTruthy();
+    expect(
+      container.querySelector(
+        'a[href="https://bscscan.com/tx/0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557"]',
+      ),
+    ).toBeTruthy();
+    expect(
+      container.querySelector(
+        'a[href="https://bscscan.com/tx/0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb"]',
+      ),
+    ).toBeTruthy();
+    expect(
+      container.querySelector(
+        'a[href="https://bscscan.com/tx/0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4"]',
+      ),
+    ).toBeTruthy();
     expect(container.textContent).toContain('ML-DSA-65 Live');
     expect(container.textContent).toContain('Live In-Browser Nym Mixnet Audit');
     expect(container.textContent).toContain('Idle · 0 Packets Sent');
@@ -69,9 +96,11 @@ describe('Deadrop Web Console UI', () => {
       });
     };
 
-    navTo('Dual-Context & 9 On-Chain Txs');
+    navTo('Dual-Context & 13 On-Chain Txs');
     expect(container.textContent).toContain('Dual-Context Network Isolation');
+    expect(container.textContent).toContain('opBNB Mainnet (204)');
     expect(container.textContent).toContain('BSC Mainnet (56)');
+    expect(container.textContent).toContain('#426304');
     expect(container.textContent).toContain('DeadropEnvelope.sol');
 
     const subnetBtn = Array.from(container.querySelectorAll('button')).find((b) =>

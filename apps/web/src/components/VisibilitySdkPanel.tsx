@@ -60,7 +60,7 @@ node apps/cli/src/main.ts proxy --port 8545 --chain 56 --strict --pad-bytes 2048
 # 3. Zero-key dual-channel MCP server for autonomous agents (5 tools, BSC 97/56 + opBNB 5611/204 RO)
 DEADROP_CHAIN_ID=97 DEADROP_PAD_BYTES=2048 node apps/mcp/src/main.ts
 
-# 4. Dual-mainnet opBNB (204) + BSC (56) ERC-8004 dry-run simulator (WAL + keccak256 pre-pinning)
+# 4. Dual-mainnet opBNB (204) + BSC (56) ERC-8004 workflow (proven live in evidence/mainnet-v6-multichain-and-8004.json; --dry-run default)
 node scripts/mainnet-v6-multichain-and-8004.mjs --dry-run
 
 # 5. Tier-3 OS Container Airlock (Linux netns 16x4 tcpdump escape matrix + Resilience Check #17)
@@ -93,7 +93,7 @@ export function VisibilitySdkPanel() {
               <code>@deadrop/nym-transport</code> exposes a standard EIP-1193 <code>request(&#123; method, params &#125;)</code> provider supporting BSC Testnet (97), opBNB Testnet (5611), BSC Mainnet (56 RO), and <strong>opBNB Mainnet (204 RO)</strong> with Single-Account <code>Multicall3</code> BEP-20 portfolio reads and zero direct clearnet fallback.
             </p>
           </div>
-          <span className="badge badge--deposit">113+ Tests · Ethers v6 + Proxy + Wrap + MCP + Foundry</span>
+          <span className="badge badge--deposit">119 Tests · Ethers v6 + Proxy + Wrap + MCP + Foundry</span>
         </div>
 
         <div className="grid-2">

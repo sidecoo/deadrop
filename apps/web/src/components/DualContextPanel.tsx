@@ -175,10 +175,10 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
         <div className="panel-header">
           <div>
             <h2 id="onchain-proof-heading" className="panel-title">
-              100% Nym-Routed On-Chain Proof ({DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs) — BSC Mainnet (56), <code>DeadropPQAttestor.sol</code> &amp; <code>DeadropEnvelope.sol</code>
+              100% Nym-Routed On-Chain Proof ({DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs) — BSC Mainnet (56), opBNB Mainnet (204), ERC-8004 <code>#426304</code>, <code>DeadropPQAttestor.sol</code> &amp; <code>DeadropEnvelope.sol</code>
             </h2>
             <p className="panel-subtitle">
-              All {DEPLOYMENT_PROOF.totalOnChainTxs} transactions across <strong>BSC Mainnet (56)</strong>, BSC Testnet (97 · Hooke), and opBNB Testnet (5611) — including the live BSC Mainnet 5-dimension dual-context self-transfer (<code>AU #2578 ≠ NL #3278</code>) and the <strong>BEP-736 <code>0x71</code> ML-DSA-65 (NIST FIPS 204, 9,000 gas precompile)</strong> post-quantum attestation (3 distinct exit countries: <code>DE #{PQ_ATTESTATION_PROOF.readExit.nodeId}</code> / <code>CH #{PQ_ATTESTATION_PROOF.deployExit.nodeId}</code> / <code>AT #{PQ_ATTESTATION_PROOF.attestExit.nodeId}</code>) — ran 100% inside Nym mixnet tunnels with <strong>0 orchestrator clearnet RPCs</strong> and <strong>3× Sourcify <code>exact_match</code></strong>.
+              All {DEPLOYMENT_PROOF.totalOnChainTxs} transactions across <strong>BSC Mainnet (56)</strong>, <strong>opBNB Mainnet (204)</strong>, BSC Testnet (97 · Hooke), and opBNB Testnet (5611) — including the live opBNB Mainnet dual-context tx (<code>DE #2233 ≠ JP #2193</code>), official BSC Mainnet <strong>ERC-8004 AgentIdentity <code>#426304</code></strong> (<code>CA #1500 ≠ DE #2679</code>), <strong>4-Lane Dual-Account BSC Mainnet USDT</strong> across 4 countries (<code>US #2989 / UA #3484 / FI #2927 / NL #3116</code>), BSC Mainnet self-transfer (<code>AU #2578 ≠ NL #3278</code>), and <strong>BEP-736 <code>0x71</code> ML-DSA-65</strong> post-quantum attestation (<code>DE #{PQ_ATTESTATION_PROOF.readExit.nodeId}</code> / <code>CH #{PQ_ATTESTATION_PROOF.deployExit.nodeId}</code> / <code>AT #{PQ_ATTESTATION_PROOF.attestExit.nodeId}</code>) — ran 100% inside Nym mixnet tunnels with <strong>0 orchestrator clearnet RPCs</strong> and <strong>3× Sourcify <code>exact_match</code></strong>.
             </p>
           </div>
           <span className="badge badge--spend">Orchestrator Clearnet RPCs: 0</span>
@@ -204,7 +204,7 @@ export function DualContextPanel({ activeRole, onSelectRole }: DualContextPanelP
               {DEPLOYMENT_PROOF.rows.map((row) => (
                 <tr key={row.txHash}>
                   <td>
-                    <span className={`badge ${row.chainId === 56 ? 'badge--mainnet' : row.chainId === 97 ? 'badge--deposit' : 'badge--spend'}`}>
+                    <span className={`badge ${row.chainId === 56 || row.chainId === 204 ? 'badge--mainnet' : row.chainId === 97 ? 'badge--deposit' : 'badge--spend'}`}>
                       {row.chainLabel}
                     </span>
                   </td>
