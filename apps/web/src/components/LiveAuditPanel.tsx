@@ -27,6 +27,7 @@ import {
   DEPLOYMENT_PROOF,
   MAINNET_MULTICHAIN_8004,
   MAINNET_PROOF,
+  METAMASK_SIDECHANNEL,
   PQ_ATTESTATION_PROOF,
   WALLET_MAINNET_SESSION,
 } from '../data/captures.ts';
@@ -324,7 +325,7 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
             {DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs
           </span>
           <span className="kpi-note">
-            5 Mainnet (BSC 56 + opBNB 204) + 8 Testnet · 3× Sourcify exact_match · 0 clearnet RPCs
+            6 Mainnet (BSC 56 + opBNB 204) + 8 Testnet · 3× Sourcify exact_match · 0 clearnet RPCs
           </span>
         </div>
         <div className="kpi-card">
@@ -342,10 +343,10 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
           </span>
         </div>
         <div className="kpi-card">
-          <span className="kpi-label">OS Airlock + Blackhole</span>
-          <span className="kpi-value kpi-value--deposit">{airlockBadgeText}</span>
+          <span className="kpi-label">MetaMask 3-Round tcpdump</span>
+          <span className="kpi-value kpi-value--deposit">29 → 13 → 0</span>
           <span className="kpi-note">
-            tcpdump: {AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} agent pkts (0 clearnet) · Node {BYPASS_3PHASE.positiveVerdict} / {BYPASS_3PHASE.negativeLiveResult}
+            v13.61.1 clearnet domains: 2,044 → 506 → 0 pkts · {airlockBadgeText} · Node {BYPASS_3PHASE.positiveVerdict}
           </span>
         </div>
         <div className="kpi-card">
@@ -361,10 +362,10 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
         <div className="panel-header">
           <div>
             <h2 id="v4-highlights-heading" className="panel-title">
-              Verified Live Mainnet &amp; Technical Proofs — opBNB (204), BSC (56) ERC-8004 <code>#426304</code>, 4-Lane USDT, BEP-736 <code>0x71</code> PQ &amp; OS Airlock
+              Verified Live Mainnet &amp; Technical Proofs — MetaMask v13.61.1 Airlock <code>0.50 USDT</code>, opBNB (204), BSC (56) ERC-8004 <code>#426304</code>, 4-Lane USDT &amp; BEP-736 <code>0x71</code> PQ
             </h2>
             <p className="panel-subtitle">
-              All {DEPLOYMENT_PROOF.totalOnChainTxs} live BNB Chain &amp; opBNB transactions (5 Mainnet + 8 Testnet), kernel-level container packet captures, and SHA-256 digests are verified in 1 command via <code>node scripts/verify-submission.mjs</code>. Deadrop protects network-layer metadata (IP, DNS, timing, RPC/account linkage); on-chain address privacy is explicitly out of scope per Nym track rules.
+              All {DEPLOYMENT_PROOF.totalOnChainTxs} live BNB Chain &amp; opBNB transactions (6 Mainnet + 8 Testnet), empirical 3-round Docker Chrome + MetaMask v13.61.1 <code>tcpdump</code> captures, kernel-level container airlock captures, and SHA-256 digests are verified in 1 command via <code>node scripts/verify-submission.mjs</code>. Deadrop protects network-layer metadata (IP, DNS, timing, RPC/account linkage); on-chain address privacy is explicitly out of scope per Nym track rules.
             </p>
           </div>
           <span className="badge badge--deposit">0 Clearnet RPCs · 0 External CDNs</span>
@@ -583,25 +584,41 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
 
           <div className="ctx-card ctx-card--deposit">
             <div className="btn-row flex-between">
-              <strong>OS Airlock <code>tcpdump</code> + <code>deadrop wrap</code></strong>
-              <span className="badge badge--deposit">{airlockBadgeText}</span>
+              <strong>Real MetaMask v13.61.1 Airlock · 0.50 USDT</strong>
+              <a
+                href={METAMASK_SIDECHANNEL.rounds.round3DeadropAirlock.driver.transaction.explorerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="badge badge--mainnet"
+              >
+                BscScan Mainnet ↗
+              </a>
             </div>
             <dl className="kv-list">
-              <dt>Agent Capture</dt>
+              <dt>Mainnet Tx</dt>
               <dd className="mono">
-                {AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} pkts · <strong>0 clearnet IPv4/IPv6</strong> (no default route)
+                <a
+                  href={METAMASK_SIDECHANNEL.rounds.round3DeadropAirlock.driver.transaction.explorerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {METAMASK_SIDECHANNEL.summary.round3DeadropAirlock.mainnetUsdtTxHash.slice(0, 14)}…
+                  {METAMASK_SIDECHANNEL.summary.round3DeadropAirlock.mainnetUsdtTxHash.slice(-6)} ↗
+                </a>{' '}
+                (#{METAMASK_SIDECHANNEL.summary.round3DeadropAirlock.mainnetUsdtBlock.toLocaleString()})
               </dd>
-              <dt>Exit Capture</dt>
+              <dt>3-Round tcpdump</dt>
               <dd className="mono">
-                {AIRLOCK_AUDIT.packetCapture.exitNamespace.totalPacketsCaptured.toLocaleString()} pkts · ONLY :9001 + validator:443
+                R1 {METAMASK_SIDECHANNEL.summary.round1DefaultMetaMask.distinctExternalDomains} domains ({METAMASK_SIDECHANNEL.summary.round1DefaultMetaMask.externalClearnetPackets.toLocaleString()} pkts) → R2 {METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.distinctExternalDomains} ({METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.externalClearnetPackets} pkts, 0 BNB RPC) → <strong>R3 0 domains / 0 pkts</strong>
               </dd>
-              <dt>Zero-Code Wrap</dt>
+              <dt>Read ≠ Broadcast</dt>
               <dd className="mono">
-                <code>deadrop wrap -- node agent.mjs</code> · official <code>@bnb-chain/mcp</code> over Nym
+                IT #2782 / HU #2785 / CA #3070 (Quad9 + PublicNode) ≠ SE #2822 (AdGuard + BNB Official)
               </dd>
-              <dt>Drop-In Stack</dt>
+              <dt>Exit Capture &amp; Pad</dt>
               <dd className="mono">
-                <code>deadrop proxy</code> (40s keepalive + <code>--allow-mainnet-broadcast</code>) · <code>@deadrop/mcp</code>
+                {METAMASK_SIDECHANNEL.summary.round3DeadropAirlock.deadropProxyMeasurePaddedPayloads}/
+                {METAMASK_SIDECHANNEL.summary.round3DeadropAirlock.deadropProxyMeasureRequests} 2048B pad · 0 non-Nym exit pkts ({METAMASK_SIDECHANNEL.rounds.round3DeadropAirlock.exitNamespacePcap.totalPacketsCaptured.toLocaleString()} total)
               </dd>
             </dl>
           </div>

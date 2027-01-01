@@ -1,6 +1,13 @@
 [
   {
     "kind": "tx",
+    "chain": "bsc-mainnet",
+    "ref": "0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd",
+    "what": "100%-Nym live BSC Mainnet (Chain 56) 0.50 USDT BEP-20 transfer signed by unmodified official MetaMask Chrome Extension v13.61.1 inside zero-internet Deadrop OS Airlock (internal: true, 0 clearnet packets in round3.pcap) routed via deadrop proxy (block 142767134, 29703 gas, 0.1 gwei): Read exits IT #2782 / HU #2785 / CA #3070 (Quad9 9.9.9.10 + PublicNode) != Broadcast exit SE #2822 (AdGuard 94.140.14.140 + BNB Official), 46/46 measure-window payloads 2048B padded, 0 non-Nym exit packets across 108,353 exit capture packets",
+    "at": "2027-01-01T14:25:42Z"
+  },
+  {
+    "kind": "tx",
     "chain": "opbnb-mainnet",
     "ref": "0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6",
     "what": "100%-Nym live opBNB Mainnet (Chain 204) 5-dimension dual-context self-transfer proof (block 222366622, 21000 gas, 0.000000021 BNB): strict 2-lane isolation Read DE #2233 (202.61.201.0/24, Quad9 9.9.9.10, opbnb-mainnet-rpc.bnbchain.org) != Broadcast #2193 (179.48.250.0/24, nym-jap.turquoiselab.io, dir location unset, AdGuard 94.140.14.140, opbnb-rpc.publicnode.com), 11 of 11 proxy-padded reqs (6 Read + 5 Broadcast; 4 on final Broadcast worker), extraGlobalLaneSpawned=false",
@@ -190,15 +197,22 @@
   },
   {
     "kind": "audit",
+    "chain": "docker-chromium-metamask-tcpdump",
+    "ref": "evidence/metamask-sidechannel.json",
+    "what": "Empirical 3-round Docker Debian Chromium 156 + unmodified official MetaMask v13.61.1 (zip sha256 8ca334c5...) tcpdump 4.99.5 side-channel capture on BSC Mainnet (56): Round 1 Default MetaMask leaked 29 external clearnet domains / 2,044 pkts (587,692 B, incl. bsc-mainnet.infura.io, geolocation.api.cx.metamask.io 667 pkts, api.hyperliquid.xyz 460 pkts, sentry.io 166 pkts, api.segment.io 58 pkts, 12 Infura multi-chain RPCs) -> Round 2 deadrop proxy + Basic Functionality/MetaMetrics OFF cut to 13 domains (-55.2%) / 506 pkts (-75.2%) with 0 direct clearnet BNB RPC pkts (14 proxy reqs via NL #3284 & SE #2941) while honestly documenting 13 residual side-channel domains (metamask.github.io, 7 non-BSC Infura RPCs, accounts/user-storage.api.cx.metamask.io, 3 Chromium hosts) -> Round 3 Deadrop OS Airlock achieved 0 external domains / 0 clearnet pkts (100% contained; 30 attempted local DNS domains blocked) + live MetaMask-signed 0.50 USDT Mainnet tx 0x95a5c1...ac6dd (block 142767134, IT/HU/CA Read != SE #2822 Broadcast, 0 non-Nym exit pkts across 108,353 exit pkts) + honest BNB Chain MegaFuel live probe (bsc-megafuel.nodereal.io HTTP 200 sponsorable=false without partner API key)",
+    "at": "2027-01-01T14:25:52Z"
+  },
+  {
+    "kind": "audit",
     "ref": "docs/ROUTING-REPORT.md",
-    "what": "Complete 4-part Nym Routing Report Checklist with peer-reviewed citations (PoPETs 2026 10.56553/popets-2026-0055, Outfox WPES 2025 arXiv:2412.19937, ACM CCS 2025 TRAP arXiv:2508.21440, NDSS 2020 DoH), Browser Wallet Telemetry Side-Channel Audit (MetaMask 13.61.x vs Web CSP + Airlock/Wrap), 13 live 100%-Nym txs (incl. opBNB 204, BSC 56 ERC-8004 #426304, 4-lane Dual-Account BSC 56 USDT across US/UA/FI/NL, and BSC 56 self-transfer), disjoint 4-chain RPC operators (56/97/204/5611), 16x4 escape matrix + Resilience Check #17 blackhole recovery, submitted upstream #7548/@apeirs 10/10 + #7570, 2048B padding stats, and 5 official limits",
-    "at": "2026-12-31T09:30:00Z"
+    "what": "Complete 4-part Nym Routing Report Checklist with peer-reviewed citations (PoPETs 2026 10.56553/popets-2026-0055, Outfox WPES 2025 arXiv:2412.19937, ACM CCS 2025 TRAP arXiv:2508.21440, NDSS 2020 DoH), empirical 3-round Docker Chrome + MetaMask v13.61.1 tcpdump side-channel capture (29 -> 13 -> 0 domains; 2,044 -> 506 -> 0 clearnet pkts), 14 live 100%-Nym txs (6 Mainnet incl. MetaMask Airlock 0.50 USDT 0x95a5c1...ac6dd, opBNB 204, BSC 56 ERC-8004 #426304, 4-lane Dual-Account BSC 56 USDT across US/UA/FI/NL, and BSC 56 self-transfer), disjoint 4-chain RPC operators (56/97/204/5611), 16x4 escape matrix + Resilience Check #17 blackhole recovery, submitted upstream #7548/@apeirs 10/10 + #7570, 2048B padding stats, MegaFuel live probe, and 5 official limits",
+    "at": "2027-01-01T14:35:00Z"
   },
   {
     "kind": "audit",
     "ref": "docs/JUDGING-MAP.md",
-    "what": "Nym track judging map linking 30% Coverage / 25% Routing Report / 25% E2E BNB Execution / 20% BNB Stack Fit criteria to source files, Browser Wallet Telemetry Side-Channel Audit, 13 live 100%-Nym txs (5 Mainnet across opBNB 204, BSC 56 ERC-8004 #426304, 4-lane Dual-Account BSC 56 USDT & BSC 56 self-transfer + 8 Testnet), 16x4 airlock + Resilience Check #17, submitted #7548/@apeirs + #7570, deadrop wrap, official @bnb-chain/mcp, and verify-submission.mjs",
-    "at": "2026-12-31T09:30:00Z"
+    "what": "Nym track judging map linking 30% Coverage / 25% Routing Report / 25% E2E BNB Execution / 20% BNB Stack Fit criteria to source files, empirical 3-round Docker Chrome + MetaMask v13.61.1 tcpdump audit (evidence/metamask-sidechannel.json), 14 live 100%-Nym txs (6 Mainnet across BSC 56 & opBNB 204 + 8 Testnet), 16x4 airlock + Resilience Check #17, submitted #7548/@apeirs + #7570, deadrop wrap, official @bnb-chain/mcp, and verify-submission.mjs",
+    "at": "2027-01-01T14:35:00Z"
   },
   {
     "kind": "audit",
@@ -252,7 +266,7 @@
   {
     "kind": "test",
     "ref": "apps/web/test/zero-external.test.ts",
-    "what": "Web static dist & UI suite (11 tests across 3 files verifying 3 crisp hero badges, Wave C2 mainnet defaults 0xD422/0x9EbC with pre-displayed 12/31 US/UA/FI/NL proof, v6 video link m35TuQCFzs4, AdGuard local.adguard.org non-leak classification, independent 3-exit Account A & B retry, live Restore Route probe + Reset Drill, 16x4 Airlock + Resilience Check #17, 1-RTT Multicall3, 13 Live Txs, 9-vector guard, strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 remnants, and Cloudflare Pages <25 MiB cap)",
-    "at": "2027-01-01T13:13:00Z"
+    "what": "Web static dist & UI suite (11 tests across 3 files verifying 3 crisp hero badges incl. 6 Mainnet Txs & MetaMask 0-Leak Airlock, Keep your MetaMask headline, Wave C2 mainnet defaults 0xD422/0x9EbC with pre-displayed 12/31 US/UA/FI/NL proof, empirical 3-round MetaMask v13.61.1 tcpdump table + live 0.50 USDT tx 0x95a5c1...ac6dd, v6 video link m35TuQCFzs4, AdGuard local.adguard.org non-leak classification, independent 3-exit Account A & B retry, live Restore Route probe + Reset Drill, 16x4 Airlock + Resilience Check #17, 1-RTT Multicall3, 14 Live Txs, 9-vector guard, strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 remnants, and Cloudflare Pages <25 MiB cap)",
+    "at": "2027-01-01T14:35:00Z"
   }
 ]

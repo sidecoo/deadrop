@@ -47,9 +47,10 @@ describe('Deadrop Web Console UI', () => {
     // Hero trimmed to 3 crisp badges
     const heroBadges = container.querySelectorAll('.hero-card .badge');
     expect(heroBadges.length).toBe(3);
-    expect(container.textContent).toContain('5 Mainnet Txs');
+    expect(container.textContent).toContain('6 Mainnet Txs');
     expect(container.textContent).toContain('#7548 10/10 · 5,000 NYM Saved');
-    expect(container.textContent).toContain('16/16 Airlock');
+    expect(container.textContent).toContain('MetaMask 0-Leak Airlock');
+    expect(container.textContent).toContain('Keep your MetaMask');
     expect(container.querySelector('a[href="https://forum.nym.com/t/2939"]')).toBeTruthy();
 
     // Honest live-mixnet hero title (no fake 5-Second / 15-Second promise)
@@ -78,10 +79,16 @@ describe('Deadrop Web Console UI', () => {
     expect(container.textContent).toContain('7/16 LEAKED');
     expect(container.textContent).toContain('0/16 LEAKED');
     expect(container.textContent).toContain('N/A (no Nym tunnel)');
-    expect(container.textContent).toContain('13 Live Txs');
+    expect(container.textContent).toContain('14 Live Txs');
+    expect(container.textContent).toContain('Real MetaMask v13.61.1 Airlock');
     expect(container.textContent).toContain('opBNB Mainnet (204) Dual-Context Tx');
     expect(container.textContent).toContain('#426304');
     expect(container.textContent).toContain('4-Lane Dual-Account BSC Mainnet USDT');
+    expect(
+      container.querySelector(
+        'a[href="https://bscscan.com/tx/0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd"]',
+      ),
+    ).toBeTruthy();
     expect(
       container.querySelector(
         'a[href="https://opbnbscan.com/tx/0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6"]',
@@ -127,7 +134,7 @@ describe('Deadrop Web Console UI', () => {
       });
     };
 
-    navTo('Dual-Context & 13 On-Chain Txs');
+    navTo('Dual-Context & 14 On-Chain Txs');
     expect(container.textContent).toContain('Dual-Context Network Isolation');
     expect(container.textContent).toContain('opBNB Mainnet (204)');
     expect(container.textContent).toContain('BSC Mainnet (56)');
@@ -163,10 +170,10 @@ describe('Deadrop Web Console UI', () => {
     act(() => {
       part3Tab!.click();
     });
-    expect(container.textContent).toContain('Browser Wallet Telemetry Side-Channel Audit');
-    expect(container.textContent).toContain('api.cx.metamask.io');
-    expect(container.textContent).toContain('deadrop airlock');
-    expect(container.textContent).toContain('deadrop wrap');
+    expect(container.textContent).toContain('Empirical Browser Wallet Telemetry Side-Channel Audit');
+    expect(container.textContent).toContain('geolocation.api.cx.metamask.io');
+    expect(container.textContent).toContain('2,044');
+    expect(container.textContent).toContain('506');
     expect(container.textContent).toContain('13,000 to 8,000 NYM');
 
     navTo('Threat Model, SDK & Evidence');

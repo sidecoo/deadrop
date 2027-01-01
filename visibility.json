@@ -60,9 +60,9 @@
       "how": "Carried over @nymproject/mix-websocket (MixWebSocket) with TLS inside the Read tunnel; direct clearnet wss://:443 WebSockets are blocked by CSP (wss://*:9001) and the 9-vector browser guard (incl. SharedWorker & Trojan :9001 pinning)."
     },
     {
-      "fact": "On-chain DeadropEnvelope, DeadropPQAttestor & Mainnet proofs (13 live txs across BSC 56, opBNB 204, BSC 97 & opBNB 5611)",
+      "fact": "On-chain DeadropEnvelope, DeadropPQAttestor & Mainnet proofs (14 live txs across BSC 56, opBNB 204, BSC 97 & opBNB 5611)",
       "visible_to": ["public"],
-      "how": "Public commitment anchors on BSC Testnet (97 · Hooke BEP-736 0x71) and opBNB Testnet (5611), plus 5 live Mainnet 100%-Nym txs: opBNB Mainnet (204) dual-context self-transfer (0xc87749...85ff6), BSC Mainnet (56) official ERC-8004 AgentIdentity #426304 registration (0xdff11b...b5557), 4-lane Dual-Account BSC Mainnet USDT (0x5316c3...e75fb & 0x18f070...2c1b4 across US/UA/FI/NL exits), and BSC Mainnet (56) self-transfer (0x28c366...db90). Contracts store only salted keccak256 commitments and reportHash — never plaintext client IPs or plaintext exit node_ids."
+      "how": "Public commitment anchors on BSC Testnet (97 · Hooke BEP-736 0x71) and opBNB Testnet (5611), plus 6 live Mainnet 100%-Nym txs: real MetaMask v13.61.1 inside Deadrop OS Airlock BSC Mainnet 0.50 USDT transfer (0x95a5c1...ac6dd across IT/HU/CA Read != SE Broadcast), opBNB Mainnet (204) dual-context self-transfer (0xc87749...85ff6), BSC Mainnet (56) official ERC-8004 AgentIdentity #426304 registration (0xdff11b...b5557), 4-lane Dual-Account BSC Mainnet USDT (0x5316c3...e75fb & 0x18f070...2c1b4 across US/UA/FI/NL exits), and BSC Mainnet (56) self-transfer (0x28c366...db90). Contracts store only salted keccak256 commitments and reportHash — never plaintext client IPs or plaintext exit node_ids."
     },
     {
       "fact": "Private signing keys",

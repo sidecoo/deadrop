@@ -22,7 +22,7 @@ interface HeaderBarProps {
 
 const NAV_ITEMS: ReadonlyArray<{ id: PrimarySection; label: string }> = [
   { id: 'live-audit', label: 'Live Privacy Console' },
-  { id: 'dual-context', label: 'Dual-Context & 13 On-Chain Txs' },
+  { id: 'dual-context', label: 'Dual-Context & 14 On-Chain Txs' },
   { id: 'routing-report', label: '4-Part Routing Report' },
   { id: 'visibility-sdk', label: 'Threat Model, SDK & Evidence' },
 ];

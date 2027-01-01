@@ -48,8 +48,10 @@ const OPBNB_MAINNET_TX_HASH = '0xc87749497873de5e38b41a017e32475dcef9a944aec97b5
 const ERC8004_MAINNET_TX_HASH = '0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557';
 const DUAL_USDT_A_TX_HASH = '0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb';
 const DUAL_USDT_B_TX_HASH = '0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4';
+const METAMASK_AIRLOCK_USDT_TX_HASH = '0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd';
 
 const ONCHAIN_TXS = [
+  { chainId: 56, label: 'BSC 56 Mainnet · MetaMask v13.61.1 Airlock 0.50 USDT', hash: METAMASK_AIRLOCK_USDT_TX_HASH, block: 142767134 },
   { chainId: 204, label: 'opBNB 204 Mainnet · dual-context self-transfer', hash: OPBNB_MAINNET_TX_HASH, block: 222366622 },
   { chainId: 56, label: 'BSC 56 Mainnet · ERC-8004 AgentIdentity #426304', hash: ERC8004_MAINNET_TX_HASH, block: 142534169 },
   { chainId: 56, label: 'BSC 56 Mainnet · 4-Lane Dual-Account USDT Leg A', hash: DUAL_USDT_A_TX_HASH, block: 142534666 },
@@ -216,11 +218,12 @@ try {
     videoMismatches.length === 0 ? `all 4 surfaces pinned to https://youtu.be/${EXPECTED_DEMO_VIDEO_ID}` : `MISMATCH: ${videoMismatches.join(', ')}`,
   );
 
-  // 2b. On-chain tx count (13) and all 5 Mainnet tx hashes synchronized across ALL surfaces
+  // 2b. On-chain tx count (14) and all 6 Mainnet tx hashes synchronized across ALL surfaces
   const evTxCount = evJson.filter((item) => item.kind === 'tx').length;
   const capturesTxMatch = captures.match(/totalOnChainTxs:\s*(\d+)/);
   const capturesTxCount = capturesTxMatch ? Number(capturesTxMatch[1]) : -1;
   const requiredMainnetHashes = [
+    METAMASK_AIRLOCK_USDT_TX_HASH,
     MAINNET_TX_HASH,
     OPBNB_MAINNET_TX_HASH,
     ERC8004_MAINNET_TX_HASH,
@@ -238,9 +241,9 @@ try {
   const okTxSync = evTxCount === ONCHAIN_TXS.length && capturesTxCount === ONCHAIN_TXS.length && mainnetSynced;
   record(
     'consistency',
-    'Cross-file tx count & 5 Mainnet proofs sync',
+    'Cross-file tx count & 6 Mainnet proofs sync',
     okTxSync,
-    `evidence.json=${evTxCount} txs, captures.ts=${capturesTxCount} txs, expected=${ONCHAIN_TXS.length}, all5MainnetHashesInAll5Docs=${mainnetSynced}`,
+    `evidence.json=${evTxCount} txs, captures.ts=${capturesTxCount} txs, expected=${ONCHAIN_TXS.length}, all6MainnetHashesInAll5Docs=${mainnetSynced}`,
   );
 
   // 2c. Airlock 16-vector escape matrix & Resilience Check #17 synced to evidence.json
@@ -441,6 +444,42 @@ for (const [label, rel] of [
   } catch (e) {
     record('evidence', label, false, String(e));
   }
+}
+
+try {
+  const mm = JSON.parse(readFileSync(resolve(repoRoot, 'evidence/metamask-sidechannel.json'), 'utf8'));
+  const r1 = mm.summary?.round1DefaultMetaMask;
+  const r2 = mm.summary?.round2ProxyPlusTelemetryOff;
+  const r3 = mm.summary?.round3DeadropAirlock;
+  const mf = mm.megaFuelProbe;
+  const okMm =
+    mm.methodology?.extension?.version === '13.61.1' &&
+    Boolean(mm.methodology?.extension?.zipSha256) &&
+    (r1?.distinctExternalDomains ?? 0) > 0 &&
+    (r1?.externalClearnetPackets ?? 0) > 0 &&
+    Array.isArray(r1?.bnbRpcClearnetDomains) &&
+    r1.bnbRpcClearnetDomains.length > 0 &&
+    r2?.zeroDirectBnbRpcVerified === true &&
+    (r2?.deadropProxyMeasureRequests ?? 0) > 0 &&
+    (r2?.externalClearnetPackets ?? Infinity) < (r1?.externalClearnetPackets ?? 0) &&
+    r3?.zeroClearnetLeaksVerified === true &&
+    r3?.distinctExternalDomains === 0 &&
+    r3?.externalClearnetPackets === 0 &&
+    r3?.exitContainerOnlyNymVerified === true &&
+    r3?.exitContainerNonNymPackets === 0 &&
+    r3?.mainnetUsdtTxConfirmed === true &&
+    r3?.mainnetUsdtTxHash === METAMASK_AIRLOCK_USDT_TX_HASH &&
+    r3?.distinctReadVsBroadcastVerified === true &&
+    Boolean(r1?.pcapSha256 && r2?.pcapSha256 && r3?.pcapSha256 && r3?.exitPcapSha256) &&
+    mf?.endpoint === 'https://bsc-megafuel.nodereal.io';
+  record(
+    'metamask',
+    '3-Round Docker Chromium + MetaMask v13.61.1 tcpdump + BSC 56 0.50 USDT + MegaFuel Probe',
+    okMm,
+    `R1=${r1?.distinctExternalDomains}d/${r1?.externalClearnetPackets}pkts -> R2=${r2?.distinctExternalDomains}d/${r2?.externalClearnetPackets}pkts (0 BNB clearnet) -> R3=${r3?.distinctExternalDomains}d/${r3?.externalClearnetPackets}pkts (tx=${String(r3?.mainnetUsdtTxHash ?? '').slice(0, 14)}…, block=#${r3?.mainnetUsdtBlock}, exitNonNym=${r3?.exitContainerNonNymPackets}, MegaFuel sponsorable=${mf?.sponsored})`,
+  );
+} catch (e) {
+  record('metamask', '3-Round Docker Chromium + MetaMask v13.61.1 tcpdump', false, String(e));
 }
 
 try {

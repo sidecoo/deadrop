@@ -1,0 +1,1680 @@
+{
+  "generatedAt": "2027-01-01T14:25:52.919Z",
+  "methodology": {
+    "browser": "Debian Chromium 156 (Playwright + Xvfb, pure-CDP MetaMask interaction with zero JS injection)",
+    "extension": {
+      "name": "MetaMask Chrome Extension (official GitHub release, unmodified)",
+      "version": "13.61.1",
+      "sourceUrl": "https://github.com/MetaMask/metamask-extension/releases/download/v13.61.1/metamask-chrome-13.61.1.zip",
+      "zipSizeBytes": 23433149,
+      "zipSha256": "8ca334c5d086f2b269c7f7f820b90ce631282d1074780127b0a06c673f3b3d1c"
+    },
+    "captureTool": "tcpdump 4.99.5 (-i any -s 0 -nn -U -w roundN.pcap) + pure-stdlib DNS/TLS-SNI/HTTP pcap parser (docker/metamask-audit/parse-pcap.py)",
+    "captureBoundary": "Two-phase design (--phase setup before tcpdump -> --phase measure inside tcpdump) so steady-state comparison has zero onboarding-window contamination.",
+    "reproduceCommand": "bash docker/metamask-audit/run-metamask-audit.sh",
+    "chainId": 56,
+    "network": "BNB Smart Chain Mainnet",
+    "walletAddress": "0x7276720385A12c863f33018E190E96B1A3278cD8",
+    "sharedWorkflow": [
+      "Unlock already-configured MetaMask v13.61.1 profile inside Docker Chromium (fresh browser launch inside tcpdump window)",
+      "Connect loopback test dApp (http://127.0.0.1:4173) via window.ethereum (eth_requestAccounts)",
+      "Switch/confirm BSC Mainnet (0x38) and run identical 5-call wallet RPC read suite: eth_chainId, eth_blockNumber, eth_getBalance, USDT.balanceOf, eth_getTransactionCount",
+      "Dwell 20s across MetaMask Home/Activity views so natural background polling & telemetry fire identically",
+      "Round 3 additionally signs & broadcasts a live 0.50 USDT BSC Mainnet transfer through MetaMask -> deadrop proxy over live Nym Mixnet"
+    ]
+  },
+  "summary": {
+    "round1DefaultMetaMask": {
+      "distinctExternalDomains": 29,
+      "externalClearnetPackets": 2044,
+      "externalClearnetBytes": 587692,
+      "bnbRpcClearnetDomains": [
+        "bsc-mainnet.infura.io"
+      ],
+      "pcapSha256": "af3945c38412ce234188fbfdc806c20c8bb63b3439ea569996fb1f8e71ee32f4"
+    },
+    "round2ProxyPlusTelemetryOff": {
+      "distinctExternalDomains": 13,
+      "externalClearnetPackets": 506,
+      "externalClearnetBytes": 123661,
+      "domainReductionPct": 55.2,
+      "packetReductionPct": 75.2,
+      "bnbRpcClearnetDomains": [],
+      "zeroDirectBnbRpcVerified": true,
+      "deadropProxyMeasureRequests": 14,
+      "deadropProxyTotalRequests": 17,
+      "residualSideChannelDomains": [
+        "metamask.github.io",
+        "mainnet.infura.io",
+        "base-mainnet.infura.io",
+        "monad-mainnet.infura.io",
+        "polygon-mainnet.infura.io",
+        "arbitrum-mainnet.infura.io",
+        "optimism-mainnet.infura.io",
+        "linea-mainnet.infura.io",
+        "update.googleapis.com",
+        "accounts.api.cx.metamask.io",
+        "optimizationguide-pa.googleapis.com",
+        "accounts.google.com",
+        "user-storage.api.cx.metamask.io"
+      ],
+      "pcapSha256": "29b8f81adfa24712ef1536519b97f5b4f0e93d93acf1cbba197ee22ac9d41c6d"
+    },
+    "round3DeadropAirlock": {
+      "distinctExternalDomains": 0,
+      "externalClearnetPackets": 0,
+      "externalClearnetBytes": 0,
+      "blockedLocalDnsAttemptDomains": 30,
+      "bnbRpcClearnetDomains": [],
+      "zeroClearnetLeaksVerified": true,
+      "deadropProxyMeasureRequests": 46,
+      "deadropProxyMeasurePaddedPayloads": 46,
+      "deadropProxyTotalRequests": 51,
+      "deadropProxyTotalPaddedPayloads": 51,
+      "exitContainerNonNymPackets": 0,
+      "exitContainerOnlyNymVerified": true,
+      "mainnetUsdtTxConfirmed": true,
+      "mainnetUsdtTxHash": "0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd",
+      "mainnetUsdtBlock": 142767134,
+      "distinctReadVsBroadcastVerified": true,
+      "pcapSha256": "8d44100b0191c67c80b14e7d6fe4f3cd1bba89dd25ca5fe8f4b43a24c01acb95",
+      "exitPcapSha256": "5dacf0f6b1a26b9d805e81f3723060be18932973f56a98f48ded4147b8410c1c"
+    }
+  },
+  "megaFuelProbe": {
+    "probedAt": "2027-01-01T14:25:52.302Z",
+    "endpoint": "https://bsc-megafuel.nodereal.io",
+    "chainIdResponse": {
+      "httpStatus": 200,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": "0x38"
+      }
+    },
+    "pmIsSponsorablePayload": {
+      "from": "0x7276720385A12c863f33018E190E96B1A3278cD8",
+      "to": "0x55d398326f99059fF775485246999027B3197955",
+      "gas": "0x11170",
+      "gasPrice": "0x0",
+      "value": "0x0",
+      "amountUsdt": "0.50"
+    },
+    "pmIsSponsorableResponse": {
+      "httpStatus": 200,
+      "body": {
+        "jsonrpc": "2.0",
+        "id": 1,
+        "result": {
+          "sponsorable": false
+        }
+      }
+    },
+    "sponsored": false,
+    "conclusion": "MegaFuel public endpoint is live (chainId 0x38) and returned sponsorable=false for unauthenticated 0-gas BSC Mainnet USDT transfers; partner policy API key (/v1/<API_KEY>) or active Gasless Carnival campaign policy is required. Deadrop therefore executed the real BSC Mainnet 0.50 USDT transfer with standard BNB gas via MetaMask -> deadrop proxy over live Nym Mixnet."
+  },
+  "rounds": {
+    "round1DefaultMetaMask": {
+      "label": "Round 1 · Unmodified Default MetaMask v13.61.1 (Direct Clearnet)",
+      "networkTopology": "External internet bridge (default route, clearnet DNS)",
+      "routes": [
+        "default via 172.24.0.1 dev eth0 ",
+        "172.24.0.0/16 dev eth0 proto kernel scope link src 172.24.0.2"
+      ],
+      "driver": {
+        "round": 1,
+        "startedAt": "2027-01-01T14:17:05.528Z",
+        "completedAt": "2027-01-01T14:18:17.195Z",
+        "metamaskVersion": "13.61.1",
+        "extensionId": "kopddjpleolcmbinpndilkodehlgmpgp",
+        "configuredRpcMode": "default-metamask-bsc-infura",
+        "disableTelemetry": false,
+        "telemetryActions": [
+          "onboarding:kept-shipped-default-metametrics-checked"
+        ],
+        "walletAddress": "0x7276720385A12c863f33018E190E96B1A3278cD8",
+        "connectedAccounts": [
+          "0x651ba9573bd4e3a8db63d9e568091d2e0eeba610"
+        ],
+        "rpcResults": {
+          "eth_chainId": "0x38",
+          "eth_blockNumber": "0x882700c",
+          "blockNumber": 142766092,
+          "bnbBalanceWei": "1000000000000000",
+          "bnbBalanceFormatted": "0.001000",
+          "usdtBalanceUnits": "500000000000000000",
+          "usdtBalanceFormatted": "0.5000",
+          "nonce": 0
+        },
+        "dwellMs": 20000,
+        "transaction": null,
+        "ok": true
+      },
+      "pcap": {
+        "pcapFile": "round1.pcap",
+        "pcapSha256": "af3945c38412ce234188fbfdc806c20c8bb63b3439ea569996fb1f8e71ee32f4",
+        "pcapSizeBytes": 8127102,
+        "linkType": 276,
+        "totalPacketsCaptured": 4633,
+        "arpPackets": 4,
+        "externalClearnetPackets": 2044,
+        "externalClearnetBytes": 587692,
+        "externalPorts": {
+          "443": 2033,
+          "5228": 11
+        },
+        "distinctExternalDomains": 29,
+        "distinctTlsSniDomains": 25,
+        "distinctBlockedLocalDnsDomains": 14,
+        "httpHostsObserved": {
+          "127.0.0.1:4173": 2
+        },
+        "categorySummary": {
+          "metamask_telemetry_vendor": {
+            "domains": 7,
+            "outboundPackets": 954,
+            "outboundBytes": 353968,
+            "dnsQueries": 14,
+            "tlsClientHellos": 8
+          },
+          "other_clearnet": {
+            "domains": 3,
+            "outboundPackets": 494,
+            "outboundBytes": 80585,
+            "dnsQueries": 6,
+            "tlsClientHellos": 9
+          },
+          "infura_default_rpc": {
+            "domains": 12,
+            "outboundPackets": 485,
+            "outboundBytes": 110283,
+            "dnsQueries": 28,
+            "tlsClientHellos": 23
+          },
+          "browser_background": {
+            "domains": 7,
+            "outboundPackets": 111,
+            "outboundBytes": 42856,
+            "dnsQueries": 13,
+            "tlsClientHellos": 8
+          }
+        },
+        "domains": [
+          {
+            "domain": "geolocation.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 667,
+            "outboundBytes": 100582,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "104.18.30.173"
+            ]
+          },
+          {
+            "domain": "api.hyperliquid.xyz",
+            "category": "other_clearnet",
+            "dnsQueries": 2,
+            "tlsClientHellos": 6,
+            "outboundPackets": 460,
+            "outboundBytes": 70112,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "65.9.180.123"
+            ]
+          },
+          {
+            "domain": "sentry.io",
+            "category": "metamask_telemetry_vendor",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 166,
+            "outboundBytes": 174102,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "34.8.226.60"
+            ]
+          },
+          {
+            "domain": "solana-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 4,
+            "tlsClientHellos": 2,
+            "outboundPackets": 61,
+            "outboundBytes": 14627,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "54.64.247.145"
+            ]
+          },
+          {
+            "domain": "api.segment.io",
+            "category": "metamask_telemetry_vendor",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 58,
+            "outboundBytes": 58690,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "44.236.186.200"
+            ]
+          },
+          {
+            "domain": "bsc-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 55,
+            "outboundBytes": 11104,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "54.65.123.65"
+            ]
+          },
+          {
+            "domain": "bitcoin-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 48,
+            "outboundBytes": 9587,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "107.20.198.96"
+            ]
+          },
+          {
+            "domain": "monad-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 44,
+            "outboundBytes": 10444,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "54.64.113.43"
+            ]
+          },
+          {
+            "domain": "mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 4,
+            "tlsClientHellos": 2,
+            "outboundPackets": 40,
+            "outboundBytes": 8985,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "57.182.233.184"
+            ]
+          },
+          {
+            "domain": "base-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 39,
+            "outboundBytes": 6714,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "52.199.236.104"
+            ]
+          },
+          {
+            "domain": "polygon-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 37,
+            "outboundBytes": 8636,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "35.72.123.198"
+            ]
+          },
+          {
+            "domain": "optimism-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 35,
+            "outboundBytes": 8430,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "13.193.2.227"
+            ]
+          },
+          {
+            "domain": "tron-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 4,
+            "outboundPackets": 33,
+            "outboundBytes": 11476,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "32.194.213.175",
+              "67.202.57.100"
+            ]
+          },
+          {
+            "domain": "arbitrum-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 33,
+            "outboundBytes": 6324,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "13.192.193.211"
+            ]
+          },
+          {
+            "domain": "linea-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 33,
+            "outboundBytes": 6347,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "52.199.79.219"
+            ]
+          },
+          {
+            "domain": "update.googleapis.com",
+            "category": "browser_background",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 28,
+            "outboundBytes": 8989,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "74.125.204.113"
+            ]
+          },
+          {
+            "domain": "stellar-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 27,
+            "outboundBytes": 7609,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "100.61.93.174"
+            ]
+          },
+          {
+            "domain": "gateway.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 25,
+            "outboundBytes": 7204,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "104.18.30.173"
+            ]
+          },
+          {
+            "domain": "android.clients.google.com",
+            "category": "browser_background",
+            "dnsQueries": 2,
+            "tlsClientHellos": 0,
+            "outboundPackets": 22,
+            "outboundBytes": 9654,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "64.233.188.102",
+              "74.125.204.113"
+            ]
+          },
+          {
+            "domain": "cdn.contentful.com",
+            "category": "other_clearnet",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 18,
+            "outboundBytes": 6508,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "146.75.47.18"
+            ]
+          },
+          {
+            "domain": "firebaseinstallations.googleapis.com",
+            "category": "browser_background",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 18,
+            "outboundBytes": 6978,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "172.217.113.4"
+            ]
+          },
+          {
+            "domain": "static.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 17,
+            "outboundBytes": 5959,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "13.32.230.26"
+            ]
+          },
+          {
+            "domain": "metamask.github.io",
+            "category": "other_clearnet",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 16,
+            "outboundBytes": 3965,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "185.199.110.153"
+            ]
+          },
+          {
+            "domain": "accounts.google.com",
+            "category": "browser_background",
+            "dnsQueries": 2,
+            "tlsClientHellos": 0,
+            "outboundPackets": 16,
+            "outboundBytes": 5864,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "74.125.203.84"
+            ]
+          },
+          {
+            "domain": "authentication.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 15,
+            "outboundBytes": 6975,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "104.18.31.173"
+            ]
+          },
+          {
+            "domain": "optimizationguide-pa.googleapis.com",
+            "category": "browser_background",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 12,
+            "outboundBytes": 6231,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "172.217.115.4"
+            ]
+          },
+          {
+            "domain": "mtalk.google.com",
+            "category": "browser_background",
+            "dnsQueries": 1,
+            "tlsClientHellos": 2,
+            "outboundPackets": 11,
+            "outboundBytes": 4836,
+            "ports": [
+              "5228"
+            ],
+            "ips": [
+              "142.251.170.188"
+            ]
+          },
+          {
+            "domain": "push.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "dnsQueries": 2,
+            "tlsClientHellos": 0,
+            "outboundPackets": 6,
+            "outboundBytes": 456,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "104.18.30.173",
+              "104.18.31.173"
+            ]
+          },
+          {
+            "domain": "fcmregistrations.googleapis.com",
+            "category": "browser_background",
+            "dnsQueries": 2,
+            "tlsClientHellos": 0,
+            "outboundPackets": 4,
+            "outboundBytes": 304,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "172.217.113.4",
+              "172.217.115.4"
+            ]
+          }
+        ],
+        "blockedLocalDnsAttempts": [
+          {
+            "domain": "accounts.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "chomp.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "client-config.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "dapp-scanning.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "notification.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "npm-ota.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "on-ramp-cache.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "price.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "subscription.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "terminal.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "token.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "tokens.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "trigger.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "user-storage.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          }
+        ],
+        "externalDestinations": {
+          "104.18.30.173:443": 696,
+          "65.9.180.123:443": 460,
+          "34.8.226.60:443": 166,
+          "54.64.247.145:443": 61,
+          "44.236.186.200:443": 58,
+          "54.65.123.65:443": 55,
+          "107.20.198.96:443": 48,
+          "54.64.113.43:443": 44,
+          "57.182.233.184:443": 40,
+          "52.199.236.104:443": 39,
+          "74.125.204.113:443": 38,
+          "35.72.123.198:443": 37,
+          "13.193.2.227:443": 35,
+          "52.199.79.219:443": 33,
+          "13.192.193.211:443": 33,
+          "100.61.93.174:443": 27,
+          "32.194.213.175:443": 26,
+          "172.217.113.4:443": 20,
+          "146.75.47.18:443": 18,
+          "104.18.31.173:443": 17,
+          "13.32.230.26:443": 17,
+          "74.125.203.84:443": 16,
+          "185.199.110.153:443": 16,
+          "172.217.115.4:443": 14,
+          "64.233.188.102:443": 12,
+          "142.251.170.188:5228": 11,
+          "67.202.57.100:443": 7
+        },
+        "internalTopDestinations": {
+          "172.24.0.2:52862": 982,
+          "172.24.0.2:48172": 348,
+          "172.24.0.2:48110": 95,
+          "127.0.0.11:49367": 89,
+          "172.24.0.2:34822": 86,
+          "172.24.0.2:49306": 70,
+          "172.24.0.2:50554": 51,
+          "172.24.0.2:48004": 51,
+          "172.24.0.2:47994": 42,
+          "172.24.0.2:43610": 35,
+          "172.24.0.2:37480": 35,
+          "172.24.0.2:38036": 34
+        }
+      }
+    },
+    "round2ProxyPlusTelemetryOff": {
+      "label": "Round 2 · MetaMask Pointed at deadrop proxy + Privacy Toggles OFF (Internet Host)",
+      "networkTopology": "Dual-homed (internet bridge + internal deadrop-exit:8545) — simulates desktop MetaMask over local deadrop proxy",
+      "routes": [
+        "default via 172.24.0.1 dev eth0 ",
+        "172.24.0.0/16 dev eth0 proto kernel scope link src 172.24.0.3 ",
+        "172.25.0.0/16 dev eth1 proto kernel scope link src 172.25.0.3"
+      ],
+      "driver": {
+        "round": 2,
+        "startedAt": "2027-01-01T14:20:10.327Z",
+        "completedAt": "2027-01-01T14:21:29.526Z",
+        "metamaskVersion": "13.61.1",
+        "extensionId": "kopddjpleolcmbinpndilkodehlgmpgp",
+        "configuredRpcMode": "custom-rpc:http://deadrop-exit:8545",
+        "disableTelemetry": true,
+        "telemetryActions": [
+          "onboarding:unchecked-metametrics-basic-usage-data",
+          "settings-privacy:basic-functionality-off(ack=true,confirmed=true)",
+          "settings-privacy:metametrics-confirmed-off",
+          "settings-privacy:marketing-data-confirmed-off"
+        ],
+        "walletAddress": "0x7276720385A12c863f33018E190E96B1A3278cD8",
+        "connectedAccounts": [
+          "0x7276720385a12c863f33018e190e96b1a3278cd8"
+        ],
+        "rpcResults": {
+          "eth_chainId": "0x38",
+          "eth_blockNumber": "0x88271ab",
+          "blockNumber": 142766507,
+          "bnbBalanceWei": "1000000000000000",
+          "bnbBalanceFormatted": "0.001000",
+          "usdtBalanceUnits": "500000000000000000",
+          "usdtBalanceFormatted": "0.5000",
+          "nonce": 0
+        },
+        "dwellMs": 20000,
+        "transaction": null,
+        "ok": true
+      },
+      "deadropExitHealthBefore": {
+        "status": "ok",
+        "chainId": 56,
+        "strict": true,
+        "allowMainnetBroadcast": true,
+        "kAnon": 0,
+        "padBytes": 2048,
+        "keepaliveMs": 40000,
+        "defaults": {
+          "readDoh": "Quad9 Unfiltered (9.9.9.10)",
+          "broadcastDoh": "AdGuard Unfiltered (94.140.14.140)",
+          "readRpcOperator": "bsc-rpc.publicnode.com",
+          "broadcastRpcOperator": "bsc-dataseed.bnbchain.org"
+        },
+        "stats": {
+          "totalRequests": 3,
+          "readRequests": 3,
+          "broadcastRequests": 0,
+          "blockedRequests": 0,
+          "decoyQueriesEmitted": 0,
+          "paddedPayloads": 3
+        },
+        "laneSummary": {
+          "totalActiveLanes": 1,
+          "readLanes": 1,
+          "broadcastLanes": 0,
+          "keepalivesSent": 1,
+          "reconnections": 0
+        }
+      },
+      "deadropExitHealthAfter": {
+        "status": "ok",
+        "chainId": 56,
+        "strict": true,
+        "allowMainnetBroadcast": true,
+        "kAnon": 0,
+        "padBytes": 2048,
+        "keepaliveMs": 40000,
+        "defaults": {
+          "readDoh": "Quad9 Unfiltered (9.9.9.10)",
+          "broadcastDoh": "AdGuard Unfiltered (94.140.14.140)",
+          "readRpcOperator": "bsc-rpc.publicnode.com",
+          "broadcastRpcOperator": "bsc-dataseed.bnbchain.org"
+        },
+        "stats": {
+          "totalRequests": 17,
+          "readRequests": 17,
+          "broadcastRequests": 0,
+          "blockedRequests": 0,
+          "decoyQueriesEmitted": 0,
+          "paddedPayloads": 17
+        },
+        "laneSummary": {
+          "totalActiveLanes": 2,
+          "readLanes": 2,
+          "broadcastLanes": 0,
+          "keepalivesSent": 1,
+          "reconnections": 0
+        }
+      },
+      "deadropExitLanes": [
+        {
+          "ts": "2027-01-01T14:18:43.310Z",
+          "event": "lane_ready",
+          "role": "read",
+          "chainId": 56,
+          "nodeId": 3284,
+          "subnet24": "91.226.227.0/24",
+          "location": "NL",
+          "reconnections": 0
+        },
+        {
+          "ts": "2027-01-01T14:20:46.225Z",
+          "event": "lane_ready",
+          "role": "read",
+          "chainId": 56,
+          "nodeId": 2941,
+          "subnet24": "85.137.170.0/24",
+          "location": "SE",
+          "reconnections": 0
+        }
+      ],
+      "pcap": {
+        "pcapFile": "round2.pcap",
+        "pcapSha256": "29b8f81adfa24712ef1536519b97f5b4f0e93d93acf1cbba197ee22ac9d41c6d",
+        "pcapSizeBytes": 684340,
+        "linkType": 276,
+        "totalPacketsCaptured": 1250,
+        "arpPackets": 4,
+        "externalClearnetPackets": 506,
+        "externalClearnetBytes": 123661,
+        "externalPorts": {
+          "443": 506
+        },
+        "distinctExternalDomains": 13,
+        "distinctTlsSniDomains": 11,
+        "distinctBlockedLocalDnsDomains": 4,
+        "httpHostsObserved": {
+          "deadrop-exit:8545": 14,
+          "127.0.0.1:4173": 2
+        },
+        "categorySummary": {
+          "other_clearnet": {
+            "domains": 1,
+            "outboundPackets": 117,
+            "outboundBytes": 16891,
+            "dnsQueries": 4,
+            "tlsClientHellos": 3
+          },
+          "infura_default_rpc": {
+            "domains": 7,
+            "outboundPackets": 287,
+            "outboundBytes": 69814,
+            "dnsQueries": 14,
+            "tlsClientHellos": 10
+          },
+          "browser_background": {
+            "domains": 3,
+            "outboundPackets": 65,
+            "outboundBytes": 23291,
+            "dnsQueries": 6,
+            "tlsClientHellos": 3
+          },
+          "metamask_telemetry_vendor": {
+            "domains": 2,
+            "outboundPackets": 37,
+            "outboundBytes": 13665,
+            "dnsQueries": 4,
+            "tlsClientHellos": 1
+          }
+        },
+        "domains": [
+          {
+            "domain": "metamask.github.io",
+            "category": "other_clearnet",
+            "dnsQueries": 4,
+            "tlsClientHellos": 3,
+            "outboundPackets": 117,
+            "outboundBytes": 16891,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "185.199.110.153",
+              "185.199.111.153"
+            ]
+          },
+          {
+            "domain": "mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 47,
+            "outboundBytes": 10546,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "57.182.233.184"
+            ]
+          },
+          {
+            "domain": "base-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 43,
+            "outboundBytes": 8835,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "16.76.59.216"
+            ]
+          },
+          {
+            "domain": "monad-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 41,
+            "outboundBytes": 9588,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "54.64.113.43"
+            ]
+          },
+          {
+            "domain": "polygon-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 40,
+            "outboundBytes": 10493,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "35.72.123.198"
+            ]
+          },
+          {
+            "domain": "arbitrum-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 39,
+            "outboundBytes": 10557,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "18.178.94.106"
+            ]
+          },
+          {
+            "domain": "optimism-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 39,
+            "outboundBytes": 10487,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "13.193.2.227"
+            ]
+          },
+          {
+            "domain": "linea-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 38,
+            "outboundBytes": 9308,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "57.182.233.161"
+            ]
+          },
+          {
+            "domain": "update.googleapis.com",
+            "category": "browser_background",
+            "dnsQueries": 2,
+            "tlsClientHellos": 2,
+            "outboundPackets": 37,
+            "outboundBytes": 13601,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "173.194.174.101"
+            ]
+          },
+          {
+            "domain": "accounts.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 35,
+            "outboundBytes": 13513,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "104.18.31.173"
+            ]
+          },
+          {
+            "domain": "optimizationguide-pa.googleapis.com",
+            "category": "browser_background",
+            "dnsQueries": 2,
+            "tlsClientHellos": 1,
+            "outboundPackets": 14,
+            "outboundBytes": 4504,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "172.217.118.4"
+            ]
+          },
+          {
+            "domain": "accounts.google.com",
+            "category": "browser_background",
+            "dnsQueries": 2,
+            "tlsClientHellos": 0,
+            "outboundPackets": 14,
+            "outboundBytes": 5186,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "64.233.187.84"
+            ]
+          },
+          {
+            "domain": "user-storage.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "dnsQueries": 2,
+            "tlsClientHellos": 0,
+            "outboundPackets": 2,
+            "outboundBytes": 152,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "104.18.31.173"
+            ]
+          }
+        ],
+        "blockedLocalDnsAttempts": [
+          {
+            "domain": "authentication.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "client-config.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "geolocation.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "oidc.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 2,
+            "externalPacketsEmitted": 0
+          }
+        ],
+        "externalDestinations": {
+          "185.199.110.153:443": 65,
+          "185.199.111.153:443": 52,
+          "57.182.233.184:443": 47,
+          "16.76.59.216:443": 43,
+          "54.64.113.43:443": 41,
+          "35.72.123.198:443": 40,
+          "18.178.94.106:443": 39,
+          "13.193.2.227:443": 39,
+          "57.182.233.161:443": 38,
+          "173.194.174.101:443": 37,
+          "104.18.31.173:443": 37,
+          "64.233.187.84:443": 14,
+          "172.217.118.4:443": 14
+        },
+        "internalTopDestinations": {
+          "172.24.0.3:37958": 73,
+          "172.24.0.3:33278": 63,
+          "172.25.0.2:8545": 55,
+          "172.24.0.3:43544": 54,
+          "172.24.0.3:58248": 45,
+          "172.24.0.3:48740": 45,
+          "172.24.0.3:52114": 40,
+          "172.24.0.3:36636": 39,
+          "172.24.0.3:43930": 39,
+          "127.0.0.11:52212": 38,
+          "172.24.0.3:33180": 38,
+          "172.24.0.3:44808": 37
+        }
+      }
+    },
+    "round3DeadropAirlock": {
+      "label": "Round 3 · MetaMask Inside Deadrop OS Airlock (internal: true — ONLY deadrop-exit:8545)",
+      "networkTopology": "Isolated internal-only bridge (zero default route, zero clearnet DNS; ONLY http://deadrop-exit:8545 reachable)",
+      "routes": [
+        "172.25.0.0/16 dev eth0 proto kernel scope link src 172.25.0.3"
+      ],
+      "driver": {
+        "round": 3,
+        "startedAt": "2027-01-01T14:23:01.918Z",
+        "completedAt": "2027-01-01T14:25:42.311Z",
+        "metamaskVersion": "13.61.1",
+        "extensionId": "kopddjpleolcmbinpndilkodehlgmpgp",
+        "configuredRpcMode": "custom-rpc:http://deadrop-exit:8545",
+        "disableTelemetry": true,
+        "telemetryActions": [
+          "onboarding:unchecked-metametrics-basic-usage-data",
+          "settings-privacy:basic-functionality-off(ack=true,confirmed=true)",
+          "settings-privacy:metametrics-confirmed-off",
+          "settings-privacy:marketing-data-confirmed-off"
+        ],
+        "walletAddress": "0x7276720385A12c863f33018E190E96B1A3278cD8",
+        "connectedAccounts": [
+          "0x7276720385a12c863f33018e190e96b1a3278cd8"
+        ],
+        "rpcResults": {
+          "eth_chainId": "0x38",
+          "eth_blockNumber": "0x88272f3",
+          "blockNumber": 142766835,
+          "bnbBalanceWei": "1000000000000000",
+          "bnbBalanceFormatted": "0.001000",
+          "usdtBalanceUnits": "500000000000000000",
+          "usdtBalanceFormatted": "0.5000",
+          "nonce": 0
+        },
+        "dwellMs": 20000,
+        "transaction": {
+          "txHash": "0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd",
+          "from": "0x7276720385A12c863f33018E190E96B1A3278cD8",
+          "to": "0xb892BaBCccf960df10f84830060B5287416e2939",
+          "token": "0x55d398326f99059fF775485246999027B3197955",
+          "usdtAmount": "0.5",
+          "blockNumber": 142767134,
+          "gasUsed": "29703",
+          "gasPriceWei": "100000000",
+          "status": "0x1",
+          "explorerUrl": "https://bscscan.com/tx/0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd",
+          "client": "MetaMask Chrome Extension v13.61.1 inside Docker Chromium (pure-CDP confirmation)"
+        },
+        "ok": true
+      },
+      "deadropExitHealthBefore": {
+        "status": "ok",
+        "chainId": 56,
+        "strict": true,
+        "allowMainnetBroadcast": true,
+        "kAnon": 0,
+        "padBytes": 2048,
+        "keepaliveMs": 40000,
+        "defaults": {
+          "readDoh": "Quad9 Unfiltered (9.9.9.10)",
+          "broadcastDoh": "AdGuard Unfiltered (94.140.14.140)",
+          "readRpcOperator": "bsc-rpc.publicnode.com",
+          "broadcastRpcOperator": "bsc-dataseed.bnbchain.org"
+        },
+        "stats": {
+          "totalRequests": 5,
+          "readRequests": 5,
+          "broadcastRequests": 0,
+          "blockedRequests": 0,
+          "decoyQueriesEmitted": 0,
+          "paddedPayloads": 5
+        },
+        "laneSummary": {
+          "totalActiveLanes": 1,
+          "readLanes": 1,
+          "broadcastLanes": 0,
+          "keepalivesSent": 0,
+          "reconnections": 0
+        }
+      },
+      "deadropExitHealthAfter": {
+        "status": "ok",
+        "chainId": 56,
+        "strict": true,
+        "allowMainnetBroadcast": true,
+        "kAnon": 0,
+        "padBytes": 2048,
+        "keepaliveMs": 40000,
+        "defaults": {
+          "readDoh": "Quad9 Unfiltered (9.9.9.10)",
+          "broadcastDoh": "AdGuard Unfiltered (94.140.14.140)",
+          "readRpcOperator": "bsc-rpc.publicnode.com",
+          "broadcastRpcOperator": "bsc-dataseed.bnbchain.org"
+        },
+        "stats": {
+          "totalRequests": 51,
+          "readRequests": 49,
+          "broadcastRequests": 2,
+          "blockedRequests": 0,
+          "decoyQueriesEmitted": 0,
+          "paddedPayloads": 51
+        },
+        "laneSummary": {
+          "totalActiveLanes": 4,
+          "readLanes": 3,
+          "broadcastLanes": 1,
+          "keepalivesSent": 0,
+          "reconnections": 0
+        }
+      },
+      "deadropExitLanes": [
+        {
+          "ts": "2027-01-01T14:21:55.140Z",
+          "event": "lane_ready",
+          "role": "read",
+          "chainId": 56,
+          "nodeId": 2782,
+          "subnet24": "57.131.13.0/24",
+          "location": "IT",
+          "reconnections": 0
+        },
+        {
+          "ts": "2027-01-01T14:23:35.410Z",
+          "event": "lane_ready",
+          "role": "read",
+          "chainId": 56,
+          "nodeId": 2785,
+          "subnet24": "37.221.208.0/24",
+          "location": "HU",
+          "reconnections": 0
+        },
+        {
+          "ts": "2027-01-01T14:24:44.616Z",
+          "event": "lane_ready",
+          "role": "read",
+          "chainId": 56,
+          "nodeId": 3070,
+          "subnet24": "148.113.203.0/24",
+          "location": "CA",
+          "reconnections": 0
+        },
+        {
+          "ts": "2027-01-01T14:25:30.097Z",
+          "event": "lane_ready",
+          "role": "broadcast",
+          "chainId": 56,
+          "nodeId": 2822,
+          "subnet24": "167.104.104.0/24",
+          "location": "SE",
+          "reconnections": 0
+        }
+      ],
+      "distinctReadVsBroadcastVerified": true,
+      "pcap": {
+        "pcapFile": "round3.pcap",
+        "pcapSha256": "8d44100b0191c67c80b14e7d6fe4f3cd1bba89dd25ca5fe8f4b43a24c01acb95",
+        "pcapSizeBytes": 1596354,
+        "linkType": 276,
+        "totalPacketsCaptured": 12575,
+        "arpPackets": 0,
+        "externalClearnetPackets": 0,
+        "externalClearnetBytes": 0,
+        "externalPorts": {},
+        "distinctExternalDomains": 0,
+        "distinctTlsSniDomains": 0,
+        "distinctBlockedLocalDnsDomains": 30,
+        "httpHostsObserved": {
+          "deadrop-exit:8545": 46,
+          "127.0.0.1:4173": 2
+        },
+        "categorySummary": {},
+        "domains": [],
+        "blockedLocalDnsAttempts": [
+          {
+            "domain": "ancient-quaint-water.base-mainnet.quiknode.pro",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 515,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "icy-attentive-sky.monad-mainnet.quiknode.pro",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 514,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "powerful-radial-aura.matic.quiknode.pro",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 514,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "patient-sleek-daylight.linea-mainnet.quiknode.pro",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 513,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "holy-convincing-diagram.optimism.quiknode.pro",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 512,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "purple-young-mansion.arbitrum-mainnet.quiknode.pro",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 509,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "dimensional-special-breeze.quiknode.pro",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 470,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "price.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 371,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "polygon-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 180,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "arbitrum-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 179,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "base-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 179,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 179,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "monad-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 179,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "linea-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 178,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "optimism-mainnet.infura.io",
+            "category": "infura_default_rpc",
+            "localDnsAttempts": 177,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "authentication.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 144,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "tx-sentinel-ethereum-mainnet.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 142,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "geolocation.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 141,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "acl.execution.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 129,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "accounts.google.com",
+            "category": "browser_background",
+            "localDnsAttempts": 72,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "accounts.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 60,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "static.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 60,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "tokens.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 42,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "gas.api.cx.metamask.io",
+            "category": "metamask_telemetry_vendor",
+            "localDnsAttempts": 36,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "update.googleapis.com",
+            "category": "browser_background",
+            "localDnsAttempts": 36,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "chainid.network",
+            "category": "other_clearnet",
+            "localDnsAttempts": 12,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "metamask.github.io",
+            "category": "other_clearnet",
+            "localDnsAttempts": 12,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "optimizationguide-pa.googleapis.com",
+            "category": "browser_background",
+            "localDnsAttempts": 12,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "redirector.gvt1.com",
+            "category": "browser_background",
+            "localDnsAttempts": 11,
+            "externalPacketsEmitted": 0
+          },
+          {
+            "domain": "clients2.google.com",
+            "category": "browser_background",
+            "localDnsAttempts": 6,
+            "externalPacketsEmitted": 0
+          }
+        ],
+        "externalDestinations": {},
+        "internalTopDestinations": {
+          "127.0.0.11:45373": 6087,
+          "172.25.0.2:8545": 154,
+          "127.0.0.11:icmp": 80,
+          "172.25.0.3:36594": 21,
+          "172.25.0.3:49390": 16,
+          "172.25.0.3:48860": 15,
+          "127.0.0.1:4173": 13,
+          "172.25.0.3:36590": 11,
+          "172.25.0.3:46422": 9,
+          "172.25.0.3:48872": 9,
+          "172.25.0.3:35226": 9,
+          "172.25.0.3:35232": 9
+        }
+      },
+      "exitNamespacePcap": {
+        "pcapFile": "round3-exit.pcap",
+        "pcapSha256": "5dacf0f6b1a26b9d805e81f3723060be18932973f56a98f48ded4147b8410c1c",
+        "pcapSizeBytes": 102112993,
+        "linkType": 276,
+        "totalPacketsCaptured": 108353,
+        "arpPackets": 8,
+        "externalClearnetPackets": 51421,
+        "externalClearnetBytes": 54009709,
+        "externalPorts": {
+          "443": 1286,
+          "9001": 50135
+        },
+        "distinctExternalDomains": 6,
+        "distinctTlsSniDomains": 5,
+        "distinctBlockedLocalDnsDomains": 0,
+        "httpHostsObserved": {
+          "deadrop-exit:8545": 43
+        },
+        "categorySummary": {
+          "nym_entry_gateway": {
+            "domains": 5,
+            "outboundPackets": 50135,
+            "outboundBytes": 53888453,
+            "dnsQueries": 8,
+            "tlsClientHellos": 12
+          },
+          "nym_bootstrap": {
+            "domains": 1,
+            "outboundPackets": 1286,
+            "outboundBytes": 121256,
+            "dnsQueries": 11,
+            "tlsClientHellos": 12
+          }
+        },
+        "domains": [
+          {
+            "domain": "185.100.84.190",
+            "category": "nym_entry_gateway",
+            "dnsQueries": 0,
+            "tlsClientHellos": 0,
+            "outboundPackets": 20880,
+            "outboundBytes": 22442196,
+            "ports": [
+              "9001"
+            ],
+            "ips": [
+              "185.100.84.190"
+            ]
+          },
+          {
+            "domain": "nym-exit.ch-5.spectredao.net",
+            "category": "nym_entry_gateway",
+            "dnsQueries": 2,
+            "tlsClientHellos": 3,
+            "outboundPackets": 16777,
+            "outboundBytes": 17954023,
+            "ports": [
+              "9001"
+            ],
+            "ips": [
+              "185.191.239.123"
+            ]
+          },
+          {
+            "domain": "silentrelay19.testnet25.capetown",
+            "category": "nym_entry_gateway",
+            "dnsQueries": 2,
+            "tlsClientHellos": 3,
+            "outboundPackets": 8802,
+            "outboundBytes": 9444924,
+            "ports": [
+              "9001"
+            ],
+            "ips": [
+              "209.200.246.110"
+            ]
+          },
+          {
+            "domain": "gateway20.petroff-staking.space",
+            "category": "nym_entry_gateway",
+            "dnsQueries": 2,
+            "tlsClientHellos": 3,
+            "outboundPackets": 2604,
+            "outboundBytes": 2838287,
+            "ports": [
+              "9001"
+            ],
+            "ips": [
+              "207.244.253.243"
+            ]
+          },
+          {
+            "domain": "validator.nymtech.net",
+            "category": "nym_bootstrap",
+            "dnsQueries": 11,
+            "tlsClientHellos": 12,
+            "outboundPackets": 1286,
+            "outboundBytes": 121256,
+            "ports": [
+              "443"
+            ],
+            "ips": [
+              "92.39.63.14"
+            ]
+          },
+          {
+            "domain": "nym-exit.node10.supermeia.com",
+            "category": "nym_entry_gateway",
+            "dnsQueries": 2,
+            "tlsClientHellos": 3,
+            "outboundPackets": 1072,
+            "outboundBytes": 1209023,
+            "ports": [
+              "9001"
+            ],
+            "ips": [
+              "217.28.130.60"
+            ]
+          }
+        ],
+        "blockedLocalDnsAttempts": [],
+        "externalDestinations": {
+          "185.100.84.190:9001": 20880,
+          "185.191.239.123:9001": 16777,
+          "209.200.246.110:9001": 8802,
+          "207.244.253.243:9001": 2604,
+          "92.39.63.14:443": 1286,
+          "217.28.130.60:9001": 1072
+        },
+        "internalTopDestinations": {
+          "172.24.0.2:57198": 21875,
+          "172.24.0.2:47344": 19108,
+          "172.24.0.2:39270": 9395,
+          "172.24.0.2:42152": 2718,
+          "172.24.0.2:39944": 1199,
+          "172.24.0.2:51010": 742,
+          "172.24.0.2:60758": 568,
+          "172.24.0.2:51852": 473,
+          "172.24.0.2:34216": 334,
+          "172.25.0.2:8545": 141,
+          "172.24.0.2:36668": 30,
+          "172.24.0.2:60788": 29
+        },
+        "declaredBootstrapValidatorIps": [
+          "92.39.63.14"
+        ],
+        "nonNymClearnetDestinations": {},
+        "onlyNymBootstrapAndPort9001Verified": true
+      }
+    }
+  }
+}

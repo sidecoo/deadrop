@@ -10,6 +10,7 @@ import {
   MAINNET_MULTICHAIN_8004,
   MAINNET_PROOF,
   METAMASK_HARDENING_CHECKLIST,
+  METAMASK_SIDECHANNEL,
   OUTBOUND_FLOWS,
   PQ_ATTESTATION_PROOF,
   SOURCE_IP_PROOF,
@@ -21,9 +22,9 @@ type ReportTab = 'part1' | 'part2' | 'part3' | 'part4' | 'tradeoffs';
 
 const TABS: ReadonlyArray<{ id: ReportTab; label: string }> = [
   { id: 'part1', label: 'Part 1 · Outbound Flows' },
-  { id: 'part2', label: 'Part 2 · Source IP & 5 Mainnet Proofs' },
-  { id: 'part3', label: 'Part 3 · Bypass & Airlock tcpdump' },
-  { id: 'part4', label: 'Part 4 · 9 Workflows & 20-Run Bench' },
+  { id: 'part2', label: 'Part 2 · Source IP & 6 Mainnet Proofs' },
+  { id: 'part3', label: 'Part 3 · Bypass & MetaMask tcpdump' },
+  { id: 'part4', label: 'Part 4 · 10 Workflows & 20-Run Bench' },
   { id: 'tradeoffs', label: 'Considered & Intentionally Not Done' },
 ];
 
@@ -129,6 +130,13 @@ export function RoutingReportPanel() {
                     <td className="mono">salted SHA-256 committed</td>
                     <td>None (Clearnet Baseline — strictly post-app)</td>
                     <td className="mono">OS Resolver</td>
+                  </tr>
+                  <tr>
+                    <th>BSC Mainnet (56) · MetaMask v13.61.1 Airlock Read / Broadcast (0.50 USDT)</th>
+                    <td className="mono">IT/HU/CA Read ≠ SE Broadcast</td>
+                    <td className="mono">57.131.13.0/24 · 37.221.208.0/24 · 148.113.203.0/24 ≠ 167.104.104.0/24</td>
+                    <td className="mono">IT #2782 / HU #2785 / CA #3070 ≠ SE #2822</td>
+                    <td className="mono">Quad9/PublicNode ≠ AdGuard/BNB Official (tx 0x95a5c1…ac6dd · 0 clearnet pkts)</td>
                   </tr>
                   <tr>
                     <th>opBNB Mainnet (204) · Read Lane</th>
@@ -394,8 +402,83 @@ export function RoutingReportPanel() {
             </div>
 
             <div className="callout callout--deposit mt-sm">
-              <strong>Browser Wallet Telemetry Side-Channel Audit — Documented MetaMask Vectors vs Verified Deadrop Containment:</strong>{' '}
-              Pointing a browser extension wallet to <code>http://127.0.0.1:8545</code> protects JSON-RPC traffic, yet documented browser extension telemetry vectors (<code>api.cx.metamask.io</code>, Infura defaults, token/price sync, MetaMetrics) bypass custom RPC settings. Deadrop separates verified containment from documented extension vectors: (1) zero-install Web <code>/tunnel-frame</code> + strict <code>wss://*:9001</code> CSP eliminates extension telemetry completely; (2) Desktop/Agent <code>deadrop airlock</code> Linux netns (verified <code>16×4</code> <code>tcpdump</code> <code>0</code> clearnet pkts for Node/CLI probes) + <code>deadrop wrap</code> contain agent traffic, paired with the MetaMask toggle-off checklist for desktop extensions.
+              <strong>Empirical Browser Wallet Telemetry Side-Channel Audit — 3-Round Docker Chromium + Unmodified Official MetaMask v13.61.1 <code>tcpdump</code> (<code>evidence/metamask-sidechannel.json</code>):</strong>{' '}
+              <strong>Keep your MetaMask — run it privately through Deadrop today.</strong> Captured across 3 clean two-phase steady-state <code>tcpdump 4.99.5</code> rounds on BSC Mainnet (56):{' '}
+              <strong>Round 1 (Default MetaMask)</strong> leaked <strong>{METAMASK_SIDECHANNEL.summary.round1DefaultMetaMask.distinctExternalDomains} domains / {METAMASK_SIDECHANNEL.summary.round1DefaultMetaMask.externalClearnetPackets.toLocaleString()} clearnet pkts</strong> (<code>bsc-mainnet.infura.io</code>, <code>geolocation.api.cx.metamask.io</code>, <code>api.hyperliquid.xyz</code>, <code>sentry.io</code>, <code>api.segment.io</code>, 12 Infura chains);{' '}
+              <strong>Round 2 (<code>deadrop proxy</code> + Basic Functionality &amp; MetaMetrics OFF)</strong> cut to <strong>{METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.distinctExternalDomains} domains (-{METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.domainReductionPct}%) / {METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.externalClearnetPackets} pkts (-{METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.packetReductionPct}%)</strong> with <strong>0 direct clearnet BNB RPC pkts</strong> while honestly exposing 13 residual non-BSC/vendor/Chromium domains;{' '}
+              <strong>Round 3 (Deadrop OS Airlock <code>internal: true</code>)</strong> achieved <strong>0 external domains / 0 clearnet pkts (100% contained)</strong> while confirming live MetaMask-signed BSC Mainnet <code>0.50 USDT</code> tx{' '}
+              <a
+                href={METAMASK_SIDECHANNEL.rounds.round3DeadropAirlock.driver.transaction.explorerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <code>0x95a5c1…ac6dd</code> ↗
+              </a>{' '}
+              (#{METAMASK_SIDECHANNEL.summary.round3DeadropAirlock.mainnetUsdtBlock.toLocaleString()}).{' '}
+              <em>MegaFuel live probe</em>: <code>{METAMASK_SIDECHANNEL.megaFuelProbe.endpoint}</code> returned HTTP 200 <code>sponsorable=false</code> without a partner policy key, so MetaMask paid standard BNB gas (<code>0.1 gwei</code>).
+            </div>
+
+            <div className="table-wrapper mt-sm" tabIndex={0} role="region" aria-labelledby="metamask-3round-caption">
+              <table className="data-table data-table--stackable">
+                <caption id="metamask-3round-caption">
+                  Empirical 3-Round Docker Chromium + Official MetaMask v13.61.1 <code>tcpdump</code> Comparison — Reproduce via <code>bash docker/metamask-audit/run-metamask-audit.sh</code>
+                </caption>
+                <thead>
+                  <tr>
+                    <th>Capture Round</th>
+                    <th>External Domains</th>
+                    <th>External Clearnet Pkts</th>
+                    <th>Clearnet BNB RPC</th>
+                    <th>Observed Behavior &amp; PCAP SHA-256</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <th>Round 1 · Default MetaMask v13.61.1</th>
+                    <td className="mono">{METAMASK_SIDECHANNEL.summary.round1DefaultMetaMask.distinctExternalDomains}</td>
+                    <td className="mono">
+                      <span className="badge badge--danger">{METAMASK_SIDECHANNEL.summary.round1DefaultMetaMask.externalClearnetPackets.toLocaleString()} pkts</span>{' '}
+                      ({METAMASK_SIDECHANNEL.summary.round1DefaultMetaMask.externalClearnetBytes.toLocaleString()} B)
+                    </td>
+                    <td className="mono">
+                      <span className="badge badge--danger">55 pkts</span> (<code>bsc-mainnet.infura.io</code>)
+                    </td>
+                    <td className="mono">
+                      geolocation.api.cx.metamask.io (667), api.hyperliquid.xyz (460), sentry.io (166), api.segment.io (58), 12 Infura chains · sha256={METAMASK_SIDECHANNEL.summary.round1DefaultMetaMask.pcapSha256.slice(0, 16)}…
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Round 2 · deadrop proxy + Privacy OFF</th>
+                    <td className="mono">
+                      {METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.distinctExternalDomains} (-{METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.domainReductionPct}%)
+                    </td>
+                    <td className="mono">
+                      <span className="badge badge--spend">{METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.externalClearnetPackets} pkts (-{METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.packetReductionPct}%)</span>
+                    </td>
+                    <td className="mono">
+                      <span className="badge badge--deposit">0 pkts</span> ({METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.deadropProxyMeasureRequests} via Nym)
+                    </td>
+                    <td className="mono">
+                      100% BNB RPC via Nym (NL #3284 &amp; SE #2941); residual clearnet: metamask.github.io (117), 7 non-BSC Infura RPCs (287), accounts/user-storage.api.cx.metamask.io (37), Chrome (65) · sha256={METAMASK_SIDECHANNEL.summary.round2ProxyPlusTelemetryOff.pcapSha256.slice(0, 16)}…
+                    </td>
+                  </tr>
+                  <tr>
+                    <th>Round 3 · Deadrop OS Airlock + 0.50 USDT Tx</th>
+                    <td className="mono">
+                      <span className="badge badge--deposit">0 (-100%)</span>
+                    </td>
+                    <td className="mono">
+                      <span className="badge badge--deposit">0 pkts (0 B)</span>
+                    </td>
+                    <td className="mono">
+                      <span className="badge badge--deposit">0 pkts</span> ({METAMASK_SIDECHANNEL.summary.round3DeadropAirlock.deadropProxyMeasureRequests} via Nym)
+                    </td>
+                    <td className="mono">
+                      {METAMASK_SIDECHANNEL.summary.round3DeadropAirlock.blockedLocalDnsAttemptDomains} local DNS attempts blocked; 0 non-Nym exit pkts; live 0.50 USDT tx 0x95a5c1…ac6dd (IT/HU/CA Read ≠ SE #2822 Bcast) · sha256={METAMASK_SIDECHANNEL.summary.round3DeadropAirlock.pcapSha256.slice(0, 16)}…
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
 
             <div className="table-wrapper mt-sm" tabIndex={0} role="region" aria-labelledby="telemetry-audit-caption">

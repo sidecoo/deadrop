@@ -2,7 +2,7 @@
 
 **Project**: Deadrop (`@deadrop/nym-transport`, `@deadrop/cli`, `@deadrop/mcp`, `@deadrop/web`, `DeadropEnvelope.sol`, `DeadropPQAttestor.sol`, `docker/airlock`)  
 **Target Track**: Nym — Network Privacy for Wallets, Apps and Agents ($10,000)  
-**Measurement Dates**: 2026-12-19, 2026-12-23, 2026-12-25, 2026-12-30 & 2026-12-31 (UTC) · **Runtime**: Node.js `v24.22.1`  
+**Measurement Dates**: 2026-12-19, 2026-12-23, 2026-12-25, 2026-12-30, 2026-12-31 & 2027-01-01 (UTC) · **Runtime**: Node.js `v24.22.1`  
 **Installed Nym SDK Versions** *(auto-read from `node_modules/@nymproject/*/package.json`)*: `@nymproject/mix-fetch@3.1.2`, `@nymproject/mix-tunnel@0.3.7`, `@nymproject/mix-websocket@0.3.7`
 
 ---
@@ -69,6 +69,17 @@ Measured live by `packages/nym-transport/scripts/routing-report.ts` (direct clea
 - **Nym Mixnet Echo (Workflow Run)**: `185.246.188.216` (`185.246.188.0/24`, `nym-node #3127`)
 - **Verified**: `directDiffersFromMixnetExit = true`
 
+### 100%-Nym Real MetaMask v13.61.1 Inside Deadrop OS Airlock BSC Mainnet (56) `0.50 USDT` Proof (`evidence/metamask-sidechannel.json`)
+
+Executed on 2027-01-01 UTC using **unmodified official MetaMask Chrome Extension `v13.61.1`** (zip SHA-256 `8ca334c5d086f2b2…`) inside **Docker Debian Chromium 156** locked in Deadrop's zero-internet `internal: true` OS Airlock (`0` external clearnet packets in `round3.pcap`, `0` non-Nym packets across `108,353` packets in `round3-exit.pcap`), routing strictly through `deadrop proxy --chain 56 --strict --pad-bytes 2048 --allow-mainnet-broadcast`:
+
+| Context & Role | Observed `/24` Subnet | Nym Validator Attribution | DoH Operator | RPC Operator | Verification |
+|---|---|---|---|---|---|
+| **MetaMask Airlock Read Lanes** (global + per-account `0x7276…8cD8`) | `57.131.13.0/24` · `37.221.208.0/24` · `148.113.203.0/24` | `nym-node #2782` (**IT**) · `nym-node #2785` (**HU**) · `nym-node #3070` (**CA**) | **Quad9 Unfiltered (`9.9.9.10`)** | `bsc-rpc.publicnode.com` | `46 of 46` measure-window reqs `2048B` padded (`51/51` total) |
+| **MetaMask Airlock Broadcast Lane** (tx [`0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd`](https://bscscan.com/tx/0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd), block `#142,767,134`, `0.50 USDT`, `29,703` gas, `0.1 gwei`) | `167.104.104.0/24` | `nym-node #2822` (**SE**) | **AdGuard Unfiltered (`94.140.14.140`)** | `bsc-dataseed.bnbchain.org` | `status=0x1` · `distinctReadVsBroadcastVerified=true` · `0` clearnet browser pkts · `0` non-Nym exit pkts |
+
+*BNB Chain MegaFuel Probe*: During the same run, Deadrop probed `https://bsc-megafuel.nodereal.io` (`eth_chainId` → HTTP 200 `0x38`); `pm_isSponsorable` returned HTTP 200 `{"sponsorable": false}` for unauthenticated `0`-gas `0.50 USDT` transfers (partner policy API key `/v1/<API_KEY>` or active Gasless Carnival policy required), so MetaMask executed with standard BNB gas (`0.0000029703 BNB` fee).
+
 ### 100%-Nym Live opBNB Mainnet (204) & BSC Mainnet (56) ERC-8004 `#426304` Proof (`evidence/mainnet-v6-multichain-and-8004.json`)
 
 Executed on 2026-12-31 UTC via `deadrop proxy --strict --pad-bytes 2048 --allow-mainnet-broadcast` with `requireNodeId: true`, `exactTwoLanesVerified: true`, and `extraGlobalLaneSpawned: false` on both chains:
@@ -118,10 +129,11 @@ Executed on 2026-12-23 UTC on **BSC Testnet (97 · Hooke hard fork)** with `orch
 | **PQ Broadcast #1 — Deploy `DeadropPQAttestor`** (`0x6Eea3a2a...46De`, Sourcify `#63232025`, `963,186` gas) | `217.118.194.67` | `217.118.194.0/24` | `nym-node #3347` (`ch2.oceanus-nym-vpn-exit.ch`, CH) | AdGuard `94.140.14.140` / `data-seed-prebsc-1-s1.bnbchain.org` | **PASS** (0 bypass) |
 | **PQ Broadcast #2 — `attestPostQuantum` (ML-DSA-65)** (tx `0xdf0588...b847d916`, block `150177754`, `554,820` gas, 3 logs) | `152.53.95.239` | `152.53.95.0/24` | `nym-node #2680` (`at1.oceanus-nym-vpn-exit.ch`, AT) | AdGuard `94.140.14.140` / `data-seed-prebsc-1-s1.bnbchain.org` | **PASS** (0 bypass) |
 
-### Verified On-Chain Execution Summary (13 Live 100%-Nym Transactions, 5 Mainnet Across BSC 56 & opBNB 204, 3× Sourcify `exact_match`)
+### Verified On-Chain Execution Summary (14 Live 100%-Nym Transactions, 6 Mainnet Across BSC 56 & opBNB 204, 3× Sourcify `exact_match`)
 
 | Chain | Contract / Proof | Tx Hash(es) & Block | Verification |
 |---|---|---|---|
+| **BSC Mainnet (56)** | **Real MetaMask `v13.61.1` in OS Airlock · BEP-20 `0.50 USDT`** (`IT #2782` / `HU #2785` / `CA #3070` Read ≠ `SE #2822` Broadcast, `0` clearnet pkts) | [`0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd`](https://bscscan.com/tx/0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd) (block `142767134`, `2027-01-01T14:25:42Z`, `29,703` gas) | Confirmed `status=0x1`, `evidence/metamask-sidechannel.json` |
 | **opBNB Mainnet (204)** | **Dual-Context Self-Transfer** (`0 BNB`, `21,000` gas, `0.000000021 BNB`, `DE #2233` ≠ `#2193 nym-jap.turquoiselab.io`) | [`0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6`](https://opbnbscan.com/tx/0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6) (block `222366622`, `2026-12-31T09:17:36Z`) | Confirmed `status=0x1`, `evidence/mainnet-v6-multichain-and-8004.json` |
 | **BSC Mainnet (56)** | **Official ERC-8004 AgentIdentity `#426304`** (`0x8004A169…a432`, `661,510` gas, `CA #1500` ≠ `DE #2679`) | [`0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557`](https://bscscan.com/tx/0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557) (block `142534169`, `2026-12-31T09:17:36Z`) | Confirmed `status=0x1`, `agentId #426304`, `evidence/mainnet-v6-multichain-and-8004.json` |
 | **BSC Mainnet (56)** | **4-Lane Dual-Account BEP-20 USDT** (`A→A` + `B→B`, `US #2989` / `UA #3484` / `FI #2927` / `NL #3116`) | Acct A [`0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb`](https://bscscan.com/tx/0x5316c3323d66269c8002c8f97d2da9feddd35f204c1eab7f94a43c27aa0e75fb) (`142534666`) · Acct B [`0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4`](https://bscscan.com/tx/0x18f0702469f5f96b5f2aa22b5cac093ce9f648ad4dd7dbe53e59d032be32c1b4) (`142534794`, `2026-12-31T09:22:17Z`) | Confirmed `status=0x1`, `exactFourLanesVerified=true`, `evidence/wallet-mainnet-session.json` |
@@ -176,20 +188,22 @@ Executed live on 2026-12-30 UTC via `bash docker/airlock/run-escape-matrix.sh` w
   - Outbound external IPv4: **`5,502`** packets to Nym Entry Gateway `:9001` (`185.100.84.207:9001`) + **`437`** packets to declared bootstrap `validator.nymtech.net:443` (`92.39.63.14:443`) + **`0` non-Nym clearnet packets** (`nonNymClearnetDestinations: {}`).
   - Remaining **`6,862`** packets: inbound return traffic from `:9001`/`:443` to container ephemeral ports on `172.23.0.2` (`~6,751` pkts), internal loopback/airlock bridge JSON-RPC (`127.0.0.1:8545` + `172.22.0.2:8545`, `~102` pkts), and `9` ARP frames — 100% reconciled with zero unclassified external egress.
 
-### Browser Wallet Telemetry Side-Channel Audit (Why Custom RPC Alone Is Not Enough)
+### Empirical 3-Round Docker Chromium + MetaMask `v13.61.1` `tcpdump` Side-Channel Audit (`evidence/metamask-sidechannel.json`)
 
-Changing a browser wallet's custom RPC URL to a local Nym proxy (`http://127.0.0.1:8545`) protects JSON-RPC calls, **but does not stop a browser extension itself from phoning home on clearnet**. Documented telemetry vectors of browser wallet extensions (such as MetaMask `13.61.x` — distinct from Deadrop's verified `16×4` OS airlock `tcpdump` probes of Node/CLI escape vectors) include background HTTPS connections to vendor endpoints (`api.cx.metamask.io`, `price.api.cx.metamask.io`, `token.api.cx.metamask.io`, Infura default multi-chain endpoints, phishing-list CDNs, and MetaMetrics) that bypass custom RPC settings completely and expose the user's real IP alongside wallet open/switch timestamps.
+> **Keep your MetaMask — run it privately through Deadrop today.**
 
-| Containment Dimension | Custom RPC + Single Nym Tunnel | **Deadrop Dual-Layer Containment** |
-|---|---|---|
-| **Browser Extension Telemetry (`api.cx.metamask.io`, Infura defaults)** | **Exposed** unless manually disabled in extension settings; browser extension bypasses custom RPC | **Layer 1 (Web)**: Zero-install `/tunnel-frame` console requires **no wallet extension** and enforces strict `connect-src 'self' https://validator.nymtech.net wss://*:9001` CSP + 9-vector guard (`0` third-party endpoints, verified by live `PerformanceResourceTiming` ledger) |
-| **Desktop CLI, Scripts & Autonomous Agents (`viem` / `ethers` / `@bnb-chain/mcp`)** | Unmodified tools or native subprocesses (`curl`, `python3`, `dig`) bypass app-level hooks | **Layer 2 (OS & Process)**: **`deadrop airlock`** Linux Network Namespace (`internal: true`, `cap_drop: ALL`, `16×4` `tcpdump` `0` clearnet packets + Resilience Check #17 `iptables DROP :9001`) + **`deadrop wrap`** one-line preload wrapper blocking direct clearnet `fetch()` fail-closed |
-| **Multi-Wallet & Read/Broadcast Correlation** | All accounts and reads/broadcasts share **1 Nym exit IP** and **1 RPC operator** (linkable by RPC & TRAP timing) | **5-Dimension Isolation**: Per-account Read ≠ Broadcast exits (`≠ IP, /24, verified node_id`), disjoint non-Cloudflare DoH (`9.9.9.10` vs `94.140.14.140`), disjoint primary + fallback RPCs on all 4 chains (`56/97/204/5611`), `2048B` padding, and bounded Poisson broadcast delay |
+Changing a browser wallet's custom RPC URL to a local Nym proxy (`http://127.0.0.1:8545`) protects JSON-RPC calls, **but does not stop a browser extension itself from phoning home on clearnet**. Rather than relying on vendor docs alone, Deadrop executed **unmodified official MetaMask Chrome Extension `v13.61.1`** (zip SHA-256 `8ca334c5d086f2b2…`) inside **Docker Debian Chromium 156** across **3 clean two-phase steady-state `tcpdump 4.99.5` capture rounds** (`--phase setup` before `tcpdump` → `--phase measure` inside `tcpdump -s 0`, zero onboarding contamination; reproducible via `bash docker/metamask-audit/run-metamask-audit.sh`):
 
-**Hardening Checklist When Pairing MetaMask `13.61.x` With `deadrop proxy` (`http://127.0.0.1:8545`)**:
-1. Disable **Settings → Security & Privacy → Basic Functionality** (stops background multi-chain balance/gas/ENS polling to vendor & Infura endpoints).
-2. Disable **Autodetect Tokens**, **Autodetect NFTs**, **Security Alerts / Simulation APIs**, and **Participate in MetaMetrics** (stops `api.cx.metamask.io` and telemetry beacons).
-3. Keep `deadrop proxy --strict --pad-bytes 2048` enabled so each account receives a distinct Nym exit (`/24` & `node_id`) and cross-account `Multicall3` / cross-account batches are blocked fail-closed.
+| Capture Round (`tcpdump 4.99.5`, Identical BSC Mainnet Session + 20 s UI Dwell) | External Domains | External Clearnet Pkts | Clearnet BNB RPC Pkts | Empirical Findings & PCAP SHA-256 |
+|---|---:|---:|---:|---|
+| **Round 1 · Unmodified Default MetaMask `v13.61.1`** (Direct Clearnet) | **`29`** | **`2,044`** (`587,692 B`) | **`55`** (`bsc-mainnet.infura.io`) | `geolocation.api.cx.metamask.io` (`667`), `api.hyperliquid.xyz` (`460`), `sentry.io` (`166`), `api.segment.io` (`58`), **12 Infura multi-chain RPCs** (`485`), `gateway`/`static`/`authentication`/`push.api.cx.metamask.io`, Google/Chrome (`111`) · `round1.pcap` `af3945c38412ce23…` |
+| **Round 2 · MetaMask → `deadrop proxy` + Basic Functionality & MetaMetrics OFF** (Internet Host) | **`13`** (`-55.2%`) | **`506`** (`-75.2%`, `123,661 B`) | **`0`** (`100%` Nym) | `14` measured BSC RPCs over live Nym (`NL #3284` & `SE #2941`, block `#142,766,507`). **Honest residual leaks** bypassing custom RPC despite toggles OFF: `metamask.github.io` (`117`), **7 non-BSC Infura RPCs** (`mainnet`/`base`/`monad`/`polygon`/`arbitrum`/`optimism`/`linea-mainnet.infura.io`, `287`), `accounts.api.cx.metamask.io` (`35`), `user-storage.api.cx.metamask.io` (`2`), 3 Chromium hosts (`65`) · `round2.pcap` `29b8f81adfa24712…` |
+| **Round 3 · MetaMask Inside Deadrop OS Airlock (`internal: true`, ONLY `deadrop-exit:8545`)** | **`0`** (`-100%`) | **`0`** (`0 B`) | **`0`** (`100%` Nym) | **`100%` contained**: `30` attempted local DNS domains blocked with `0` packets escaping; `46/46` measure reqs `2048B` padded; **`0` non-Nym exit pkts** across `108,353` exit pkts; **live MetaMask-signed BSC Mainnet `0.50 USDT` tx `0x95a5c1…ac6dd` (`#142,767,134`)** across `IT #2782`/`HU #2785`/`CA #3070` Read ≠ `SE #2822` Broadcast · `round3.pcap` `8d44100b0191c67c…` (exit `5dacf0f6b1a26b9d…`) |
+
+**Hardening Checklist When Pairing MetaMask `v13.61.1` With Deadrop**:
+1. Point BNB Chain (`eip155:56`) custom RPC to `http://127.0.0.1:8545` (`deadrop proxy --chain 56 --strict --pad-bytes 2048`, plus `--allow-mainnet-broadcast` to relay signed mainnet transactions) — immediately eliminates 100% of direct clearnet BNB RPC leaks.
+2. Disable **Onboarding MetaMetrics** and **Settings → Privacy → Basic Functionality** — empirically cuts external clearnet packets by **75.2%** (`2,044 → 506`), though 13 non-BSC/vendor/browser domains still leak on an open internet host.
+3. For **true `0`-packet containment (`506 → 0` pkts)**, run MetaMask inside **Deadrop OS Airlock** (`docker/metamask-audit/`, `internal: true`), or use Deadrop's zero-extension CSP-locked `/tunnel-frame` web console.
 
 ---
 
@@ -211,7 +225,8 @@ Direct HTTP/2 RFC 8484 testing against `bsc-testnet-rpc.publicnode.com` showed `
 | **6. BSC Mainnet (56) 5-Dim Dual-Context Self-Transfer** (`0x28c366…db90`) | `~289 ms` baseline | Read `15,732 ms` (AU `#2578`) · Broadcast `7,277 ms` + Receipt `1,436 ms` (NL `#3278`) | Block `#141,472,498`, `0.0000021 BNB`, `898 ms` Poisson delay, `2048B` pad, 0 bypasses |
 | **7. opBNB Mainnet (204) Dual-Context Self-Transfer** (`0xc87749…85ff6`) | `~45 ms` baseline | Read `DE #2233` (6 reqs) · Broadcast `#2193` (`nym-jap.turquoiselab.io`, dir `location` unset; 5 proxy bcast reqs, 4 on final worker) via `deadrop proxy` | Block `#222,366,622`, `21,000` gas, `0.000000021 BNB`, `11 of 11` proxy reqs `2048B` padded (`6` Read + `5` Broadcast), `exactTwoLanesVerified=true` |
 | **8. BSC Mainnet (56) Official ERC-8004 Register `#426304`** (`0xdff11b…b5557`) | `~289 ms` baseline | Read `CA #1500` (6 reqs) · Broadcast `DE #2679` (2 reqs) via `deadrop proxy` | Block `#142,534,169`, `661,510` gas, `0.0000330755 BNB`, `8 of 8` `2048B` padded, `0x8004A169…a432` |
-| **9. 4-Lane Dual-Account BSC Mainnet (56) USDT** (`0x5316c3…e75fb` & `0x18f070…2c1b4`) | `~289 ms` baseline | 4 pairwise-distinct exits: `US #2989` / `UA #3484` / `FI #2927` / `NL #3116` | Blocks `#142,534,666` & `#142,534,794`, `exactFourLanesVerified=true`, `14 of 14` `2048B` padded, `extraGlobalLaneSpawned=false` |
+| **9. 4-Lane Dual-Account BSC Mainnet (56) USDT** (`0x5316c3…e75fb` & `0x18f070…2c1b4`) | `~289 ms` baseline | 4 pairwise-distinct exits: `US #2989` / `UA #3484` / `FI #2927` / `NL #3116` | Blocks `#142,534,666` & `#142,534,794`, `exactFourLanesVerified=true`, `14 of 14` `2048B` padded, `0` A↔B link |
+| **10. Real MetaMask `v13.61.1` in OS Airlock · BSC Mainnet `0.50 USDT`** (`0x95a5c1…ac6dd`) | `29` ext domains / `2,044` pkts (Round 1) | **`0` clearnet domains / `0` pkts** in Airlock · Read `IT #2782`/`HU #2785`/`CA #3070` ≠ Broadcast `SE #2822` via `deadrop proxy` | Block `#142,767,134`, `29,703` gas (`0.1 gwei`), `46 of 46` measure reqs `2048B` padded, `0` non-Nym exit pkts (`108,353` exit pkts), MegaFuel probed live (`sponsorable=false`) |
 
 ### Part 4B — 2048B Wire-Size Padding Normalization Statistics (`padJsonRpcBody`)
 

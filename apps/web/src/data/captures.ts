@@ -1,6 +1,7 @@
 import visibilityData from '../../../../visibility.json';
 import evidenceData from '../../../../evidence.json';
 import airlockAuditData from '../../../../evidence/airlock-escape-audit.json';
+import metamaskSidechannelData from '../../../../evidence/metamask-sidechannel.json';
 import mainnetProofData from '../../../../evidence/mainnet-proof.json';
 import mainnetMultichain8004Data from '../../../../evidence/mainnet-v6-multichain-and-8004.json';
 import walletMainnetSessionData from '../../../../evidence/wallet-mainnet-session.json';
@@ -31,6 +32,7 @@ export interface EvidenceEntry {
 export const VISIBILITY = visibilityData as VisibilityMatrix;
 export const EVIDENCE = evidenceData as EvidenceEntry[];
 export const AIRLOCK_AUDIT = airlockAuditData;
+export const METAMASK_SIDECHANNEL = metamaskSidechannelData;
 export const MAINNET_PROOF = mainnetProofData;
 export const MAINNET_MULTICHAIN_8004 = mainnetMultichain8004Data;
 export const WALLET_MAINNET_SESSION = walletMainnetSessionData;
@@ -223,6 +225,12 @@ export const LIVE_WORKFLOWS = [
     nymSummary: '4 pairwise-distinct exits: US #2989 / UA #3484 / FI #2927 / NL #3116',
     notes: 'Live Chain 56 blocks #142,534,666 & #142,534,794 · exactFourLanesVerified=true · 14 of 14 2048B padded · 0 A↔B link',
   },
+  {
+    workflow: '10. Real MetaMask v13.61.1 in OS Airlock · BSC Mainnet 0.50 USDT (0x95a5c1…ac6dd)',
+    directSummary: '29 ext domains / 2,044 clearnet pkts (Round 1)',
+    nymSummary: '0 clearnet domains / 0 pkts in Airlock · IT #2782 / HU #2785 / CA #3070 Read ≠ SE #2822 Broadcast',
+    notes: 'Live Chain 56 block #142,767,134 · 29,703 gas · 46/46 measure reqs 2048B padded · 0 non-Nym exit pkts (108,353 exit pkts) · MegaFuel probed live (sponsorable=false)',
+  },
 ] as const;
 
 export const BENCHMARK_SUMMARY = {
@@ -336,7 +344,7 @@ export const DEPLOYMENT_PROOF: {
 } = {
   deployer: '0x1996DF38B51d2976e6D10Eb0cB92b6C6a6426C45',
   chains: [56, 204, 97, 5611],
-  totalOnChainTxs: 13,
+  totalOnChainTxs: 14,
   readDoh: 'Quad9 Unfiltered (9.9.9.10)',
   broadcastDoh: 'AdGuard Unfiltered (94.140.14.140)',
   readRpcOperators: {
@@ -381,6 +389,17 @@ export const DEPLOYMENT_PROOF: {
     matchedDirectory: true,
   },
   rows: [
+    {
+      chainId: 56,
+      chainLabel: 'BSC Mainnet (56)',
+      action: 'MetaMask v13.61.1 in Airlock · 0.50 USDT (IT/HU/CA Read -> SE #2822 Broadcast)',
+      rpcOperator: 'bsc-dataseed.bnbchain.org',
+      txHash: '0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd',
+      blockNumber: 142767134,
+      gasUsed: '29,703',
+      status: 'Confirmed · 0 Clearnet Pkts (MetaMask v13.61.1)',
+      explorerUrl: 'https://bscscan.com/tx/0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd',
+    },
     {
       chainId: 204,
       chainLabel: 'opBNB Mainnet (204)',
@@ -533,33 +552,33 @@ export const DEPLOYMENT_PROOF: {
 
 export const TELEMETRY_SIDECHANNEL_AUDIT = [
   {
-    channel: 'Vendor Config, Token & Price APIs (Documented MetaMask 13.61.x Vectors)',
-    endpoints: 'api.cx.metamask.io · price.api.cx.metamask.io · token.api.cx.metamask.io',
-    customRpcOnly: 'LEAKS on clearnet — documented vendor APIs bypass custom RPC URLs (127.0.0.1:8545)',
+    channel: 'Vendor Geolocation, Perps, Sentry & MetaMetrics (Empirical Round 1 tcpdump)',
+    endpoints: 'geolocation.api.cx.metamask.io (667 pkts) · api.hyperliquid.xyz (460) · sentry.io (166) · api.segment.io (58)',
+    customRpcOnly: 'LEAKS 2,044 pkts across 29 domains in Round 1 default MetaMask; Round 2 privacy toggles cut -75.2% to 506 pkts, leaving accounts.api.cx.metamask.io (35) & user-storage.api.cx.metamask.io (2)',
     deadropWeb: 'ELIMINATED — zero wallet extension needed; /tunnel-frame + strict wss://*:9001 CSP blocks all 3rd-party hosts (0 RPC leaks)',
-    deadropDesktop: 'AGENT/CLI CONTAINED — verified 16×4 airlock tcpdump (0 clearnet pkts) + deadrop wrap for Node/CLI agents; desktop browser extensions require MetaMask toggle-off checklist (no extension was inside the 16×4 probes)',
+    deadropDesktop: '0 CLEARNET PKTS (Round 3 Airlock) — unmodified Chromium + MetaMask v13.61.1 inside internal: true Linux netns (round3.pcap: 0 external pkts, 30 local DNS attempts blocked)',
   },
   {
-    channel: 'Default Infura / Multi-Chain Background Polling (Documented Vector)',
-    endpoints: '*.infura.io · background cross-chain balance / gas / ENS sync',
-    customRpcOnly: 'LEAKS origin IP & active wallet set across non-selected chains',
+    channel: 'Default Infura Multi-Chain Background Polling (Empirical Rounds 1 & 2 tcpdump)',
+    endpoints: 'bsc-mainnet.infura.io (55 pkts R1 -> 0 R2) · 11 other *.infura.io chains (7 remain in R2: 287 pkts)',
+    customRpcOnly: 'Round 2 deadrop proxy eliminates 100% of clearnet BNB RPC (0 pkts), but 7 non-BSC Infura chains (mainnet/base/monad/polygon/arbitrum/optimism/linea) still fire 287 clearnet pkts on an open host',
     deadropWeb: 'ELIMINATED — 1-RTT Single-Account Multicall3 executes strictly inside Nym /tunnel-frame (9-vector guard)',
-    deadropDesktop: 'AGENT/CLI CONTAINED — per-account Read ≠ Broadcast exits in deadrop proxy; disable MetaMask Basic Functionality per checklist for browser extensions',
+    deadropDesktop: '0 CLEARNET PKTS (Round 3 Airlock) — 46/46 measure-window RPCs 2048B padded over live Nym exits IT/HU/CA Read ≠ SE #2822 Broadcast; live 0.50 USDT tx 0x95a5c1…ac6dd confirmed',
   },
   {
-    channel: 'Security Alerts, Phishing Lists & MetaMetrics (Documented Vector)',
-    endpoints: 'Simulation APIs · phishing-list CDNs · telemetry beacons',
-    customRpcOnly: 'LEAKS signing intent, contract target & timing immediately before broadcast',
+    channel: 'Phishing Lists, Config CDNs & Browser Background (Empirical Rounds 1 & 2 tcpdump)',
+    endpoints: 'metamask.github.io (117 pkts R2) · cdn.contentful.com · update.googleapis.com · accounts.google.com',
+    customRpcOnly: 'LEAKS origin IP & session open timing even after turning OFF MetaMask Basic Functionality & MetaMetrics (182 residual pkts in Round 2)',
     deadropWeb: 'ELIMINATED — X-DNS-Prefetch-Control: off, Referrer-Policy: no-referrer, sendBeacon/WS/WebRTC/SharedWorker blocked',
-    deadropDesktop: 'AGENT/CLI CONTAINED — deadrop airlock (internal: true, cap_drop: ALL) + offline signer (network_mode: none); disable MetaMask Security Alerts & MetaMetrics for browser extensions',
+    deadropDesktop: '0 CLEARNET PKTS (Round 3 Airlock) — internal: true zero-default-route bridge blocks all 13 residual Round 2 domains; exit container captured 0 non-Nym pkts across 108,353 pkts',
   },
 ] as const;
 
 export const METAMASK_HARDENING_CHECKLIST = [
-  'Point custom BNB Chain / opBNB RPC URL to http://127.0.0.1:8545 (deadrop proxy --strict --pad-bytes 2048).',
-  'Disable Settings -> Security & Privacy -> Basic Functionality to stop background multi-chain Infura/vendor balance & ENS polling.',
-  'Disable Autodetect Tokens, Autodetect NFTs, Security Alerts / Simulation APIs, and Participate in MetaMetrics to stop api.cx.metamask.io telemetry.',
-  'For zero-extension verification or autonomous agents, prefer the CSP-locked /tunnel-frame web console, deadrop wrap, or deadrop airlock (Linux netns).',
+  'Point BNB Chain (eip155:56) custom RPC URL to http://127.0.0.1:8545 (deadrop proxy --chain 56 --strict --pad-bytes 2048) — eliminates 100% of direct clearnet BNB RPC packets (Round 2 verified).',
+  'Uncheck MetaMetrics during onboarding and disable Settings -> Privacy -> Basic Functionality — empirically cuts external clearnet packets by 75.2% (2,044 -> 506 pkts in Round 2).',
+  'To eliminate the remaining 13 residual background domains (506 -> 0 clearnet pkts), run MetaMask inside Deadrop OS Airlock (bash docker/metamask-audit/run-metamask-audit.sh).',
+  'For zero-extension verification or autonomous agents, use the CSP-locked /tunnel-frame web console, deadrop wrap, or deadrop airlock (16x4 Linux netns).',
 ] as const;
 
 export const CONSIDERED_NOT_DONE = [
