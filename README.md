@@ -11,7 +11,7 @@
 
 > **Independently Verified Upstream (`nymtech/nym#7548`)**: Third-party Nym ecosystem contributor **`@apeirs`** independently reproduced Deadrop's reload-free `/tunnel-frame` exit rotation workaround on the live mixnet — **[10/10 switches in headless Chrome without page reload](https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641)** (4.5 s median setup, 11.3 s first answer) and **5/5 in Node.js `worker_threads`**. Citing our `#7548` comment in independent community grant proposal [`forum.nym.com/t/2939`](https://forum.nym.com/t/2939), `@apeirs` reduced Milestone 2 from **13,000 to 8,000 NYM** (5,000 NYM saved). Reusable helper package: [`packages/exit-hotswap/`](packages/exit-hotswap/) (plus our filed runtime issue [`nymtech/nym#7570`](https://github.com/nymtech/nym/issues/7570)).
 
-**Live Console**: [`https://deadrop.sidecoo.com`](https://deadrop.sidecoo.com) · **Demo Video**: [`https://youtu.be/m35TuQCFzs4`](https://youtu.be/m35TuQCFzs4) · **Routing Report**: [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md) · **Threat Model & Telemetry Audit**: [`THREAT-MODEL.md`](THREAT-MODEL.md) · **Judging Map**: [`docs/JUDGING-MAP.md`](docs/JUDGING-MAP.md)
+**Live Console**: [`https://deadrop.sidecoo.com`](https://deadrop.sidecoo.com) · **Demo Video**: [`https://youtu.be/vtpEr9_wi90`](https://youtu.be/vtpEr9_wi90) · **Routing Report**: [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md) · **Threat Model & Telemetry Audit**: [`THREAT-MODEL.md`](THREAT-MODEL.md) · **Judging Map**: [`docs/JUDGING-MAP.md`](docs/JUDGING-MAP.md)
 
 ### Full-Stack Coverage Across All 4 Surfaces (Beyond Single-Surface Tools)
 

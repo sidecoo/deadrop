@@ -266,7 +266,7 @@
   {
     "kind": "test",
     "ref": "apps/web/test/zero-external.test.ts",
-    "what": "Web static dist & UI suite (11 tests across 3 files verifying 3 crisp hero badges incl. 6 Mainnet Txs & MetaMask 0-Leak Airlock, Keep your MetaMask headline, Wave C2 mainnet defaults 0xD422/0x9EbC with pre-displayed 12/31 US/UA/FI/NL proof, empirical 3-round MetaMask v13.61.1 tcpdump table + live 0.50 USDT tx 0x95a5c1...ac6dd, v6 video link m35TuQCFzs4, AdGuard local.adguard.org non-leak classification, independent 3-exit Account A & B retry, live Restore Route probe + Reset Drill, 16x4 Airlock + Resilience Check #17, 1-RTT Multicall3, 14 Live Txs, 9-vector guard, strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 remnants, and Cloudflare Pages <25 MiB cap)",
+    "what": "Web static dist & UI suite (11 tests across 3 files verifying 3 crisp hero badges incl. 6 Mainnet Txs & MetaMask 0-Leak Airlock, Keep your MetaMask headline, Wave C2 mainnet defaults 0xD422/0x9EbC with pre-displayed 12/31 US/UA/FI/NL proof, empirical 3-round MetaMask v13.61.1 tcpdump table + live 0.50 USDT tx 0x95a5c1...ac6dd, v7 video link vtpEr9_wi90, AdGuard local.adguard.org non-leak classification, independent 3-exit Account A & B retry, live Restore Route probe + Reset Drill, 16x4 Airlock + Resilience Check #17, 1-RTT Multicall3, 14 Live Txs, 9-vector guard, strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 remnants, and Cloudflare Pages <25 MiB cap)",
     "at": "2027-01-01T14:35:00Z"
   }
 ]

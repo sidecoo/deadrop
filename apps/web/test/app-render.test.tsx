@@ -115,8 +115,8 @@ describe('Deadrop Web Console UI', () => {
     expect(container.textContent).not.toContain('ISOLATION RE-VERIFIED');
     expect(container.querySelector('header')?.textContent).not.toContain('128.127.180.224');
 
-    // v6 Demo Video link (never old v5 JQ-FSk4iGnQ)
-    const videoLinks = container.querySelectorAll('a[href="https://youtu.be/m35TuQCFzs4"]');
+    // v7 Demo Video link (never old v5 JQ-FSk4iGnQ)
+    const videoLinks = container.querySelectorAll('a[href="https://youtu.be/vtpEr9_wi90"]');
     expect(videoLinks.length).toBeGreaterThanOrEqual(2);
     expect(container.querySelector('a[href*="JQ-FSk4iGnQ"]')).toBeNull();
 

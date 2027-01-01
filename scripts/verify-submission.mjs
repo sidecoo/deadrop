@@ -41,8 +41,8 @@ const RPC_BY_CHAIN = {
   5611: ['https://opbnb-testnet-rpc.bnbchain.org', 'https://opbnb-testnet-rpc.publicnode.com'],
 };
 
-const EXPECTED_DEMO_VIDEO_ID = 'm35TuQCFzs4';
-const STALE_DEMO_VIDEO_IDS = ['JQ-FSk4iGnQ'];
+const EXPECTED_DEMO_VIDEO_ID = 'vtpEr9_wi90';
+const STALE_DEMO_VIDEO_IDS = ['JQ-FSk4iGnQ', 'm35TuQCFzs4'];
 const MAINNET_TX_HASH = '0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90';
 const OPBNB_MAINNET_TX_HASH = '0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6';
 const ERC8004_MAINNET_TX_HASH = '0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557';
