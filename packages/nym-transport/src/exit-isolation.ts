@@ -145,17 +145,30 @@ export function extractVerifiedEntryGateways(nodes: readonly NymDescribedNodeRaw
 
 /**
  * Picks an alternative IPR exit address outside the excluded IPs, `/24` subnets, and `node_id`s.
- * Used when retrying after Quad9 `Query Refused`, exit timeout, or cross-context collision.
+ * When `exclude.preferNodeIds` is provided (e.g. active high-performance `ExitGateway` nodes from
+ * `/api/v1/unstable/nym-nodes/skimmed`), prefers those active exits first and falls back to the
+ * full described IPR pool only if none remain.
  */
 export function selectAlternativeIpr(
   nodes: readonly NymDescribedNodeRaw[],
-  exclude: { ips?: readonly string[]; nodeIds?: readonly number[] } = {},
+  exclude: {
+    ips?: readonly string[];
+    nodeIds?: readonly number[];
+    preferNodeIds?: ReadonlySet<number> | readonly number[];
+  } = {},
 ): { nodeId: number; iprAddress: string; ip: string; hostname?: string } | null {
   const badIps = new Set((exclude.ips ?? []).map((s) => s.trim()));
   const badSubnets = new Set((exclude.ips ?? []).map((s) => ipv4Subnet24(s)).filter((s): s is string => s !== null));
   const badNodes = new Set(exclude.nodeIds ?? []);
+  const preferSet =
+    exclude.preferNodeIds instanceof Set
+      ? exclude.preferNodeIds
+      : Array.isArray(exclude.preferNodeIds)
+        ? new Set(exclude.preferNodeIds)
+        : undefined;
 
-  const candidates: Array<{ nodeId: number; iprAddress: string; ip: string; hostname?: string }> = [];
+  const preferredCandidates: Array<{ nodeId: number; iprAddress: string; ip: string; hostname?: string }> = [];
+  const fallbackCandidates: Array<{ nodeId: number; iprAddress: string; ip: string; hostname?: string }> = [];
   for (const n of nodes) {
     if (n.description?.declared_role?.exit_ipr !== true) continue;
     if (badNodes.has(n.node_id)) continue;
@@ -166,17 +179,23 @@ export function selectAlternativeIpr(
     if (!ipv4) continue;
     const sub = ipv4Subnet24(ipv4);
     if (badIps.has(ipv4) || (sub && badSubnets.has(sub))) continue;
-    candidates.push({
+    const entry = {
       nodeId: n.node_id,
       iprAddress,
       ip: ipv4,
       hostname: n.description?.host_information?.hostname ?? undefined,
-    });
+    };
+    if (preferSet && preferSet.has(n.node_id)) {
+      preferredCandidates.push(entry);
+    } else {
+      fallbackCandidates.push(entry);
+    }
   }
-  if (candidates.length === 0) return null;
+  const pool = preferredCandidates.length > 0 ? preferredCandidates : fallbackCandidates;
+  if (pool.length === 0) return null;
   const buf = new Uint32Array(1);
   globalThis.crypto.getRandomValues(buf);
-  return candidates[buf[0]! % candidates.length]!;
+  return pool[buf[0]! % pool.length]!;
 }
 
 /**

@@ -93,7 +93,7 @@ export function VisibilitySdkPanel() {
               <code>@deadrop/nym-transport</code> exposes a standard EIP-1193 <code>request(&#123; method, params &#125;)</code> provider supporting BSC Testnet (97), opBNB Testnet (5611), BSC Mainnet (56 RO), and <strong>opBNB Mainnet (204 RO)</strong> with Single-Account <code>Multicall3</code> BEP-20 portfolio reads and zero direct clearnet fallback.
             </p>
           </div>
-          <span className="badge badge--deposit">119 Tests · Ethers v6 + Proxy + Wrap + MCP + Foundry</span>
+          <span className="badge badge--deposit">126 Tests · Exit-HotSwap + Ethers v6 + Proxy + Wrap + MCP + Foundry</span>
         </div>
 
         <div className="grid-2">

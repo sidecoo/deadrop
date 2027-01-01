@@ -2,6 +2,13 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it } from 'vitest';
 import { App } from '../src/App.tsx';
+import {
+  classifyResourceUrl,
+  collectBrowserResourceLedger,
+  runControlledFailureDrill,
+  runDualAccountSplitDemo,
+  type IframeReadResult,
+} from '../src/lib/nym-bridge.ts';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -32,11 +39,37 @@ function mountApp(): HTMLDivElement {
 }
 
 describe('Deadrop Web Console UI', () => {
-  it('renders Live Privacy Console, 3-Column RPC Split, 1-RTT Multicall3, Dual-Context 13 Txs (incl. opBNB 204, ERC-8004 #426304, 4-Lane USDT), 4-Part Routing Report, and SDK tabs', () => {
+  it('renders 3 crisp hero badges, Wave C2 default mainnet pair, pre-displayed 12/31 US/UA/FI/NL proof, v6 video link, and all tabs', () => {
     const container = mountApp();
     expect(container.textContent).toContain('Deadrop');
     expect(container.textContent).toContain('Your RPC knows which wallets are yours. Deadrop makes each one a stranger.');
-    expect(container.textContent).toContain('What Your RPC Sees');
+
+    // Hero trimmed to 3 crisp badges
+    const heroBadges = container.querySelectorAll('.hero-card .badge');
+    expect(heroBadges.length).toBe(3);
+    expect(container.textContent).toContain('5 Mainnet Txs');
+    expect(container.textContent).toContain('#7548 10/10 · 5,000 NYM Saved');
+    expect(container.textContent).toContain('16/16 Airlock');
+    expect(container.querySelector('a[href="https://forum.nym.com/t/2939"]')).toBeTruthy();
+
+    // Honest live-mixnet hero title (no fake 5-Second / 15-Second promise)
+    expect(container.textContent).toContain('What Your RPC Sees — Account A vs Account B (Live Dual-Exit Nym Split)');
+    expect(container.textContent).not.toContain('5-Second Network Comparison');
+    expect(container.textContent).not.toContain('15-Second Network Comparison');
+    expect(container.textContent).not.toContain('Measured: A 0ms / B 0ms');
+
+    // Wave C2 real mainnet pair defaults (0xD422... & 0x9EbC...)
+    const inputA = container.querySelector<HTMLInputElement>('#split-acct-a');
+    const inputB = container.querySelector<HTMLInputElement>('#split-acct-b');
+    expect(inputA?.value).toBe('0xD4227227cEe65e6946eAa556bDAF2652C33c700b');
+    expect(inputB?.value).toBe('0x9EbCC15e3b643283d8Bb196ADaD21cfF12ff80Fd');
+
+    // Pre-displayed 2026-12-31 mainnet proof with US/UA/FI/NL & BscScan links
+    expect(container.textContent).toContain('2026-12-31');
+    expect(container.textContent).toContain('US #2989');
+    expect(container.textContent).toContain('UA #3484');
+    expect(container.textContent).toContain('FI #2927');
+    expect(container.textContent).toContain('NL #3116');
     expect(container.textContent).toContain('Test Connection Failure (Fail-Closed)');
     expect(container.textContent).toContain('Private BNB Portfolio');
     expect(container.textContent).toContain('One-Click Judge Testnet Send');
@@ -49,10 +82,6 @@ describe('Deadrop Web Console UI', () => {
     expect(container.textContent).toContain('opBNB Mainnet (204) Dual-Context Tx');
     expect(container.textContent).toContain('#426304');
     expect(container.textContent).toContain('4-Lane Dual-Account BSC Mainnet USDT');
-    expect(container.textContent).toContain('US #2989');
-    expect(container.textContent).toContain('UA #3484');
-    expect(container.textContent).toContain('FI #2927');
-    expect(container.textContent).toContain('NL #3116');
     expect(
       container.querySelector(
         'a[href="https://opbnbscan.com/tx/0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6"]',
@@ -78,13 +107,15 @@ describe('Deadrop Web Console UI', () => {
     expect(container.textContent).toContain('Idle · 0 Packets Sent');
     expect(container.textContent).not.toContain('ISOLATION RE-VERIFIED');
     expect(container.querySelector('header')?.textContent).not.toContain('128.127.180.224');
-    expect(container.querySelector('a[href="https://youtu.be/JQ-FSk4iGnQ"]')).toBeTruthy();
+
+    // v6 Demo Video link (never old v5 JQ-FSk4iGnQ)
+    const videoLinks = container.querySelectorAll('a[href="https://youtu.be/m35TuQCFzs4"]');
+    expect(videoLinks.length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelector('a[href*="JQ-FSk4iGnQ"]')).toBeNull();
+
     expect(container.textContent).toContain('Quad9 Unfiltered');
     expect(container.textContent).toContain('AdGuard Unfiltered');
     expect(container.textContent).toContain('CSP wss://*:9001');
-    expect(container.textContent).toContain('@apeirs 10/10 Independent Repro');
-    expect(container.textContent).toContain('5-Dim Isolation');
-    expect(container.textContent).toContain('2048B Padding + Poisson Anti-TRAP');
 
     const navTo = (label: string) => {
       const btn = Array.from(container.querySelectorAll('nav button')).find((b) =>
@@ -136,6 +167,7 @@ describe('Deadrop Web Console UI', () => {
     expect(container.textContent).toContain('api.cx.metamask.io');
     expect(container.textContent).toContain('deadrop airlock');
     expect(container.textContent).toContain('deadrop wrap');
+    expect(container.textContent).toContain('13,000 to 8,000 NYM');
 
     navTo('Threat Model, SDK & Evidence');
     expect(container.textContent).toContain('Drop-In EIP-1193 Provider');
@@ -164,5 +196,143 @@ describe('Deadrop Web Console UI', () => {
       resetBtn!.click();
     });
     expect(container.textContent).not.toContain('Restore Route (Live Nym Probe)');
+  });
+
+  it('classifies AdGuard (local.adguard.org) and browser-extension injections neutrally without triggering LEAK_DETECTED', async () => {
+    const origin = 'https://deadrop.sidecoo.com';
+    const adguard = classifyResourceUrl(
+      'https://local.adguard.org/adguard-ajax-api/injections/userscripts.js?rand=638900',
+      origin,
+    );
+    expect(adguard.category).toBe('browser-injected');
+    expect(adguard.hostname).toBe('local.adguard.org');
+    expect(adguard.label).toBe('Injected by your browser/software (local.adguard.org)');
+
+    const ext = classifyResourceUrl('chrome-extension://nkbihfbeogaeaoehlefnkodbefgpgknn/inpage.js', origin);
+    expect(ext.category).toBe('browser-injected');
+
+    const ledger = collectBrowserResourceLedger(
+      [
+        { name: 'https://deadrop.sidecoo.com/assets/index.js', initiatorType: 'script', duration: 12 },
+        { name: 'https://validator.nymtech.net/api/v1/nym-nodes/described', initiatorType: 'fetch', duration: 240 },
+        {
+          name: 'https://local.adguard.org/adguard-ajax-api/injections/userscripts.js?rand=1',
+          initiatorType: 'script',
+          duration: 4,
+        },
+        {
+          name: 'https://local.adguard.org/adguard-ajax-api/injections/content-script.js?rand=2',
+          initiatorType: 'script',
+          duration: 3,
+        },
+      ],
+      origin,
+    );
+    expect(ledger.sameOriginCount).toBe(1);
+    expect(ledger.bootstrapCount).toBe(1);
+    expect(ledger.directExternalCount).toBe(0);
+    expect(ledger.browserInjectedCount).toBe(2);
+    expect(ledger.browserInjectedHosts).toEqual(['local.adguard.org']);
+
+    // Mount app so browser guard is armed, then run failure drill with the AdGuard-injected ledger
+    mountApp();
+    let drill!: Awaited<ReturnType<typeof runControlledFailureDrill>>;
+    await act(async () => {
+      drill = await runControlledFailureDrill(ledger);
+    });
+    expect(drill.observedDirectClearnetRpcs).toBe(0);
+    expect(drill.browserInjectedCount).toBe(2);
+    expect(drill.browserInjectedHosts).toEqual(['local.adguard.org']);
+    expect(drill.verdict).toBe('FAIL_CLOSED_VERIFIED');
+
+    // Actual clearnet RPC or IP-lookup URLs MUST still trigger direct-rpc leak & LEAK_DETECTED
+    const rpcLeak = classifyResourceUrl('https://bsc-rpc.publicnode.com/', origin);
+    expect(rpcLeak.category).toBe('direct-rpc');
+    const ipLeak = classifyResourceUrl('https://api.ipify.org/?format=json', origin);
+    expect(ipLeak.category).toBe('direct-rpc');
+    const mmLeak = classifyResourceUrl('https://api.cx.metamask.io/v1/prices', origin);
+    expect(mmLeak.category).toBe('direct-rpc');
+
+    const leakyLedger = collectBrowserResourceLedger(
+      [{ name: 'https://bsc-rpc.publicnode.com/', initiatorType: 'fetch', duration: 55 }],
+      origin,
+    );
+    expect(leakyLedger.directExternalCount).toBe(1);
+    let leakyDrill!: Awaited<ReturnType<typeof runControlledFailureDrill>>;
+    await act(async () => {
+      leakyDrill = await runControlledFailureDrill(leakyLedger);
+    });
+    expect(leakyDrill.verdict).toBe('LEAK_DETECTED');
+  });
+
+  it('retries BOTH Account A and Account B independently up to 3 distinct Nym exits in runDualAccountSplitDemo', async () => {
+    const aExcludedHistory: number[][] = [];
+    const bExcludedHistory: number[][] = [];
+    let aCalls = 0;
+    let bCalls = 0;
+
+    const fakeRead = async (
+      _cid: number,
+      addr: string,
+      opts?: { excludeExitIps?: readonly string[]; excludeNodeIds?: readonly number[] },
+    ): Promise<IframeReadResult> => {
+      if (addr === '0xA') {
+        aCalls += 1;
+        aExcludedHistory.push([...(opts?.excludeNodeIds ?? [])]);
+        if (aCalls === 1) {
+          return {
+            ok: false,
+            exit: { ip: '198.51.100.1', subnet24: '198.51.100.0/24', nodeId: 8001, matchedDirectory: true },
+            error: 'Query Refused',
+          };
+        }
+        if (aCalls === 2) {
+          return {
+            ok: false,
+            exit: { ip: '198.51.100.2', subnet24: '198.51.100.0/24', nodeId: 8002, matchedDirectory: true },
+            error: 'operation timed out',
+          };
+        }
+        return {
+          ok: true,
+          setupMs: 5400,
+          balanceWei: '1000000000000000',
+          blockNumber: 142534666,
+          indexedDbWiped: true,
+          exit: { ip: '152.53.82.11', subnet24: '152.53.82.0/24', nodeId: 2989, location: 'US', matchedDirectory: true },
+        };
+      }
+      bCalls += 1;
+      bExcludedHistory.push([...(opts?.excludeNodeIds ?? [])]);
+      if (bCalls === 1) {
+        return {
+          ok: false,
+          exit: { ip: '203.0.113.5', subnet24: '203.0.113.0/24', nodeId: 8003, matchedDirectory: true },
+          error: 'all RPC endpoints failed',
+        };
+      }
+      return {
+        ok: true,
+        setupMs: 4900,
+        balanceWei: '2000000000000000',
+        blockNumber: 142534794,
+        indexedDbWiped: true,
+        exit: { ip: '185.100.86.109', subnet24: '185.100.86.0/24', nodeId: 2927, location: 'FI', matchedDirectory: true },
+      };
+    };
+
+    const res = await runDualAccountSplitDemo(56, '0xA', '0xB', undefined, {
+      maxAttemptsPerLane: 3,
+      readAccountFn: fakeRead,
+    });
+
+    expect(res.verdict).toBe('UNLINKABLE_AT_NETWORK_LAYER');
+    expect(res.isolated).toBe(true);
+    expect(res.attemptsA).toBe(3);
+    expect(res.attemptsB).toBe(2);
+    expect(aExcludedHistory).toEqual([[], [8001], [8001, 8002]]);
+    expect(bExcludedHistory).toEqual([[], [8003]]);
+    expect(res.resultA.exit?.nodeId).toBe(2989);
+    expect(res.resultB.exit?.nodeId).toBe(2927);
   });
 });

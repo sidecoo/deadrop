@@ -313,10 +313,302 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
 
   return (
     <div className="tabpanel-inner">
-      {/* 1. Primary 15-Second Hero Demonstration: What Your RPC Sees (Account A vs Account B) + Fail-Closed Drill + ResourceTiming Ledger */}
+      {/* 1. Primary Hero Demonstration: What Your RPC Sees (Account A vs Account B) + Fail-Closed Drill + ResourceTiming Ledger */}
       <RpcPerspectivePanel onLedgerChange={onLedgerChange} />
 
-      {/* 2. 1-RTT Single-Account Multicall3 Private BNB Portfolio & Allowance Inspector + PancakeSwap V2 Quote */}
+      {/* 2. Elevated Mainnet Proof Overview Strip + Live Mainnet Cards Directly Below Hero */}
+      <section className="grid-4" aria-label="Verified network privacy metrics">
+        <div className="kpi-card">
+          <span className="kpi-label">100% Nym On-Chain Proof</span>
+          <span className="kpi-value kpi-value--deposit">
+            {DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs
+          </span>
+          <span className="kpi-note">
+            5 Mainnet (BSC 56 + opBNB 204) + 8 Testnet · 3× Sourcify exact_match · 0 clearnet RPCs
+          </span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Mainnet Multi-Chain + 8004</span>
+          <span className="kpi-value kpi-value--mainnet">opBNB 204 · #426304</span>
+          <span className="kpi-note">
+            <a href={MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.explorerUrl} target="_blank" rel="noopener noreferrer">
+              opBNBScan ↗
+            </a>{' '}
+            ·{' '}
+            <a href={MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.explorerUrl} target="_blank" rel="noopener noreferrer">
+              ERC-8004 ↗
+            </a>{' '}
+            · 4-Lane USDT (US/UA/FI/NL)
+          </span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">OS Airlock + Blackhole</span>
+          <span className="kpi-value kpi-value--deposit">{airlockBadgeText}</span>
+          <span className="kpi-note">
+            tcpdump: {AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} agent pkts (0 clearnet) · Node {BYPASS_3PHASE.positiveVerdict} / {BYPASS_3PHASE.negativeLiveResult}
+          </span>
+        </div>
+        <div className="kpi-card">
+          <span className="kpi-label">Post-Quantum + 20-Run</span>
+          <span className="kpi-value kpi-value--spend">ML-DSA-65 Live</span>
+          <span className="kpi-note">
+            BEP-736 0x71 (9k gas) · {BENCHMARK_SUMMARY.succeeded}/{BENCHMARK_SUMMARY.totalRuns} bench · deadrop wrap
+          </span>
+        </div>
+      </section>
+
+      <section className="panel" aria-labelledby="v4-highlights-heading">
+        <div className="panel-header">
+          <div>
+            <h2 id="v4-highlights-heading" className="panel-title">
+              Verified Live Mainnet &amp; Technical Proofs — opBNB (204), BSC (56) ERC-8004 <code>#426304</code>, 4-Lane USDT, BEP-736 <code>0x71</code> PQ &amp; OS Airlock
+            </h2>
+            <p className="panel-subtitle">
+              All {DEPLOYMENT_PROOF.totalOnChainTxs} live BNB Chain &amp; opBNB transactions (5 Mainnet + 8 Testnet), kernel-level container packet captures, and SHA-256 digests are verified in 1 command via <code>node scripts/verify-submission.mjs</code>. Deadrop protects network-layer metadata (IP, DNS, timing, RPC/account linkage); on-chain address privacy is explicitly out of scope per Nym track rules.
+            </p>
+          </div>
+          <span className="badge badge--deposit">0 Clearnet RPCs · 0 External CDNs</span>
+        </div>
+
+        <div className="grid-3">
+          <div className="ctx-card ctx-card--deposit">
+            <div className="btn-row flex-between">
+              <strong>opBNB Mainnet (204) Dual-Context Tx</strong>
+              <a
+                href={MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.explorerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="badge badge--mainnet"
+              >
+                opBNBScan ↗
+              </a>
+            </div>
+            <dl className="kv-list">
+              <dt>Mainnet Tx</dt>
+              <dd className="mono">
+                <a
+                  href={MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.explorerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.txHash.slice(0, 14)}…
+                  {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.txHash.slice(-6)} ↗
+                </a>{' '}
+                (#{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.blockNumber.toLocaleString()})
+              </dd>
+              <dt>Read Exit (DE)</dt>
+              <dd className="mono">
+                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.readLane.exit.subnet24} (#
+                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.readLane.exit.nodeId}) ·{' '}
+                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.readLane.rpcOperator}
+              </dd>
+              <dt>Broadcast Exit (#2193)</dt>
+              <dd className="mono">
+                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.subnet24} (#
+                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.nodeId},{' '}
+                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.hostname}; dir location unset) ·{' '}
+                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.rpcOperator}
+              </dd>
+              <dt>Isolation &amp; Fee</dt>
+              <dd className="mono">
+                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.stats.paddedPayloads} of{' '}
+                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.stats.totalRequests} 2048B pad (6 Read + 5 Bcast; 4 on final Bcast lane) · 21,000 gas ·{' '}
+                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.l2FeeBnb} BNB
+              </dd>
+            </dl>
+          </div>
+
+          <div className="ctx-card ctx-card--spend">
+            <div className="btn-row flex-between">
+              <strong>BSC Mainnet (56) ERC-8004 <code>#{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.agentId}</code></strong>
+              <a
+                href={MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.explorerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="badge badge--mainnet"
+              >
+                BscScan ↗
+              </a>
+            </div>
+            <dl className="kv-list">
+              <dt>Mint Tx</dt>
+              <dd className="mono">
+                <a
+                  href={MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.explorerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.txHash.slice(0, 14)}…
+                  {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.txHash.slice(-6)} ↗
+                </a>{' '}
+                (#{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.blockNumber.toLocaleString()})
+              </dd>
+              <dt>Official Registry</dt>
+              <dd className="mono">
+                <a
+                  href={MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.registryExplorerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.registryAddress.slice(0, 14)}…
+                  {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.registryAddress.slice(-6)} ↗
+                </a>
+              </dd>
+              <dt>Read ≠ Broadcast</dt>
+              <dd className="mono">
+                CA #{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.readLane.exit.nodeId} (
+                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.readLane.exit.subnet24}) ≠ DE #
+                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.broadcastLane.exit.nodeId} (
+                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.broadcastLane.exit.subnet24})
+              </dd>
+              <dt>Isolation &amp; Fee</dt>
+              <dd className="mono">
+                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.stats.paddedPayloads} of{' '}
+                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.stats.totalRequests} 2048B pad · 661,510 gas ·{' '}
+                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.totalFeeBnb} BNB
+              </dd>
+            </dl>
+          </div>
+
+          <div className="ctx-card ctx-card--deposit">
+            <div className="btn-row flex-between">
+              <strong>4-Lane Dual-Account BSC Mainnet USDT</strong>
+              <span className="badge badge--deposit">4 Countries · 4 Exits</span>
+            </div>
+            <dl className="kv-list">
+              <dt>Acct A (0xD422…700b)</dt>
+              <dd className="mono">
+                US #{WALLET_MAINNET_SESSION.accountLaneMap.accountA.readExit.nodeId} ≠ UA #
+                {WALLET_MAINNET_SESSION.accountLaneMap.accountA.broadcastExit.nodeId} ·{' '}
+                <a
+                  href={WALLET_MAINNET_SESSION.transactions[0]!.explorerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Tx A #{WALLET_MAINNET_SESSION.transactions[0]!.blockNumber.toLocaleString()} ↗
+                </a>
+              </dd>
+              <dt>Acct B (0x9EbC…80Fd)</dt>
+              <dd className="mono">
+                FI #{WALLET_MAINNET_SESSION.accountLaneMap.accountB.readExit.nodeId} ≠ NL #
+                {WALLET_MAINNET_SESSION.accountLaneMap.accountB.broadcastExit.nodeId} ·{' '}
+                <a
+                  href={WALLET_MAINNET_SESSION.transactions[1]!.explorerUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Tx B #{WALLET_MAINNET_SESSION.transactions[1]!.blockNumber.toLocaleString()} ↗
+                </a>
+              </dd>
+              <dt>Strict 4-Lane Proof</dt>
+              <dd className="mono">
+                exactFourLanesVerified=true · extraGlobalLaneSpawned=false
+              </dd>
+              <dt>Padding &amp; Topology</dt>
+              <dd className="mono">
+                {WALLET_MAINNET_SESSION.stats.paddedPayloads} of {WALLET_MAINNET_SESSION.stats.totalRequests} 2048B pad · A→A &amp; B→B (0.01 USDT)
+              </dd>
+            </dl>
+          </div>
+        </div>
+
+        <div className="grid-3 mt-md">
+          <div className="ctx-card ctx-card--deposit">
+            <div className="btn-row flex-between">
+              <strong>BSC Mainnet (Chain 56) Dual-Context Proof</strong>
+              <a
+                href={MAINNET_PROOF.explorerUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="badge badge--mainnet"
+              >
+                BscScan Mainnet ↗
+              </a>
+            </div>
+            <dl className="kv-list">
+              <dt>Mainnet Tx</dt>
+              <dd className="mono">
+                {MAINNET_PROOF.txHash.slice(0, 14)}…{MAINNET_PROOF.txHash.slice(-6)} (#{MAINNET_PROOF.blockNumber.toLocaleString()})
+              </dd>
+              <dt>Read Exit (AU)</dt>
+              <dd className="mono">
+                {MAINNET_PROOF.readContext.exit.ip} (#{MAINNET_PROOF.readContext.exit.nodeId}) · {MAINNET_PROOF.readContext.rpcOperator}
+              </dd>
+              <dt>Broadcast Exit (NL)</dt>
+              <dd className="mono">
+                {MAINNET_PROOF.broadcastContext.exit.ip} (#{MAINNET_PROOF.broadcastContext.exit.nodeId}) · {MAINNET_PROOF.broadcastContext.rpcOperator}
+              </dd>
+              <dt>Isolation &amp; Fee</dt>
+              <dd className="mono">
+                {MAINNET_PROOF.fiveDimensionIsolation.padBytes}B pad · {MAINNET_PROOF.fiveDimensionIsolation.broadcastDelayMs} ms jitter · {MAINNET_PROOF.totalFeeBnb} BNB · 0 bypasses
+              </dd>
+            </dl>
+          </div>
+
+          <div className="ctx-card ctx-card--spend">
+            <div className="btn-row flex-between">
+              <strong>BEP-736 <code>0x71</code> ML-DSA-65 Attestation</strong>
+              <a
+                href={PQ_ATTESTATION_PROOF.sourcifyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="badge badge--deposit"
+              >
+                Sourcify #{PQ_ATTESTATION_PROOF.sourcifyMatchId} ↗
+              </a>
+            </div>
+            <dl className="kv-list">
+              <dt>Contract (BSC 97)</dt>
+              <dd className="mono">{PQ_ATTESTATION_PROOF.contractAddress}</dd>
+              <dt>Precompile</dt>
+              <dd className="mono">
+                0x71 · {PQ_ATTESTATION_PROOF.algorithm} · {PQ_ATTESTATION_PROOF.fixedVerificationGas.toLocaleString()} gas
+              </dd>
+              <dt>3-Country Exits</dt>
+              <dd className="mono">
+                DE #{PQ_ATTESTATION_PROOF.readExit.nodeId} · CH #{PQ_ATTESTATION_PROOF.deployExit.nodeId} · AT #{PQ_ATTESTATION_PROOF.attestExit.nodeId}
+              </dd>
+              <dt>Live Txs</dt>
+              <dd className="mono">
+                <a href={PQ_ATTESTATION_PROOF.deployExplorerUrl} target="_blank" rel="noopener noreferrer">
+                  Deploy #{PQ_ATTESTATION_PROOF.deployBlock} ↗
+                </a>{' '}
+                ·{' '}
+                <a href={PQ_ATTESTATION_PROOF.attestExplorerUrl} target="_blank" rel="noopener noreferrer">
+                  Attest #{PQ_ATTESTATION_PROOF.attestBlock} ↗
+                </a>
+              </dd>
+            </dl>
+          </div>
+
+          <div className="ctx-card ctx-card--deposit">
+            <div className="btn-row flex-between">
+              <strong>OS Airlock <code>tcpdump</code> + <code>deadrop wrap</code></strong>
+              <span className="badge badge--deposit">{airlockBadgeText}</span>
+            </div>
+            <dl className="kv-list">
+              <dt>Agent Capture</dt>
+              <dd className="mono">
+                {AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} pkts · <strong>0 clearnet IPv4/IPv6</strong> (no default route)
+              </dd>
+              <dt>Exit Capture</dt>
+              <dd className="mono">
+                {AIRLOCK_AUDIT.packetCapture.exitNamespace.totalPacketsCaptured.toLocaleString()} pkts · ONLY :9001 + validator:443
+              </dd>
+              <dt>Zero-Code Wrap</dt>
+              <dd className="mono">
+                <code>deadrop wrap -- node agent.mjs</code> · official <code>@bnb-chain/mcp</code> over Nym
+              </dd>
+              <dt>Drop-In Stack</dt>
+              <dd className="mono">
+                <code>deadrop proxy</code> (40s keepalive + <code>--allow-mainnet-broadcast</code>) · <code>@deadrop/mcp</code>
+              </dd>
+            </dl>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. 1-RTT Single-Account Multicall3 Private BNB Portfolio & Allowance Inspector + PancakeSwap V2 Quote */}
       <PortfolioInspectorPanel />
 
       {/* 3. Front-Row Interactive Dual-Context Send (Read -> Offline Sign -> Isolated Broadcast + One-Click Judge Auto-Key) */}
@@ -706,26 +998,28 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
                     {guardResults.filter((g) => g.blocked).length}/{guardResults.length} Blocked
                   </span>
                 </div>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Vector</th>
-                      <th>Status</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {guardResults.map((g) => (
-                      <tr key={g.vector}>
-                        <td className="mono">{g.vector}</td>
-                        <td>
-                          <span className={`badge ${g.blocked ? 'badge--deposit' : 'badge--danger'}`}>
-                            {g.blocked ? 'BLOCKED' : 'LEAKED'}
-                          </span>
-                        </td>
+                <div className="table-wrapper" tabIndex={0}>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Vector</th>
+                        <th scope="col">Status</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {guardResults.map((g) => (
+                        <tr key={g.vector}>
+                          <td className="mono">{g.vector}</td>
+                          <td>
+                            <span className={`badge ${g.blocked ? 'badge--deposit' : 'badge--danger'}`}>
+                              {g.blocked ? 'BLOCKED' : 'LEAKED'}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
 
@@ -761,16 +1055,16 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
           </div>
 
           {policyResults && (
-            <div className="mt-md">
+            <div className="table-wrapper mt-md" tabIndex={0}>
               <table className="data-table">
                 <caption>EgressPolicy Role &amp; Selector Probes (dapp mode matches real tunnels; strict mode adds address-bearing ERC-20 &amp; epoch locks)</caption>
                 <thead>
                   <tr>
-                    <th>Mode</th>
-                    <th>Planted Leak</th>
-                    <th>Method</th>
-                    <th>Target</th>
-                    <th>Outcome</th>
+                    <th scope="col">Mode</th>
+                    <th scope="col">Planted Leak</th>
+                    <th scope="col">Method</th>
+                    <th scope="col">Target</th>
+                    <th scope="col">Outcome</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -800,298 +1094,6 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
 
       {/* 5. Interactive 16-Vector x 4-Mode Escape Matrix + Independent Resilience Check #17 */}
       <EscapeMatrixPanel />
-
-      {/* 6. Technical Proof Overview Strip (Including BSC 56 + opBNB 204 Live Mainnet Proofs) */}
-      <section className="grid-4" aria-label="Verified network privacy metrics">
-        <div className="kpi-card">
-          <span className="kpi-label">100% Nym On-Chain Proof</span>
-          <span className="kpi-value kpi-value--deposit">
-            {DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs
-          </span>
-          <span className="kpi-note">
-            5 Mainnet (BSC 56 + opBNB 204) + 8 Testnet · 3× Sourcify exact_match · 0 clearnet RPCs
-          </span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Mainnet Multi-Chain + 8004</span>
-          <span className="kpi-value kpi-value--mainnet">opBNB 204 · #426304</span>
-          <span className="kpi-note">
-            <a href={MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.explorerUrl} target="_blank" rel="noopener noreferrer">
-              opBNBScan ↗
-            </a>{' '}
-            ·{' '}
-            <a href={MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.explorerUrl} target="_blank" rel="noopener noreferrer">
-              ERC-8004 ↗
-            </a>{' '}
-            · 4-Lane USDT (US/UA/FI/NL)
-          </span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">OS Airlock + Blackhole</span>
-          <span className="kpi-value kpi-value--deposit">{airlockBadgeText}</span>
-          <span className="kpi-note">
-            tcpdump: {AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} agent pkts (0 clearnet) · Node {BYPASS_3PHASE.positiveVerdict} / {BYPASS_3PHASE.negativeLiveResult}
-          </span>
-        </div>
-        <div className="kpi-card">
-          <span className="kpi-label">Post-Quantum + 20-Run</span>
-          <span className="kpi-value kpi-value--spend">ML-DSA-65 Live</span>
-          <span className="kpi-note">
-            BEP-736 0x71 (9k gas) · {BENCHMARK_SUMMARY.succeeded}/{BENCHMARK_SUMMARY.totalRuns} bench · deadrop wrap
-          </span>
-        </div>
-      </section>
-
-      {/* Verified Technical Proofs: opBNB 204 + BSC 56 ERC-8004 #426304 + 4-Lane Dual-Account USDT + BSC 56 + BEP-736 PQ + OS Airlock */}
-      <section className="panel" aria-labelledby="v4-highlights-heading">
-        <div className="panel-header">
-          <div>
-            <h2 id="v4-highlights-heading" className="panel-title">
-              Verified Live Mainnet &amp; Technical Proofs — opBNB (204), BSC (56) ERC-8004 <code>#426304</code>, 4-Lane USDT, BEP-736 <code>0x71</code> PQ &amp; OS Airlock
-            </h2>
-            <p className="panel-subtitle">
-              All {DEPLOYMENT_PROOF.totalOnChainTxs} live BNB Chain &amp; opBNB transactions (5 Mainnet + 8 Testnet), kernel-level container packet captures, and SHA-256 digests are verified in 1 command via <code>node scripts/verify-submission.mjs</code>. Deadrop protects network-layer metadata (IP, DNS, timing, RPC/account linkage); on-chain address privacy is explicitly out of scope per Nym track rules.
-            </p>
-          </div>
-          <span className="badge badge--deposit">0 Clearnet RPCs · 0 External CDNs</span>
-        </div>
-
-        <div className="grid-3">
-          <div className="ctx-card ctx-card--deposit">
-            <div className="btn-row flex-between">
-              <strong>opBNB Mainnet (204) Dual-Context Tx</strong>
-              <a
-                href={MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.explorerUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="badge badge--mainnet"
-              >
-                opBNBScan ↗
-              </a>
-            </div>
-            <dl className="kv-list">
-              <dt>Mainnet Tx</dt>
-              <dd className="mono">
-                <a
-                  href={MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.explorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.txHash.slice(0, 14)}…
-                  {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.txHash.slice(-6)} ↗
-                </a>{' '}
-                (#{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.blockNumber.toLocaleString()})
-              </dd>
-              <dt>Read Exit (DE)</dt>
-              <dd className="mono">
-                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.readLane.exit.subnet24} (#
-                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.readLane.exit.nodeId}) ·{' '}
-                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.readLane.rpcOperator}
-              </dd>
-              <dt>Broadcast Exit (JP)</dt>
-              <dd className="mono">
-                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.subnet24} (#
-                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.nodeId}) ·{' '}
-                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.rpcOperator}
-              </dd>
-              <dt>Isolation &amp; Fee</dt>
-              <dd className="mono">
-                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.stats.paddedPayloads} of{' '}
-                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.stats.totalRequests} 2048B pad · 21,000 gas ·{' '}
-                {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.l2FeeBnb} BNB
-              </dd>
-            </dl>
-          </div>
-
-          <div className="ctx-card ctx-card--spend">
-            <div className="btn-row flex-between">
-              <strong>BSC Mainnet (56) ERC-8004 <code>#{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.agentId}</code></strong>
-              <a
-                href={MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.explorerUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="badge badge--mainnet"
-              >
-                BscScan ↗
-              </a>
-            </div>
-            <dl className="kv-list">
-              <dt>Mint Tx</dt>
-              <dd className="mono">
-                <a
-                  href={MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.explorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.txHash.slice(0, 14)}…
-                  {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.txHash.slice(-6)} ↗
-                </a>{' '}
-                (#{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.blockNumber.toLocaleString()})
-              </dd>
-              <dt>Official Registry</dt>
-              <dd className="mono">
-                <a
-                  href={MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.registryExplorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.registryAddress.slice(0, 14)}…
-                  {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.registryAddress.slice(-6)} ↗
-                </a>
-              </dd>
-              <dt>Read ≠ Broadcast</dt>
-              <dd className="mono">
-                CA #{MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.readLane.exit.nodeId} (
-                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.readLane.exit.subnet24}) ≠ DE #
-                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.broadcastLane.exit.nodeId} (
-                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.broadcastLane.exit.subnet24})
-              </dd>
-              <dt>Isolation &amp; Fee</dt>
-              <dd className="mono">
-                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.stats.paddedPayloads} of{' '}
-                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.isolation.stats.totalRequests} 2048B pad · 661,510 gas ·{' '}
-                {MAINNET_MULTICHAIN_8004.legs.bscMainnet56Erc8004.totalFeeBnb} BNB
-              </dd>
-            </dl>
-          </div>
-
-          <div className="ctx-card ctx-card--deposit">
-            <div className="btn-row flex-between">
-              <strong>4-Lane Dual-Account BSC Mainnet USDT</strong>
-              <span className="badge badge--deposit">4 Countries · 4 Exits</span>
-            </div>
-            <dl className="kv-list">
-              <dt>Acct A (0xD422…700b)</dt>
-              <dd className="mono">
-                US #{WALLET_MAINNET_SESSION.accountLaneMap.accountA.readExit.nodeId} ≠ UA #
-                {WALLET_MAINNET_SESSION.accountLaneMap.accountA.broadcastExit.nodeId} ·{' '}
-                <a
-                  href={WALLET_MAINNET_SESSION.transactions[0]!.explorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Tx A #{WALLET_MAINNET_SESSION.transactions[0]!.blockNumber.toLocaleString()} ↗
-                </a>
-              </dd>
-              <dt>Acct B (0x9EbC…80Fd)</dt>
-              <dd className="mono">
-                FI #{WALLET_MAINNET_SESSION.accountLaneMap.accountB.readExit.nodeId} ≠ NL #
-                {WALLET_MAINNET_SESSION.accountLaneMap.accountB.broadcastExit.nodeId} ·{' '}
-                <a
-                  href={WALLET_MAINNET_SESSION.transactions[1]!.explorerUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  Tx B #{WALLET_MAINNET_SESSION.transactions[1]!.blockNumber.toLocaleString()} ↗
-                </a>
-              </dd>
-              <dt>Strict 4-Lane Proof</dt>
-              <dd className="mono">
-                exactFourLanesVerified=true · extraGlobalLaneSpawned=false
-              </dd>
-              <dt>Padding &amp; Topology</dt>
-              <dd className="mono">
-                {WALLET_MAINNET_SESSION.stats.paddedPayloads} of {WALLET_MAINNET_SESSION.stats.totalRequests} 2048B pad · A→A &amp; B→B (0.01 USDT)
-              </dd>
-            </dl>
-          </div>
-        </div>
-
-        <div className="grid-3 mt-md">
-          <div className="ctx-card ctx-card--deposit">
-            <div className="btn-row flex-between">
-              <strong>BSC Mainnet (Chain 56) Dual-Context Proof</strong>
-              <a
-                href={MAINNET_PROOF.explorerUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="badge badge--mainnet"
-              >
-                BscScan Mainnet ↗
-              </a>
-            </div>
-            <dl className="kv-list">
-              <dt>Mainnet Tx</dt>
-              <dd className="mono">
-                {MAINNET_PROOF.txHash.slice(0, 14)}…{MAINNET_PROOF.txHash.slice(-6)} (#{MAINNET_PROOF.blockNumber.toLocaleString()})
-              </dd>
-              <dt>Read Exit (AU)</dt>
-              <dd className="mono">
-                {MAINNET_PROOF.readContext.exit.ip} (#{MAINNET_PROOF.readContext.exit.nodeId}) · {MAINNET_PROOF.readContext.rpcOperator}
-              </dd>
-              <dt>Broadcast Exit (NL)</dt>
-              <dd className="mono">
-                {MAINNET_PROOF.broadcastContext.exit.ip} (#{MAINNET_PROOF.broadcastContext.exit.nodeId}) · {MAINNET_PROOF.broadcastContext.rpcOperator}
-              </dd>
-              <dt>Isolation &amp; Fee</dt>
-              <dd className="mono">
-                {MAINNET_PROOF.fiveDimensionIsolation.padBytes}B pad · {MAINNET_PROOF.fiveDimensionIsolation.broadcastDelayMs} ms jitter · {MAINNET_PROOF.totalFeeBnb} BNB · 0 bypasses
-              </dd>
-            </dl>
-          </div>
-
-          <div className="ctx-card ctx-card--spend">
-            <div className="btn-row flex-between">
-              <strong>BEP-736 <code>0x71</code> ML-DSA-65 Attestation</strong>
-              <a
-                href={PQ_ATTESTATION_PROOF.sourcifyUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="badge badge--deposit"
-              >
-                Sourcify #{PQ_ATTESTATION_PROOF.sourcifyMatchId} ↗
-              </a>
-            </div>
-            <dl className="kv-list">
-              <dt>Contract (BSC 97)</dt>
-              <dd className="mono">{PQ_ATTESTATION_PROOF.contractAddress}</dd>
-              <dt>Precompile</dt>
-              <dd className="mono">
-                0x71 · {PQ_ATTESTATION_PROOF.algorithm} · {PQ_ATTESTATION_PROOF.fixedVerificationGas.toLocaleString()} gas
-              </dd>
-              <dt>3-Country Exits</dt>
-              <dd className="mono">
-                DE #{PQ_ATTESTATION_PROOF.readExit.nodeId} · CH #{PQ_ATTESTATION_PROOF.deployExit.nodeId} · AT #{PQ_ATTESTATION_PROOF.attestExit.nodeId}
-              </dd>
-              <dt>Live Txs</dt>
-              <dd className="mono">
-                <a href={PQ_ATTESTATION_PROOF.deployExplorerUrl} target="_blank" rel="noopener noreferrer">
-                  Deploy #{PQ_ATTESTATION_PROOF.deployBlock} ↗
-                </a>{' '}
-                ·{' '}
-                <a href={PQ_ATTESTATION_PROOF.attestExplorerUrl} target="_blank" rel="noopener noreferrer">
-                  Attest #{PQ_ATTESTATION_PROOF.attestBlock} ↗
-                </a>
-              </dd>
-            </dl>
-          </div>
-
-          <div className="ctx-card ctx-card--deposit">
-            <div className="btn-row flex-between">
-              <strong>OS Airlock <code>tcpdump</code> + <code>deadrop wrap</code></strong>
-              <span className="badge badge--deposit">{airlockBadgeText}</span>
-            </div>
-            <dl className="kv-list">
-              <dt>Agent Capture</dt>
-              <dd className="mono">
-                {AIRLOCK_AUDIT.packetCapture.agentNamespace.totalPacketsCaptured} pkts · <strong>0 clearnet IPv4/IPv6</strong> (no default route)
-              </dd>
-              <dt>Exit Capture</dt>
-              <dd className="mono">
-                {AIRLOCK_AUDIT.packetCapture.exitNamespace.totalPacketsCaptured.toLocaleString()} pkts · ONLY :9001 + validator:443
-              </dd>
-              <dt>Zero-Code Wrap</dt>
-              <dd className="mono">
-                <code>deadrop wrap -- node agent.mjs</code> · official <code>@bnb-chain/mcp</code> over Nym
-              </dd>
-              <dt>Drop-In Stack</dt>
-              <dd className="mono">
-                <code>deadrop proxy</code> (40s keepalive + <code>--allow-mainnet-broadcast</code>) · <code>@deadrop/mcp</code>
-              </dd>
-            </dl>
-          </div>
-        </div>
-      </section>
     </div>
   );
 }

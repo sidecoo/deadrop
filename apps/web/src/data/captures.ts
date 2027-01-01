@@ -208,8 +208,8 @@ export const LIVE_WORKFLOWS = [
   {
     workflow: '7. opBNB Mainnet (204) Dual-Context Self-Transfer (0xc87749…85ff6)',
     directSummary: '~45 ms RPC baseline',
-    nymSummary: 'Read DE #2233 (6 reqs) · Broadcast JP #2193 (4 reqs) via deadrop proxy',
-    notes: 'Live Chain 204 block #222,366,622 · 21,000 gas · 0.000000021 BNB · 11 of 11 2048B padded · extraGlobalLaneSpawned=false',
+    nymSummary: 'Read DE #2233 (6 reqs) · Broadcast #2193 (nym-jap.turquoiselab.io, dir location unset; 5 bcast reqs, 4 on final lane) via deadrop proxy',
+    notes: 'Live Chain 204 block #222,366,622 · 21,000 gas · 0.000000021 BNB · 11 of 11 proxy reqs 2048B padded (6 Read + 5 Broadcast) · extraGlobalLaneSpawned=false',
   },
   {
     workflow: '8. BSC Mainnet (56) Official ERC-8004 AgentIdentity #426304 (0xdff11b…b5557)',
@@ -384,7 +384,7 @@ export const DEPLOYMENT_PROOF: {
     {
       chainId: 204,
       chainLabel: 'opBNB Mainnet (204)',
-      action: 'dual-context self-transfer (DE #2233 -> JP #2193)',
+      action: 'dual-context self-transfer (DE #2233 -> #2193 nym-jap.turquoiselab.io)',
       rpcOperator: 'opbnb-rpc.publicnode.com',
       txHash: '0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6',
       blockNumber: 222366622,
@@ -533,25 +533,25 @@ export const DEPLOYMENT_PROOF: {
 
 export const TELEMETRY_SIDECHANNEL_AUDIT = [
   {
-    channel: 'Vendor Config, Token & Price APIs (MetaMask 13.61.x)',
+    channel: 'Vendor Config, Token & Price APIs (Documented MetaMask 13.61.x Vectors)',
     endpoints: 'api.cx.metamask.io · price.api.cx.metamask.io · token.api.cx.metamask.io',
-    customRpcOnly: 'LEAKS on clearnet — extension phones vendor APIs directly outside 127.0.0.1:8545',
-    deadropWeb: 'ELIMINATED — zero wallet extension needed; /tunnel-frame + strict wss://*:9001 CSP blocks all 3rd-party hosts (0 clearnet entries)',
-    deadropDesktop: 'CONTAINED — deadrop airlock Linux netns (16×4 tcpdump: 0 clearnet pkts) + deadrop wrap fail-closed fetch block',
+    customRpcOnly: 'LEAKS on clearnet — documented vendor APIs bypass custom RPC URLs (127.0.0.1:8545)',
+    deadropWeb: 'ELIMINATED — zero wallet extension needed; /tunnel-frame + strict wss://*:9001 CSP blocks all 3rd-party hosts (0 RPC leaks)',
+    deadropDesktop: 'AGENT/CLI CONTAINED — verified 16×4 airlock tcpdump (0 clearnet pkts) + deadrop wrap for Node/CLI agents; desktop browser extensions require MetaMask toggle-off checklist (no extension was inside the 16×4 probes)',
   },
   {
-    channel: 'Default Infura / Multi-Chain Background Polling',
+    channel: 'Default Infura / Multi-Chain Background Polling (Documented Vector)',
     endpoints: '*.infura.io · background cross-chain balance / gas / ENS sync',
     customRpcOnly: 'LEAKS origin IP & active wallet set across non-selected chains',
     deadropWeb: 'ELIMINATED — 1-RTT Single-Account Multicall3 executes strictly inside Nym /tunnel-frame (9-vector guard)',
-    deadropDesktop: 'CONTAINED — per-account Read ≠ Broadcast exits + MetaMask Basic Functionality toggle-off checklist',
+    deadropDesktop: 'AGENT/CLI CONTAINED — per-account Read ≠ Broadcast exits in deadrop proxy; disable MetaMask Basic Functionality per checklist for browser extensions',
   },
   {
-    channel: 'Security Alerts, Phishing Lists & MetaMetrics',
+    channel: 'Security Alerts, Phishing Lists & MetaMetrics (Documented Vector)',
     endpoints: 'Simulation APIs · phishing-list CDNs · telemetry beacons',
     customRpcOnly: 'LEAKS signing intent, contract target & timing immediately before broadcast',
     deadropWeb: 'ELIMINATED — X-DNS-Prefetch-Control: off, Referrer-Policy: no-referrer, sendBeacon/WS/WebRTC/SharedWorker blocked',
-    deadropDesktop: 'CONTAINED — deadrop airlock (internal: true, cap_drop: ALL) + offline signer (network_mode: none)',
+    deadropDesktop: 'AGENT/CLI CONTAINED — deadrop airlock (internal: true, cap_drop: ALL) + offline signer (network_mode: none); disable MetaMask Security Alerts & MetaMetrics for browser extensions',
   },
 ] as const;
 

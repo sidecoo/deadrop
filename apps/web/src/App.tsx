@@ -97,28 +97,18 @@ export function App() {
           <p className="hero-lead">
             Standard wallets — and even a single Nym tunnel — send every address through one IP, letting RPCs cluster your accounts. Deadrop gives each wallet its own isolated Nym exit (<code>/24</code> &amp; <code>node_id</code>) and splits balance reads from transaction broadcasts across separate Nym exits, separate DNS resolvers, and disjoint BNB Chain RPC providers — in your browser, local wallet proxy, <code>deadrop wrap</code>, or zero-internet container.
           </p>
-          <div className="btn-row">
-            <span className="badge badge--mainnet">
-              {DEPLOYMENT_PROOF.totalOnChainTxs} Live Txs (BSC 56 + opBNB 204 Mainnet)
-            </span>
-            <span className="badge badge--deposit">ERC-8004 #426304 · 4-Lane USDT (US/UA/FI/NL)</span>
-            <span className="badge badge--spend">1-RTT Single-Account Multicall3</span>
-            <span className="badge badge--neutral">16×4 Airlock + Blackhole Recovery</span>
-          </div>
-          <div className="hero-proof-strip" aria-label="Independent upstream verification and five-dimension isolation summary">
+          <div className="hero-proof-strip" aria-label="Core verified proofs">
+            <span className="badge badge--mainnet">5 Mainnet Txs</span>
             <a
-              href="https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641"
+              href="https://forum.nym.com/t/2939"
               target="_blank"
               rel="noopener noreferrer"
               className="badge badge--deposit"
+              title="Independent contributor @apeirs reproduced our nymtech/nym#7548 /tunnel-frame workaround 10/10 on live Nym and reduced grant proposal Milestone 2 from 13,000 to 8,000 NYM"
             >
-              nymtech/nym#7548 · @apeirs 10/10 Independent Repro ↗
+              #7548 10/10 · 5,000 NYM Saved ↗
             </a>
-            <span className="badge badge--spend">
-              5-Dim Isolation: Read ≠ Broadcast · IP · /24 · node_id · Dual Non-CF DoH
-            </span>
-            <span className="badge badge--mainnet">2048B Padding + Poisson Anti-TRAP</span>
-            <span className="badge badge--neutral">0-Telemetry CSP + deadrop wrap / airlock</span>
+            <span className="badge badge--spend">16/16 Airlock</span>
           </div>
         </section>
 
@@ -142,7 +132,7 @@ export function App() {
         <div className="app-footer-inner">
           <span>
             Deadrop · Network Privacy for BNB Chain &amp; opBNB Wallets, Apps &amp; Agents ·{' '}
-            <a href="https://youtu.be/JQ-FSk4iGnQ" target="_blank" rel="noopener noreferrer">
+            <a href="https://youtu.be/m35TuQCFzs4" target="_blank" rel="noopener noreferrer">
               Demo Video ↗
             </a>{' '}
             ·{' '}

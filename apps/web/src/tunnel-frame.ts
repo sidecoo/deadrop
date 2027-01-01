@@ -25,6 +25,7 @@ interface ReadFrameCmd {
   requestId: string;
   chainId: number;
   address: string;
+  mode?: 'split' | 'full';
   excludeExitIps?: string[];
   excludeNodeIds?: number[];
 }
@@ -113,20 +114,55 @@ function reply(payload: unknown): void {
   window.parent.postMessage(payload, window.location.origin);
 }
 
-async function fetchAndPinDirectory(): Promise<NymDescribedNodeRaw[]> {
+interface SkimmedNodeRaw {
+  node_id: number;
+  role?: string | Record<string, unknown>;
+  performance?: string | number;
+  supported_roles?: { exit_ipr?: boolean };
+}
+
+async function fetchAndPinDirectory(): Promise<{
+  nodes: NymDescribedNodeRaw[];
+  activeExitNodeIds: Set<number>;
+}> {
   let nodes: NymDescribedNodeRaw[] = [];
-  try {
-    const r = await fetch('https://validator.nymtech.net/api/v1/nym-nodes/described', {
-      signal: AbortSignal.timeout(15_000),
-    });
-    if (r.ok) {
-      nodes = ((await r.json()) as { data?: NymDescribedNodeRaw[] }).data ?? [];
-      guard.syncVerifiedGateways(extractVerifiedEntryGateways(nodes));
-    }
-  } catch {
-    // non-fatal; guard pins first gateway learned during setup if directory fetch fails
-  }
-  return nodes;
+  const activeExitNodeIds = new Set<number>();
+
+  await Promise.all([
+    (async () => {
+      try {
+        const r = await fetch('https://validator.nymtech.net/api/v1/nym-nodes/described', {
+          signal: AbortSignal.timeout(15_000),
+        });
+        if (r.ok) {
+          nodes = ((await r.json()) as { data?: NymDescribedNodeRaw[] }).data ?? [];
+          guard.syncVerifiedGateways(extractVerifiedEntryGateways(nodes));
+        }
+      } catch {
+        // non-fatal; guard pins first gateway learned during setup if directory fetch fails
+      }
+    })(),
+    (async () => {
+      try {
+        const r = await fetch('https://validator.nymtech.net/api/v1/unstable/nym-nodes/skimmed', {
+          signal: AbortSignal.timeout(12_000),
+        });
+        if (r.ok) {
+          const j = (await r.json()) as { nodes?: { data?: SkimmedNodeRaw[] } };
+          for (const n of j.nodes?.data ?? []) {
+            const perf = Number(n.performance ?? 0);
+            if (n.role === 'ExitGateway' && n.supported_roles?.exit_ipr === true && perf >= 0.9) {
+              activeExitNodeIds.add(n.node_id);
+            }
+          }
+        }
+      } catch {
+        // non-fatal; falls back to full described exit pool
+      }
+    })(),
+  ]);
+
+  return { nodes, activeExitNodeIds };
 }
 
 window.addEventListener('message', async (ev: MessageEvent) => {
@@ -141,14 +177,15 @@ window.addEventListener('message', async (ev: MessageEvent) => {
     const routeLog = new MemoryRouteLog();
     guard.open();
     emitProgress('1/6 Bootstrapping isolated Nym WASM iframe (coverTraffic=ON, poisson=ON, forceTls=true)…');
-    const nodes = await fetchAndPinDirectory();
+    const { nodes, activeExitNodeIds } = await fetchAndPinDirectory();
 
     const excludeIps = msg.excludeExitIps ?? [];
     const excludeNodeIds = msg.excludeNodeIds ?? [];
-    const preferredIpr =
-      excludeIps.length > 0 || excludeNodeIds.length > 0
-        ? selectAlternativeIpr(nodes, { ips: excludeIps, nodeIds: excludeNodeIds })?.iprAddress
-        : undefined;
+    const preferredIpr = selectAlternativeIpr(nodes, {
+      ips: excludeIps,
+      nodeIds: excludeNodeIds,
+      preferNodeIds: activeExitNodeIds,
+    })?.iprAddress;
 
     const ctx = createTunnelContext({
       role: msg.role,
@@ -158,6 +195,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
       backend: createNymBackend(),
     });
 
+    let exit: ExitIdentity | undefined;
     try {
       const t0 = performance.now();
       await ctx.ready();
@@ -166,7 +204,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
 
       emitProgress('2/6 Querying exit IP via Nym mixnet & attributing against validator.nymtech.net…');
       const ip = await withTimeout(ctx.exitIp(), 20_000, 'exitIp');
-      const exit = attributeExitNode(ip, nodes);
+      exit = attributeExitNode(ip, nodes);
 
       // Query all 4 chains sequentially (1 at a time) so we never saturate smolmix's single WASM IPR stream,
       // using 7.5s per-endpoint failover across 3 ordered public RPC operators inside a 24s per-chain cap.
@@ -329,6 +367,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
         requestId: msg.requestId,
         ok: false,
         role: msg.role,
+        exit,
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -342,13 +381,14 @@ window.addEventListener('message', async (ev: MessageEvent) => {
     const routeLog = new MemoryRouteLog();
     guard.open();
     emitProgress('1/3 Booting isolated /tunnel-frame Nym WASM tunnel (Quad9 9.9.9.10)…');
-    const nodes = await fetchAndPinDirectory();
+    const { nodes, activeExitNodeIds } = await fetchAndPinDirectory();
     const excludeIps = msg.excludeExitIps ?? [];
     const excludeNodeIds = msg.excludeNodeIds ?? [];
-    const preferredIpr =
-      excludeIps.length > 0 || excludeNodeIds.length > 0
-        ? selectAlternativeIpr(nodes, { ips: excludeIps, nodeIds: excludeNodeIds })?.iprAddress
-        : undefined;
+    const preferredIpr = selectAlternativeIpr(nodes, {
+      ips: excludeIps,
+      nodeIds: excludeNodeIds,
+      preferNodeIds: activeExitNodeIds,
+    })?.iprAddress;
 
     const ctx = createTunnelContext({
       role: 'readonly',
@@ -357,6 +397,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
       egress: createEgressPolicy({ mode: 'dapp', role: 'readonly' }),
       backend: createNymBackend(),
     });
+    let exit: ExitIdentity | undefined;
     try {
       const t0 = performance.now();
       await ctx.ready();
@@ -364,7 +405,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
       const setupMs = Math.round(performance.now() - t0);
       emitProgress('2/3 Resolving Nym exit & executing 1-RTT Single-Account Multicall3 over Nym…');
       const ip = await withTimeout(ctx.exitIp(), 20_000, 'exitIp');
-      const exit = attributeExitNode(ip, nodes);
+      exit = attributeExitNode(ip, nodes);
 
       const prov = createNymProvider({
         chainId: msg.chainId,
@@ -421,6 +462,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
         requestId: msg.requestId,
         ok: false,
         role: 'readonly',
+        exit,
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -430,13 +472,14 @@ window.addEventListener('message', async (ev: MessageEvent) => {
   if (msg.type === 'deadrop:read-account') {
     const routeLog = new MemoryRouteLog();
     guard.open();
-    const nodes = await fetchAndPinDirectory();
+    const { nodes, activeExitNodeIds } = await fetchAndPinDirectory();
     const excludeIps = msg.excludeExitIps ?? [];
     const excludeNodeIds = msg.excludeNodeIds ?? [];
-    const preferredIpr =
-      excludeIps.length > 0 || excludeNodeIds.length > 0
-        ? selectAlternativeIpr(nodes, { ips: excludeIps, nodeIds: excludeNodeIds })?.iprAddress
-        : undefined;
+    const preferredIpr = selectAlternativeIpr(nodes, {
+      ips: excludeIps,
+      nodeIds: excludeNodeIds,
+      preferNodeIds: activeExitNodeIds,
+    })?.iprAddress;
 
     const ctx = createTunnelContext({
       role: 'read',
@@ -445,20 +488,46 @@ window.addEventListener('message', async (ev: MessageEvent) => {
       egress: createEgressPolicy({ mode: 'dapp', role: 'read' }),
       backend: createNymBackend(),
     });
+    let exit: ExitIdentity | undefined;
     try {
       const t0 = performance.now();
-      await ctx.ready();
+      await withTimeout(ctx.ready(), 35_000, 'setupMixTunnel');
       guard.seal();
       const setupMs = Math.round(performance.now() - t0);
-      const ip = await withTimeout(ctx.exitIp(), 20_000, 'exitIp');
-      const exit = attributeExitNode(ip, nodes);
-      const prov = createNymProvider({ chainId: msg.chainId, context: ctx, perEndpointTimeoutMs: 12_000, perEndpointRetries: 0 });
-      const [balanceHex, nonceHex, gasPriceHex, blockHex] = (await Promise.all([
+      const ip = await withTimeout(ctx.exitIp(), 16_000, 'exitIp');
+      exit = attributeExitNode(ip, nodes);
+      // Fail-closed: require verified Nym validator node_id attribution before forwarding RPC traffic
+      assertExitIsolated(exit, [], { requireNodeId: true });
+      const prov = createNymProvider({ chainId: msg.chainId, context: ctx, perEndpointTimeoutMs: 10_000, perEndpointRetries: 0 });
+      // Issue RPC calls sequentially (1 at a time) so we never saturate smolmix's single WASM IPR stream
+      const balanceHex = (await withTimeout(
         prov.request({ method: 'eth_getBalance', params: [msg.address, 'latest'] } as never),
-        prov.request({ method: 'eth_getTransactionCount', params: [msg.address, 'latest'] } as never),
-        prov.request({ method: 'eth_gasPrice' }),
+        22_000,
+        'eth_getBalance',
+      )) as string;
+      const blockHex = (await withTimeout(
         prov.request({ method: 'eth_blockNumber' }),
-      ])) as [string, string, string, string];
+        22_000,
+        'eth_blockNumber',
+      )) as string;
+
+      let nonce: number | undefined;
+      let gasPriceWei: string | undefined;
+      if (msg.mode !== 'split') {
+        const nonceHex = (await withTimeout(
+          prov.request({ method: 'eth_getTransactionCount', params: [msg.address, 'latest'] } as never),
+          22_000,
+          'eth_getTransactionCount',
+        )) as string;
+        const gasPriceHex = (await withTimeout(
+          prov.request({ method: 'eth_gasPrice' }),
+          22_000,
+          'eth_gasPrice',
+        )) as string;
+        nonce = parseInt(nonceHex, 16);
+        gasPriceWei = BigInt(gasPriceHex).toString();
+      }
+
       await ctx.close(true);
       const indexedDbWiped = await verifyIdbWiped(ctx.clientId);
       reply({
@@ -473,8 +542,8 @@ window.addEventListener('message', async (ev: MessageEvent) => {
         setupMs,
         exit,
         balanceWei: BigInt(balanceHex).toString(),
-        nonce: parseInt(nonceHex, 16),
-        gasPriceWei: BigInt(gasPriceHex).toString(),
+        nonce,
+        gasPriceWei,
         blockNumber: parseInt(blockHex, 16),
         routeEntries: routeLog.entries.length,
         indexedDbWiped,
@@ -487,6 +556,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
         requestId: msg.requestId,
         ok: false,
         role: 'read',
+        exit,
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -496,13 +566,14 @@ window.addEventListener('message', async (ev: MessageEvent) => {
   if (msg.type === 'deadrop:health-probe') {
     const routeLog = new MemoryRouteLog();
     guard.open();
-    const nodes = await fetchAndPinDirectory();
+    const { nodes, activeExitNodeIds } = await fetchAndPinDirectory();
     const excludeIps = msg.excludeExitIps ?? [];
     const excludeNodeIds = msg.excludeNodeIds ?? [];
-    const preferredIpr =
-      excludeIps.length > 0 || excludeNodeIds.length > 0
-        ? selectAlternativeIpr(nodes, { ips: excludeIps, nodeIds: excludeNodeIds })?.iprAddress
-        : undefined;
+    const preferredIpr = selectAlternativeIpr(nodes, {
+      ips: excludeIps,
+      nodeIds: excludeNodeIds,
+      preferNodeIds: activeExitNodeIds,
+    })?.iprAddress;
 
     const ctx = createTunnelContext({
       role: 'readonly',
@@ -511,13 +582,14 @@ window.addEventListener('message', async (ev: MessageEvent) => {
       egress: createEgressPolicy({ mode: 'dapp', role: 'readonly' }),
       backend: createNymBackend(),
     });
+    let exit: ExitIdentity | undefined;
     try {
       const t0 = performance.now();
       await ctx.ready();
       guard.seal();
       const setupMs = Math.round(performance.now() - t0);
       const ip = await withTimeout(ctx.exitIp(), 20_000, 'exitIp');
-      const exit = attributeExitNode(ip, nodes);
+      exit = attributeExitNode(ip, nodes);
       // Fail-closed: require verified Nym validator node_id attribution before claiming live route recovery
       assertExitIsolated(exit, [], { requireNodeId: true });
 
@@ -560,6 +632,7 @@ window.addEventListener('message', async (ev: MessageEvent) => {
         requestId: msg.requestId,
         ok: false,
         role: 'readonly',
+        exit,
         error: err instanceof Error ? err.message : String(err),
       });
     }
@@ -569,11 +642,12 @@ window.addEventListener('message', async (ev: MessageEvent) => {
   if (msg.type === 'deadrop:broadcast-raw-tx') {
     const routeLog = new MemoryRouteLog();
     guard.open();
-    const nodes = await fetchAndPinDirectory();
+    const { nodes, activeExitNodeIds } = await fetchAndPinDirectory();
 
     const alt = selectAlternativeIpr(nodes, {
       ips: [msg.readExit.ip],
       nodeIds: msg.readExit.nodeId !== undefined ? [msg.readExit.nodeId] : [],
+      preferNodeIds: activeExitNodeIds,
     });
 
     const ctx = createTunnelContext({

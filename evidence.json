@@ -3,7 +3,7 @@
     "kind": "tx",
     "chain": "opbnb-mainnet",
     "ref": "0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6",
-    "what": "100%-Nym live opBNB Mainnet (Chain 204) 5-dimension dual-context self-transfer proof (block 222366622, 21000 gas, 0.000000021 BNB): strict 2-lane isolation Read DE #2233 (202.61.201.0/24, Quad9 9.9.9.10, opbnb-mainnet-rpc.bnbchain.org) != Broadcast JP #2193 (179.48.250.0/24, AdGuard 94.140.14.140, opbnb-rpc.publicnode.com), 11 of 11 2048B padded payloads, extraGlobalLaneSpawned=false",
+    "what": "100%-Nym live opBNB Mainnet (Chain 204) 5-dimension dual-context self-transfer proof (block 222366622, 21000 gas, 0.000000021 BNB): strict 2-lane isolation Read DE #2233 (202.61.201.0/24, Quad9 9.9.9.10, opbnb-mainnet-rpc.bnbchain.org) != Broadcast #2193 (179.48.250.0/24, nym-jap.turquoiselab.io, dir location unset, AdGuard 94.140.14.140, opbnb-rpc.publicnode.com), 11 of 11 proxy-padded reqs (6 Read + 5 Broadcast; 4 on final Broadcast worker), extraGlobalLaneSpawned=false",
     "at": "2026-12-31T09:17:36Z"
   },
   {
@@ -115,7 +115,7 @@
     "kind": "route",
     "chain": "opbnb-mainnet + bsc-mainnet",
     "ref": "evidence/mainnet-v6-multichain-and-8004.json",
-    "what": "100%-Nym dual-mainnet proof artifact: opBNB Mainnet (204) self-transfer 0xc87749...85ff6 (block 222366622, Read DE #2233 != Broadcast JP #2193, 11 of 11 2048B padded) + BSC Mainnet (56) official ERC-8004 AgentIdentity #426304 registration 0xdff11b...b5557 (block 142534169, Read CA #1500 != Broadcast DE #2679, 8 of 8 2048B padded, extraGlobalLaneSpawned=false)",
+    "what": "100%-Nym dual-mainnet proof artifact: opBNB Mainnet (204) self-transfer 0xc87749...85ff6 (block 222366622, Read DE #2233 != Broadcast #2193 nym-jap.turquoiselab.io [dir location unset], 11 of 11 proxy-padded reqs: 6 Read + 5 Broadcast, 4 on final worker) + BSC Mainnet (56) official ERC-8004 AgentIdentity #426304 registration 0xdff11b...b5557 (block 142534169, Read CA #1500 != Broadcast DE #2679, 8 of 8 2048B padded, extraGlobalLaneSpawned=false)",
     "at": "2026-12-31T09:17:36Z"
   },
   {
@@ -173,6 +173,13 @@
     "ref": "packages/nym-transport/results/benchmark-20.json",
     "what": "20-run isolated child-process Dual-DoH benchmark: 20/20 (100%) success (15 first-attempt, 5 subprocess IPR failover), 20 distinct exit IPs across 18 distinct /24 subnets, 20/20 PASS bypass verdicts",
     "at": "2026-12-19T11:32:50Z"
+  },
+  {
+    "kind": "benchmark",
+    "chain": "bsc-mainnet-readonly",
+    "ref": "evidence/dual-lane-reliability-20.json",
+    "what": "20-run live browser dual-account Nym split reliability check (@deadrop/exit-hotswap in headless Chrome against BSC Mainnet 56 RO, $0 spend): 20/20 (100%) UNLINKABLE_AT_NETWORK_LAYER pass rate across 31 distinct Nym validator nodes / 28 /24 subnets / 15 countries, 9 runs auto-recovered via independent 3-exit hot-swap retry (both Account A & B) with active ExitGateway filtering, 34.7s median wall time, 0 direct RPC leaks, 0 console errors",
+    "at": "2027-01-01T13:21:30Z"
   },
   {
     "kind": "audit",
@@ -238,8 +245,14 @@
   },
   {
     "kind": "test",
+    "ref": "packages/exit-hotswap/test/exit-hotswap.test.ts",
+    "what": "@deadrop/exit-hotswap reusable standalone package suite (5 tests covering probe-before-forward dead-exit rejection, independent 3-exit retry for both Account A & B, IP / /24 / nodeId disjoint auto-rotation, and fail-closed exhaustion)",
+    "at": "2027-01-01T13:02:00Z"
+  },
+  {
+    "kind": "test",
     "ref": "apps/web/test/zero-external.test.ts",
-    "what": "Web static dist & UI suite (9 tests across 3 files verifying v6 hero 3-column split, live Restore Route probe + Reset Drill, 16x4 Airlock + Resilience Check #17, 1-RTT Multicall3, 13 Live Txs incl. opBNB 204, BSC 56 ERC-8004 #426304 & 4-Lane Dual-Account USDT, 9-vector guard, strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 remnants, and Cloudflare Pages <25 MiB cap)",
-    "at": "2026-12-31T09:30:00Z"
+    "what": "Web static dist & UI suite (11 tests across 3 files verifying 3 crisp hero badges, Wave C2 mainnet defaults 0xD422/0x9EbC with pre-displayed 12/31 US/UA/FI/NL proof, v6 video link m35TuQCFzs4, AdGuard local.adguard.org non-leak classification, independent 3-exit Account A & B retry, live Restore Route probe + Reset Drill, 16x4 Airlock + Resilience Check #17, 1-RTT Multicall3, 13 Live Txs, 9-vector guard, strict wss://*:9001 CSP, X-DNS-Prefetch-Control: off, 0 external CDNs, 0 remnants, and Cloudflare Pages <25 MiB cap)",
+    "at": "2027-01-01T13:13:00Z"
   }
 ]

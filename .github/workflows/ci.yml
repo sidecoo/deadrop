@@ -14,6 +14,13 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Install & test @deadrop/exit-hotswap
+        working-directory: packages/exit-hotswap
+        run: |
+          npm ci || npm install
+          npm run typecheck
+          npm test
+
       - name: Install & test @deadrop/nym-transport
         working-directory: packages/nym-transport
         run: |

@@ -30,8 +30,12 @@ const client = createPublicClient({
 });
 
 const accountA = '0x1996DF38B51d2976e6D10Eb0cB92b6C6a6426C45';
-const blockNumber = await client.getBlockNumber();
-const balanceWei = await client.getBalance({ address: accountA });
+// Dispatch account-free blockNumber and account-scoped balance concurrently so both isolated
+// Nym read lanes (read:global and read:acct-1) warm up in parallel instead of back-to-back.
+const [blockNumber, balanceWei] = await Promise.all([
+  client.getBlockNumber(),
+  client.getBalance({ address: accountA }),
+]);
 
 // Planted clearnet exfiltration probe (must fail closed when wrapped by Deadrop)
 let clearnetProbe = 'LEAKED';

@@ -41,6 +41,8 @@ const RPC_BY_CHAIN = {
   5611: ['https://opbnb-testnet-rpc.bnbchain.org', 'https://opbnb-testnet-rpc.publicnode.com'],
 };
 
+const EXPECTED_DEMO_VIDEO_ID = 'm35TuQCFzs4';
+const STALE_DEMO_VIDEO_IDS = ['JQ-FSk4iGnQ'];
 const MAINNET_TX_HASH = '0x28c36676088957b47310e9712d0033ea2f9d3374e7e25d2649a7168c7089db90';
 const OPBNB_MAINNET_TX_HASH = '0xc87749497873de5e38b41a017e32475dcef9a944aec97b5a9d033670e2085ff6';
 const ERC8004_MAINNET_TX_HASH = '0xdff11bc0a1b632a8c7daa87353431e74c7148d433f019d3c98c5dc58005b5557';
@@ -182,12 +184,36 @@ try {
     if (/\b8\s*\/\s*17\b/.test(txt)) staleHits.push(`${name}:8/17`);
     if (/\b0\s*\/\s*17\b/.test(txt)) staleHits.push(`${name}:0/17`);
     if (/\b17\s*\/\s*17\b/.test(txt)) staleHits.push(`${name}:17/17`);
+    if (/solv(ing|es)\s+#?7548/i.test(txt)) staleHits.push(`${name}:solving-#7548`);
   }
   record(
     'consistency',
     'Zero stale metrics across docs & indices',
     staleHits.length === 0,
-    staleHits.length === 0 ? '0 stale hits (7-vector / 11/11 / 10,515 / 16/17 / 8/17 / totalOnChainTxs:8|9)' : `STALE: ${staleHits.join(', ')}`,
+    staleHits.length === 0 ? '0 stale hits (7-vector / 11/11 / 10,515 / 16/17 / 8/17 / totalOnChainTxs:8|9 / solving-#7548)' : `STALE: ${staleHits.join(', ')}`,
+  );
+
+  // 2a-bis. Demo video ID consistency across README, HeaderBar, App footer, and web UI test
+  const videoTargets = [
+    ['README.md', readme],
+    ['apps/web/src/components/HeaderBar.tsx', readFileSync(resolve(repoRoot, 'apps/web/src/components/HeaderBar.tsx'), 'utf8')],
+    ['apps/web/src/App.tsx', readFileSync(resolve(repoRoot, 'apps/web/src/App.tsx'), 'utf8')],
+    ['apps/web/test/app-render.test.tsx', readFileSync(resolve(repoRoot, 'apps/web/test/app-render.test.tsx'), 'utf8')],
+  ];
+  const videoMismatches = [];
+  for (const [name, txt] of videoTargets) {
+    if (!txt.includes(EXPECTED_DEMO_VIDEO_ID)) videoMismatches.push(`${name}:missing-${EXPECTED_DEMO_VIDEO_ID}`);
+    for (const staleId of STALE_DEMO_VIDEO_IDS) {
+      if (name !== 'apps/web/test/app-render.test.tsx' && txt.includes(staleId)) {
+        videoMismatches.push(`${name}:stale-${staleId}`);
+      }
+    }
+  }
+  record(
+    'consistency',
+    `Demo video ID (${EXPECTED_DEMO_VIDEO_ID}) synchronized across README & Web Console`,
+    videoMismatches.length === 0,
+    videoMismatches.length === 0 ? `all 4 surfaces pinned to https://youtu.be/${EXPECTED_DEMO_VIDEO_ID}` : `MISMATCH: ${videoMismatches.join(', ')}`,
   );
 
   // 2b. On-chain tx count (13) and all 5 Mainnet tx hashes synchronized across ALL surfaces
@@ -306,11 +332,17 @@ try {
     leg2?.isolation?.readLane?.exit?.subnet24 !== leg2?.isolation?.broadcastLane?.exit?.subnet24 &&
     leg2?.isolation?.readLane?.exit?.nodeId !== leg2?.isolation?.broadcastLane?.exit?.nodeId &&
     leg2?.isolation?.stats?.paddedPayloads === leg2?.isolation?.stats?.totalRequests;
+  const opbnbReadLoc = leg1?.isolation?.readLane?.exit?.location ?? leg1?.isolation?.readLane?.exit?.hostname ?? '?';
+  const opbnbBcastLoc =
+    leg1?.isolation?.broadcastLane?.exit?.location ??
+    (leg1?.isolation?.broadcastLane?.exit?.hostname ? `${leg1.isolation.broadcastLane.exit.hostname} (dir location unset)` : '?');
+  const ercReadLoc = leg2?.isolation?.readLane?.exit?.location ?? leg2?.isolation?.readLane?.exit?.hostname ?? '?';
+  const ercBcastLoc = leg2?.isolation?.broadcastLane?.exit?.location ?? leg2?.isolation?.broadcastLane?.exit?.hostname ?? '?';
   record(
     'evidence',
     'opBNB Mainnet (204) & BSC Mainnet (56) ERC-8004 #426304 proof',
     Boolean(okLeg1 && okLeg2),
-    `opBNB204=${leg1?.blockNumber} (DE #${leg1?.isolation?.readLane?.exit?.nodeId} != JP #${leg1?.isolation?.broadcastLane?.exit?.nodeId}) · ERC-8004=#${leg2?.agentId} (CA #${leg2?.isolation?.readLane?.exit?.nodeId} != DE #${leg2?.isolation?.broadcastLane?.exit?.nodeId})`,
+    `opBNB204=${leg1?.blockNumber} (${opbnbReadLoc} #${leg1?.isolation?.readLane?.exit?.nodeId} != #${leg1?.isolation?.broadcastLane?.exit?.nodeId} ${opbnbBcastLoc}) · ERC-8004=#${leg2?.agentId} (${ercReadLoc} #${leg2?.isolation?.readLane?.exit?.nodeId} != ${ercBcastLoc} #${leg2?.isolation?.broadcastLane?.exit?.nodeId})`,
   );
 } catch (e) {
   record('evidence', 'opBNB Mainnet (204) & BSC Mainnet (56) ERC-8004 #426304 proof', false, String(e));
@@ -409,6 +441,25 @@ for (const [label, rel] of [
   } catch (e) {
     record('evidence', label, false, String(e));
   }
+}
+
+try {
+  const rel20 = JSON.parse(readFileSync(resolve(repoRoot, 'evidence/dual-lane-reliability-20.json'), 'utf8'));
+  const okRel20 =
+    rel20.totalRuns >= 20 &&
+    rel20.succeeded >= 19 &&
+    rel20.zeroDirectRpcLeaksAllRuns === true &&
+    rel20.zeroConsoleErrorsAllRuns === true &&
+    Array.isArray(rel20.runs) &&
+    rel20.runs.length === rel20.totalRuns;
+  record(
+    'evidence',
+    '20-Run Live Browser Dual-Lane Reliability Proof (@deadrop/exit-hotswap)',
+    okRel20,
+    `${rel20.succeeded}/${rel20.totalRuns} (${rel20.successRatePct}%) · retried=${rel20.recoveredViaMultiExitRetry} · median=${rel20.medianWallMs}ms · ${rel20.distinctNodeIdsObserved} nodes / ${(rel20.distinctCountriesObserved ?? []).length} countries · leaks=0`,
+  );
+} catch (e) {
+  record('evidence', '20-Run Live Browser Dual-Lane Reliability Proof (@deadrop/exit-hotswap)', false, String(e));
 }
 
 if (!offline) {

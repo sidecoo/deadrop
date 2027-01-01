@@ -1,0 +1,540 @@
+{
+  "generatedAt": "2027-01-01T13:21:30.994Z",
+  "protocol": "deadrop-dual-lane-browser-reliability-20",
+  "package": "@deadrop/exit-hotswap",
+  "chainId": 56,
+  "network": "BNB Smart Chain Mainnet (Read-Only, $0 spend)",
+  "accountA": "0xD4227227cEe65e6946eAa556bDAF2652C33c700b",
+  "accountB": "0x9EbCC15e3b643283d8Bb196ADaD21cfF12ff80Fd",
+  "maxAttemptsPerLane": 3,
+  "totalRuns": 20,
+  "succeeded": 20,
+  "failed": 0,
+  "successRatePct": 100,
+  "recoveredViaMultiExitRetry": 9,
+  "medianWallMs": 34693,
+  "distinctExitIpsObserved": 31,
+  "distinctSubnets24Observed": 28,
+  "distinctNodeIdsObserved": 31,
+  "distinctCountriesObserved": [
+    "AU",
+    "BE",
+    "BG",
+    "CA",
+    "CZ",
+    "DE",
+    "FI",
+    "IN",
+    "LV",
+    "NL",
+    "RO",
+    "RS",
+    "SE",
+    "UA",
+    "US"
+  ],
+  "zeroDirectRpcLeaksAllRuns": true,
+  "zeroConsoleErrorsAllRuns": true,
+  "runs": [
+    {
+      "run": 1,
+      "ok": true,
+      "wallMs": 33223,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "185.246.188.207",
+        "subnet24": "185.246.188.0/24",
+        "nodeId": 3118,
+        "location": "NL"
+      },
+      "exitB": {
+        "ip": "89.58.14.29",
+        "subnet24": "89.58.14.0/24",
+        "nodeId": 2679,
+        "location": "DE"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 12367ms / B 12231ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 2,
+      "ok": true,
+      "wallMs": 33428,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "213.183.63.103",
+        "subnet24": "213.183.63.0/24",
+        "nodeId": 3056,
+        "location": "BG"
+      },
+      "exitB": {
+        "ip": "185.246.188.207",
+        "subnet24": "185.246.188.0/24",
+        "nodeId": 3118,
+        "location": "NL"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 10917ms / B 11364ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 3,
+      "ok": true,
+      "wallMs": 66606,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 3,
+      "exitA": {
+        "ip": "128.127.180.224",
+        "subnet24": "128.127.180.0/24",
+        "nodeId": 2950,
+        "location": "CA"
+      },
+      "exitB": {
+        "ip": "185.135.86.215",
+        "subnet24": "185.135.86.0/24",
+        "nodeId": 2979,
+        "location": "LV"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 9153ms / B 10650ms (exit 3/3) · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 4,
+      "ok": true,
+      "wallMs": 31689,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "152.53.137.91",
+        "subnet24": "152.53.137.0/24",
+        "nodeId": 2502,
+        "location": "DE"
+      },
+      "exitB": {
+        "ip": "185.254.197.113",
+        "subnet24": "185.254.197.0/24",
+        "nodeId": 3468,
+        "location": "UA"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 10877ms / B 11636ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 5,
+      "ok": true,
+      "wallMs": 74744,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 3,
+      "exitA": {
+        "ip": "104.36.229.164",
+        "subnet24": "104.36.229.0/24",
+        "nodeId": 1955,
+        "location": "US"
+      },
+      "exitB": {
+        "ip": "185.100.86.128",
+        "subnet24": "185.100.86.0/24",
+        "nodeId": 2915,
+        "location": "FI"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 10541ms / B 11618ms (exit 3/3) · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 6,
+      "ok": true,
+      "wallMs": 31159,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "138.201.94.50",
+        "subnet24": "138.201.94.0/24",
+        "nodeId": 2124,
+        "location": "DE"
+      },
+      "exitB": {
+        "ip": "15.204.253.244",
+        "subnet24": "15.204.253.0/24",
+        "nodeId": 2645,
+        "location": "US"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 10488ms / B 7702ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 7,
+      "ok": true,
+      "wallMs": 35597,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "217.28.130.27",
+        "subnet24": "217.28.130.0/24",
+        "nodeId": 2568,
+        "location": "US"
+      },
+      "exitB": {
+        "ip": "85.17.239.178",
+        "subnet24": "85.17.239.0/24",
+        "nodeId": 3379,
+        "location": "NL"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 15330ms / B 14494ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 8,
+      "ok": true,
+      "wallMs": 28255,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "150.40.126.123",
+        "subnet24": "150.40.126.0/24",
+        "nodeId": 3306,
+        "location": "RS"
+      },
+      "exitB": {
+        "ip": "85.17.180.115",
+        "subnet24": "85.17.180.0/24",
+        "nodeId": 3375,
+        "location": "NL"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 10012ms / B 9313ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 9,
+      "ok": true,
+      "wallMs": 32007,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "37.114.32.122",
+        "subnet24": "37.114.32.0/24",
+        "nodeId": 2922,
+        "location": "CA"
+      },
+      "exitB": {
+        "ip": "152.53.168.181",
+        "subnet24": "152.53.168.0/24",
+        "nodeId": 2697,
+        "location": "US"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 11081ms / B 12156ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 10,
+      "ok": true,
+      "wallMs": 53156,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 2,
+      "exitA": {
+        "ip": "156.67.111.44",
+        "subnet24": "156.67.111.0/24",
+        "nodeId": 2256,
+        "location": "IN"
+      },
+      "exitB": {
+        "ip": "138.201.94.50",
+        "subnet24": "138.201.94.0/24",
+        "nodeId": 2124,
+        "location": "DE"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 10129ms / B 12189ms (exit 2/3) · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 11,
+      "ok": true,
+      "wallMs": 65242,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 3,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "172.245.232.60",
+        "subnet24": "172.245.232.0/24",
+        "nodeId": 2297,
+        "location": "US"
+      },
+      "exitB": {
+        "ip": "93.115.23.198",
+        "subnet24": "93.115.23.0/24",
+        "nodeId": 2940,
+        "location": "SE"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 11842ms (exit 3/3) / B 10952ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 12,
+      "ok": true,
+      "wallMs": 49341,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 2,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "185.100.84.202",
+        "subnet24": "185.100.84.0/24",
+        "nodeId": 3241,
+        "location": "RO"
+      },
+      "exitB": {
+        "ip": "185.175.58.224",
+        "subnet24": "185.175.58.0/24",
+        "nodeId": 2993,
+        "location": "AU"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 10297ms (exit 2/3) / B 7265ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 13,
+      "ok": true,
+      "wallMs": 72701,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 3,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "77.90.35.21",
+        "subnet24": "77.90.35.0/24",
+        "nodeId": 3341,
+        "location": "AU"
+      },
+      "exitB": {
+        "ip": "185.100.86.121",
+        "subnet24": "185.100.86.0/24",
+        "nodeId": 2908,
+        "location": "FI"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 12335ms (exit 3/3) / B 11377ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 14,
+      "ok": true,
+      "wallMs": 30702,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "141.227.135.132",
+        "subnet24": "141.227.135.0/24",
+        "nodeId": 2643,
+        "location": "CZ"
+      },
+      "exitB": {
+        "ip": "104.36.229.164",
+        "subnet24": "104.36.229.0/24",
+        "nodeId": 1955,
+        "location": "US"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 11534ms / B 9840ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 15,
+      "ok": true,
+      "wallMs": 45950,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 2,
+      "attemptsB": 2,
+      "exitA": {
+        "ip": "185.100.86.128",
+        "subnet24": "185.100.86.0/24",
+        "nodeId": 2915,
+        "location": "FI"
+      },
+      "exitB": {
+        "ip": "162.247.153.65",
+        "subnet24": "162.247.153.0/24",
+        "nodeId": 3137,
+        "location": "US"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 7713ms (exit 2/3) / B 10180ms (exit 2/3) · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 16,
+      "ok": true,
+      "wallMs": 33788,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "217.28.130.60",
+        "subnet24": "217.28.130.0/24",
+        "nodeId": 2569,
+        "location": "US"
+      },
+      "exitB": {
+        "ip": "185.246.188.207",
+        "subnet24": "185.246.188.0/24",
+        "nodeId": 3118,
+        "location": "NL"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 10942ms / B 12666ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 17,
+      "ok": true,
+      "wallMs": 49073,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 2,
+      "exitA": {
+        "ip": "152.53.137.91",
+        "subnet24": "152.53.137.0/24",
+        "nodeId": 2502,
+        "location": "DE"
+      },
+      "exitB": {
+        "ip": "128.127.180.195",
+        "subnet24": "128.127.180.0/24",
+        "nodeId": 2768,
+        "location": "BE"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 13405ms / B 8238ms (exit 2/3) · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 18,
+      "ok": true,
+      "wallMs": 31317,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "172.245.232.60",
+        "subnet24": "172.245.232.0/24",
+        "nodeId": 2297,
+        "location": "US"
+      },
+      "exitB": {
+        "ip": "89.58.44.114",
+        "subnet24": "89.58.44.0/24",
+        "nodeId": 3169,
+        "location": "DE"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 11071ms / B 11235ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 19,
+      "ok": true,
+      "wallMs": 30783,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 1,
+      "exitA": {
+        "ip": "185.135.86.215",
+        "subnet24": "185.135.86.0/24",
+        "nodeId": 2979,
+        "location": "LV"
+      },
+      "exitB": {
+        "ip": "217.28.130.60",
+        "subnet24": "217.28.130.0/24",
+        "nodeId": 2569,
+        "location": "US"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 9202ms / B 9760ms · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    },
+    {
+      "run": 20,
+      "ok": true,
+      "wallMs": 67648,
+      "verdict": "VERIFIED LIVE: UNLINKABLE AT NETWORK LAYER",
+      "attemptsA": 1,
+      "attemptsB": 3,
+      "exitA": {
+        "ip": "152.53.106.179",
+        "subnet24": "152.53.106.0/24",
+        "nodeId": 37,
+        "location": "NL"
+      },
+      "exitB": {
+        "ip": "172.232.157.182",
+        "subnet24": "172.232.157.0/24",
+        "nodeId": 2581,
+        "location": "SE"
+      },
+      "isolationSummary": "IP≠YES · /24≠YES · nodeId≠YES (2 parallel Read lanes)",
+      "footer": "Live: A 9720ms / B 10832ms (exit 3/3) · IDB wipe verified",
+      "directRpcLeaks": 0,
+      "consoleErrorCount": 0,
+      "consoleErrors": []
+    }
+  ]
+}

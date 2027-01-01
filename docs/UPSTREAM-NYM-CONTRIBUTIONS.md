@@ -1,15 +1,17 @@
 # Upstream Nym Ecosystem Contributions (Submitted & Independently Reproduced)
 
-> **Status**: **Submitted upstream on 2026-12-30 UTC** (`nymtech/nym#7548` workaround comment + `nymtech/nym#7570` issue, both currently OPEN upstream). On 2026-12-30, third-party developer **`@apeirs`** independently reproduced and confirmed our `#7548` reload-free exit hot-swap workaround on the live Nym mixnet (**10/10 switches in headless Chrome without page reload**; **5/5 in Node.js `worker_threads`**).
+> **Status**: **Submitted upstream on 2026-12-30 UTC** (`nymtech/nym#7548` workaround comment + `nymtech/nym#7570` issue, both currently OPEN upstream). On 2026-12-30, independent Nym contributor **`@apeirs`** (`apeir` on Nym Forum) reproduced and confirmed our `#7548` reload-free exit hot-swap workaround on the live Nym mixnet (**10/10 switches in headless Chrome without page reload**; **5/5 in Node.js `worker_threads`**) and cited our `#7548` comment in community grant proposal [`forum.nym.com/t/2939`](https://forum.nym.com/t/2939), reducing Milestone 2 from **13,000 NYM to 8,000 NYM** (5,000 NYM saved). *(Note: independent contributor reproduction & community grant proposal citation, not an official Nym endorsement.)*
 
 ---
 
-## Contribution #1 — Submitted Comment on `nymtech/nym#7548` (Reload-Free Browser Exit Hot-Swap Workaround)
+## Contribution #1 — Submitted Workaround on `nymtech/nym#7548` & Reusable `@deadrop/exit-hotswap` Package
 
 - **Issue**: `https://github.com/nymtech/nym/issues/7548` *(OPEN — Deadrop provides an application-level workaround)*
 - **Submitted Comment (2026-12-30T07:27:10Z)**: [`https://github.com/nymtech/nym/issues/7548#issuecomment-8213594680`](https://github.com/nymtech/nym/issues/7548#issuecomment-8213594680)
 - **Independent Third-Party Verification (`@apeirs`, 2026-12-30T08:23:32Z)**: [`https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641`](https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641)
-- **Topic**: Reload-free exit rotation / WASM client teardown in browsers using throwaway same-origin iframes + `indexedDB.databases()` verification
+- **Community Grant Proposal Citation (`forum.nym.com/t/2939`, 2026-12-30)**: [`https://forum.nym.com/t/2939`](https://forum.nym.com/t/2939) — after independently reproducing our `#7548` iframe workaround **10/10** in headless Chrome and **5/5** in Node.js `worker_threads`, `@apeirs` revised Milestone 2 of *"Proposal: mixnet tunnels that survive idle time and can be replaced without a reload"* down from **13,000 NYM (5 weeks) to 8,000 NYM (4 weeks)** (**5,000 NYM saved**).
+- **Standalone Reusable Package**: [`packages/exit-hotswap/`](../packages/exit-hotswap/) (`@deadrop/exit-hotswap`, MIT) — extracts the reload-free same-origin iframe host, probe-before-forward verification (directly addressing issue author `@PugarHuda`'s Dec 31 request for *"the check that the exit really forwards traffic before setup finishes, with a retry on another exit"*), independent 3-exit hot-swap retry per lane, and `indexedDB.deleteDatabase()` cleanup. Verified **20/20 (100%)** live in headless Chrome against BSC Mainnet (56 RO) across 31 validator nodes & 15 countries (`34.7 s` median, 9 multi-exit hot-swap recoveries, 0 leaks, 0 console errors — see [`evidence/dual-lane-reliability-20.json`](../evidence/dual-lane-reliability-20.json)).
+- **Topic**: Reload-free exit rotation, probe-before-forward exit validation, and WASM client teardown in browsers using throwaway same-origin iframes + `indexedDB.databases()` verification
 
 ### Third-Party Reproduction Highlights (`@apeirs` on `nymtech/nym#7548`)
 

@@ -147,7 +147,8 @@ export function RoutingReportPanel() {
                     <td className="mono">{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.ip}</td>
                     <td className="mono">{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.subnet24}</td>
                     <td className="mono">
-                      nym-node #{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.nodeId} (JP)
+                      nym-node #{MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.nodeId} (
+                      {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.exit.hostname}; dir location unset)
                     </td>
                     <td className="mono">
                       {MAINNET_MULTICHAIN_8004.legs.opbnbMainnet204.isolation.broadcastLane.dohOperator} ·{' '}
@@ -363,7 +364,7 @@ export function RoutingReportPanel() {
             </div>
 
             <div className="callout callout--spend" style={{ marginTop: '0.85rem' }}>
-              <strong>Upstream Nym Ecosystem Contributions (Submitted 2026-12-30 · Independently Reproduced):</strong>{' '}
+              <strong>Upstream Nym Ecosystem Contributions (Submitted 2026-12-30 · Independently Reproduced &amp; Cited in Community Proposal):</strong>{' '}
               Deadrop&apos;s throwaway same-origin <code>/tunnel-frame</code> workaround was posted on{' '}
               <a
                 href="https://github.com/nymtech/nym/issues/7548#issuecomment-8213594680"
@@ -372,7 +373,7 @@ export function RoutingReportPanel() {
               >
                 <code>nymtech/nym#7548</code> ↗
               </a>{' '}
-              and independently reproduced by third-party developer <strong>@apeirs</strong> (
+              and independently reproduced by third-party contributor <strong>@apeirs</strong> (
               <a
                 href="https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641"
                 target="_blank"
@@ -380,7 +381,12 @@ export function RoutingReportPanel() {
               >
                 reply ↗
               </a>
-              ): <em>&ldquo;10 of 10 switches gave a new exit address without a page reload&rdquo;</em> in headless Chrome on the live mixnet (plus 5 of 5 via Node.js <code>worker_threads</code>). Node 24 <code>wasmtimer</code> &amp; Quad9 <code>9.9.9.9</code> NXDOMAIN findings are filed as{' '}
+              ): <em>&ldquo;10 of 10 switches gave a new exit address without a page reload&rdquo;</em> in headless Chrome on the live mixnet (plus 5 of 5 via Node.js <code>worker_threads</code>). Citing that reproduction in community grant proposal{' '}
+              <a href="https://forum.nym.com/t/2939" target="_blank" rel="noopener noreferrer">
+                <code>forum.nym.com/t/2939</code> ↗
+              </a>
+              , @apeirs reduced Milestone 2 from <strong>13,000 to 8,000 NYM</strong> (5,000 NYM saved). Reusable helper package:{' '}
+              <code>packages/exit-hotswap/</code>. Node 24 <code>wasmtimer</code> &amp; Quad9 <code>9.9.9.9</code> NXDOMAIN findings are filed as{' '}
               <a href="https://github.com/nymtech/nym/issues/7570" target="_blank" rel="noopener noreferrer">
                 <code>nymtech/nym#7570</code> ↗
               </a>{' '}
@@ -388,8 +394,8 @@ export function RoutingReportPanel() {
             </div>
 
             <div className="callout callout--deposit mt-sm">
-              <strong>Browser Wallet Telemetry Side-Channel Audit — Why Changing Wallet RPC Alone Is Not Enough (MetaMask 13.61.x Class):</strong>{' '}
-              Pointing a browser extension wallet to <code>http://127.0.0.1:8545</code> protects JSON-RPC traffic, yet extensions still emit unproxied clearnet telemetry (<code>api.cx.metamask.io</code>, Infura default endpoints, token/price/portfolio sync, MetaMetrics). Deadrop enforces <strong>dual-layer containment</strong>: (1) zero-install Web <code>/tunnel-frame</code> + strict <code>wss://*:9001</code> CSP blocking all third-party origins; (2) Desktop/Agent <code>deadrop airlock</code> Linux Network Namespace (<code>16×4</code> <code>tcpdump</code> <code>0</code> clearnet packets) and one-line <code>deadrop wrap</code> fail-closed wrapper.
+              <strong>Browser Wallet Telemetry Side-Channel Audit — Documented MetaMask Vectors vs Verified Deadrop Containment:</strong>{' '}
+              Pointing a browser extension wallet to <code>http://127.0.0.1:8545</code> protects JSON-RPC traffic, yet documented browser extension telemetry vectors (<code>api.cx.metamask.io</code>, Infura defaults, token/price sync, MetaMetrics) bypass custom RPC settings. Deadrop separates verified containment from documented extension vectors: (1) zero-install Web <code>/tunnel-frame</code> + strict <code>wss://*:9001</code> CSP eliminates extension telemetry completely; (2) Desktop/Agent <code>deadrop airlock</code> Linux netns (verified <code>16×4</code> <code>tcpdump</code> <code>0</code> clearnet pkts for Node/CLI probes) + <code>deadrop wrap</code> contain agent traffic, paired with the MetaMask toggle-off checklist for desktop extensions.
             </div>
 
             <div className="table-wrapper mt-sm" tabIndex={0} role="region" aria-labelledby="telemetry-audit-caption">
@@ -518,26 +524,28 @@ export function RoutingReportPanel() {
 
               <div className="ctx-card ctx-card--spend">
                 <strong>Direct RPC Baselines (Measured Strictly Post-App)</strong>
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Endpoint</th>
-                      <th>Min</th>
-                      <th>Median</th>
-                      <th>Max</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {DIRECT_BASELINES.map((b) => (
-                      <tr key={b.flow}>
-                        <td>{b.flow}</td>
-                        <td className="mono">{b.minMs} ms</td>
-                        <td className="mono">{b.medianMs} ms</td>
-                        <td className="mono">{b.maxMs} ms</td>
+                <div className="table-wrapper" tabIndex={0}>
+                  <table className="data-table">
+                    <thead>
+                      <tr>
+                        <th scope="col">Endpoint</th>
+                        <th scope="col">Min</th>
+                        <th scope="col">Median</th>
+                        <th scope="col">Max</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody>
+                      {DIRECT_BASELINES.map((b) => (
+                        <tr key={b.flow}>
+                          <td>{b.flow}</td>
+                          <td className="mono">{b.minMs} ms</td>
+                          <td className="mono">{b.medianMs} ms</td>
+                          <td className="mono">{b.maxMs} ms</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           </div>

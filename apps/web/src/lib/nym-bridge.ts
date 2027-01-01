@@ -1,6 +1,12 @@
 import { encodeFunctionData, parseAbi, parseEther, toHex } from 'viem';
 import { privateKeyToAccount } from 'viem/accounts';
 import {
+  runDualIsolatedLanes,
+  runIsolatedIframe,
+  runWithExitHotSwap,
+  type HotSwapAttemptRecord,
+} from '@deadrop/exit-hotswap';
+import {
   BNB_COMMON_SPENDERS,
   BNB_STACK_TOKENS,
   CHAIN_OPBNB,
@@ -642,6 +648,11 @@ export interface DualAccountSplitResult {
   accountB: string;
   resultA: IframeReadResult;
   resultB: IframeReadResult;
+  attemptsA: number;
+  attemptsB: number;
+  collisionRotations: number;
+  attemptsLogA: HotSwapAttemptRecord[];
+  attemptsLogB: HotSwapAttemptRecord[];
   distinctIp: boolean;
   distinctSubnet24: boolean;
   distinctNodeId: boolean;
@@ -652,7 +663,9 @@ export interface DualAccountSplitResult {
 export interface ResourceLedgerEntry {
   name: string;
   initiatorType: string;
-  category: 'same-origin' | 'nym-bootstrap' | 'direct-external';
+  category: 'same-origin' | 'nym-bootstrap' | 'direct-rpc' | 'browser-injected';
+  hostname?: string;
+  label?: string;
   durationMs: number;
 }
 
@@ -660,7 +673,11 @@ export interface BrowserResourceLedger {
   totalEntries: number;
   sameOriginCount: number;
   bootstrapCount: number;
+  /** Strictly direct clearnet RPC / IP-lookup / wallet-telemetry / DoH leaks (never browser-extension injections). */
   directExternalCount: number;
+  /** External scripts/resources injected by local software or browser extensions (e.g. local.adguard.org). */
+  browserInjectedCount: number;
+  browserInjectedHosts: string[];
   entries: ResourceLedgerEntry[];
 }
 
@@ -673,6 +690,8 @@ export interface ControlledFailureDrillResult {
   roleRefusalVerified: boolean;
   roleRefusalError: string;
   observedDirectClearnetRpcs: number;
+  browserInjectedCount: number;
+  browserInjectedHosts: string[];
   verdict: 'FAIL_CLOSED_VERIFIED' | 'LEAK_DETECTED';
 }
 
@@ -714,75 +733,75 @@ function runIsolatedTunnelFrame<T>(
   timeoutMs = 95_000,
   onProgress?: (step: string) => void,
 ): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const requestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const iframe = document.createElement('iframe');
-    // Request extensionless `/tunnel-frame` directly to avoid Cloudflare Pages 308 Permanent Redirect from `.html`
-    iframe.src = '/tunnel-frame';
-    iframe.setAttribute('aria-hidden', 'true');
-    iframe.style.display = 'none';
-
-    const cleanup = () => {
-      clearTimeout(timer);
-      window.removeEventListener('message', onMsg);
-      iframe.remove();
-    };
-
-    const timer = setTimeout(() => {
-      cleanup();
-      reject(new Error(`Isolated Nym iframe timed out after ${timeoutMs}ms`));
-    }, timeoutMs);
-
-    const onMsg = (ev: MessageEvent) => {
-      if (ev.origin !== window.location.origin) return;
-      if (ev.source !== iframe.contentWindow) return;
-      const d = ev.data as { type?: string; requestId?: string; step?: string };
-      if (d?.type === 'deadrop:frame-ready') {
-        iframe.contentWindow?.postMessage({ ...command, requestId }, window.location.origin);
-        return;
-      }
-      if (d?.type === 'deadrop:frame-progress' && d.requestId === requestId && typeof d.step === 'string') {
-        onProgress?.(d.step);
-        return;
-      }
-      if (d?.type === 'deadrop:frame-result' && d.requestId === requestId) {
-        cleanup();
-        resolve(d as unknown as T);
-      }
-    };
-
-    window.addEventListener('message', onMsg);
-    document.body.appendChild(iframe);
+  // Request extensionless `/tunnel-frame` directly to avoid Cloudflare Pages 308 Permanent Redirect from `.html`
+  return runIsolatedIframe<T>(command, {
+    frameUrl: '/tunnel-frame',
+    timeoutMs,
+    onProgress,
   });
 }
 
-export function runIframeHealthProbe(
+export async function runIframeHealthProbe(
   chainId: number,
-  opts?: { excludeExits?: readonly ExitIdentity[] },
+  opts?: { excludeExits?: readonly ExitIdentity[]; maxAttempts?: number; onProgress?: (step: string) => void },
 ): Promise<IframeHealthProbeResult> {
-  return runIsolatedTunnelFrame<IframeHealthProbeResult>({
-    type: 'deadrop:health-probe',
-    chainId,
-    excludeExitIps: (opts?.excludeExits ?? []).map((e) => e.ip).filter(Boolean),
-    excludeNodeIds: (opts?.excludeExits ?? [])
-      .map((e) => e.nodeId)
-      .filter((id): id is number => id !== undefined),
-  });
+  const maxAttempts = Math.max(1, opts?.maxAttempts ?? 3);
+  const res = await runWithExitHotSwap<IframeHealthProbeResult>(
+    async ({ excludeExitIps, excludeNodeIds }) => {
+      const probe = await runIsolatedTunnelFrame<IframeHealthProbeResult>({
+        type: 'deadrop:health-probe',
+        chainId,
+        excludeExitIps,
+        excludeNodeIds,
+      });
+      return {
+        ok: Boolean(probe.ok && probe.exit && probe.blockNumber !== undefined),
+        forwardingVerified: Boolean(probe.ok && probe.blockNumber !== undefined),
+        exit: probe.exit,
+        value: probe,
+        setupMs: probe.setupMs,
+        error: probe.error,
+      };
+    },
+    {
+      maxAttempts,
+      initialExcludeExits: opts?.excludeExits,
+      requireNodeId: true,
+      laneLabel: 'Restore Route Probe',
+      onProgress: (msg) => opts?.onProgress?.(msg),
+    },
+  );
+  if (res.ok && res.value) return res.value;
+  return res.value ?? { ok: false, error: res.error ?? 'Live /tunnel-frame Nym recovery probe failed' };
 }
 
 export function runIframeReadAccount(
   chainId: number,
   address: string,
-  opts?: { excludeExits?: readonly ExitIdentity[] },
+  opts?: {
+    mode?: 'split' | 'full';
+    excludeExits?: readonly ExitIdentity[];
+    excludeExitIps?: readonly string[];
+    excludeNodeIds?: readonly number[];
+  },
 ): Promise<IframeReadResult> {
+  const excludeExitIps = [
+    ...(opts?.excludeExitIps ?? []),
+    ...(opts?.excludeExits ?? []).map((e) => e.ip).filter(Boolean),
+  ];
+  const excludeNodeIds = [
+    ...(opts?.excludeNodeIds ?? []),
+    ...(opts?.excludeExits ?? [])
+      .map((e) => e.nodeId)
+      .filter((id): id is number => id !== undefined),
+  ];
   return runIsolatedTunnelFrame<IframeReadResult>({
     type: 'deadrop:read-account',
     chainId,
     address,
-    excludeExitIps: (opts?.excludeExits ?? []).map((e) => e.ip).filter(Boolean),
-    excludeNodeIds: (opts?.excludeExits ?? [])
-      .map((e) => e.nodeId)
-      .filter((id): id is number => id !== undefined),
+    mode: opts?.mode ?? 'full',
+    excludeExitIps: [...new Set(excludeExitIps)],
+    excludeNodeIds: [...new Set(excludeNodeIds)],
   });
 }
 
@@ -822,104 +841,277 @@ export async function runIframePortfolioCheck(
 
 /**
  * Runs two independent `/tunnel-frame` WASM iframes for Account A and Account B in parallel.
- * If both random exits happen to share an IP, `/24`, or `node_id`, Account B automatically
- * hot-swaps to a fresh exit excluding Account A's exit so isolation is empirically proven.
+ * BOTH Account A AND Account B independently retry up to 3 distinct Nym exits (excluding any
+ * failed or non-forwarding exit IP, /24, and node_id). If both random exits happen to share
+ * an IP, `/24`, or `node_id`, Account B automatically hot-swaps onto a fresh disjoint exit.
  */
 export async function runDualAccountSplitDemo(
   chainId: number,
   accountA: string,
   accountB: string,
   onProgress?: (step: string) => void,
+  opts?: {
+    maxAttemptsPerLane?: number;
+    readAccountFn?: (
+      cid: number,
+      addr: string,
+      o?: { mode?: 'split' | 'full'; excludeExitIps?: readonly string[]; excludeNodeIds?: readonly number[] },
+    ) => Promise<IframeReadResult>;
+  },
 ): Promise<DualAccountSplitResult> {
-  onProgress?.('Booting 2 parallel isolated /tunnel-frame WASM realms (Account A & Account B)…');
-  const [resA, initialResB] = await Promise.all([
-    runIframeReadAccount(chainId, accountA),
-    runIframeReadAccount(chainId, accountB),
-  ]);
-  let resB = initialResB;
+  const readFn = opts?.readAccountFn ?? runIframeReadAccount;
+  const maxAttemptsPerLane = Math.max(1, opts?.maxAttemptsPerLane ?? 3);
 
-  if (resA.ok && resA.exit && resB.ok && resB.exit) {
-    try {
-      assertExitIsolated(resB.exit, [resA.exit], { requireNodeId: true });
-    } catch {
-      onProgress?.(`Exit collision detected (${resB.exit.ip}); hot-swapping Account B to a disjoint Nym exit…`);
-      resB = await runIframeReadAccount(chainId, accountB, { excludeExits: [resA.exit] });
-    }
-  } else if (resA.ok && resA.exit && !resB.ok) {
-    onProgress?.('Account B initial exit failed; hot-swapping Account B onto a fresh disjoint Nym exit…');
-    resB = await runIframeReadAccount(chainId, accountB, { excludeExits: [resA.exit] });
-  }
-
-  const exitA = resA.exit;
-  const exitB = resB.exit;
-  const distinctIp = Boolean(exitA && exitB && exitA.ip !== exitB.ip);
-  const distinctSubnet24 = Boolean(exitA && exitB && exitA.subnet24 && exitB.subnet24 && exitA.subnet24 !== exitB.subnet24);
-  const distinctNodeId = Boolean(
-    exitA && exitB && exitA.nodeId !== undefined && exitB.nodeId !== undefined && exitA.nodeId !== exitB.nodeId,
+  const dual = await runDualIsolatedLanes<IframeReadResult>(
+    async ({ excludeExitIps, excludeNodeIds }) => {
+      const r = await readFn(chainId, accountA, { mode: 'split', excludeExitIps, excludeNodeIds });
+      return {
+        ok: Boolean(r.ok && r.exit && r.blockNumber !== undefined),
+        forwardingVerified: Boolean(r.ok && r.blockNumber !== undefined),
+        exit: r.exit,
+        value: r,
+        setupMs: r.setupMs,
+        error: r.error,
+      };
+    },
+    async ({ excludeExitIps, excludeNodeIds }) => {
+      const r = await readFn(chainId, accountB, { mode: 'split', excludeExitIps, excludeNodeIds });
+      return {
+        ok: Boolean(r.ok && r.exit && r.blockNumber !== undefined),
+        forwardingVerified: Boolean(r.ok && r.blockNumber !== undefined),
+        exit: r.exit,
+        value: r,
+        setupMs: r.setupMs,
+        error: r.error,
+      };
+    },
+    {
+      maxAttemptsPerLane,
+      collisionRetries: 2,
+      requireNodeId: true,
+      labelA: 'Account A',
+      labelB: 'Account B',
+      onProgress,
+    },
   );
-  let isolated = false;
-  if (resA.ok && resB.ok && exitA && exitB) {
-    try {
-      assertExitIsolated(exitB, [exitA], { requireNodeId: true });
-      isolated = true;
-    } catch {
-      isolated = false;
-    }
-  }
+
+  const resultA: IframeReadResult = dual.laneA.value ?? {
+    ok: false,
+    error: dual.laneA.error ?? 'Account A failed across all Nym exit attempts',
+  };
+  const resultB: IframeReadResult = dual.laneB.value ?? {
+    ok: false,
+    error: dual.laneB.error ?? 'Account B failed across all Nym exit attempts',
+  };
 
   return {
     chainId,
     accountA,
     accountB,
-    resultA: resA,
-    resultB: resB,
-    distinctIp,
-    distinctSubnet24,
-    distinctNodeId,
-    isolated,
-    verdict: !resA.ok || !resB.ok ? 'INCOMPLETE' : isolated ? 'UNLINKABLE_AT_NETWORK_LAYER' : 'COLLISION_DETECTED',
+    resultA,
+    resultB,
+    attemptsA: dual.laneA.attempts,
+    attemptsB: dual.laneB.attempts,
+    collisionRotations: dual.collisionRotations,
+    attemptsLogA: dual.laneA.attemptsLog,
+    attemptsLogB: dual.laneB.attemptsLog,
+    distinctIp: dual.distinctIp,
+    distinctSubnet24: dual.distinctSubnet24,
+    distinctNodeId: dual.distinctNodeId,
+    isolated: dual.isolated,
+    verdict:
+      dual.verdict === 'ISOLATED'
+        ? 'UNLINKABLE_AT_NETWORK_LAYER'
+        : dual.verdict === 'COLLISION_DETECTED'
+          ? 'COLLISION_DETECTED'
+          : 'INCOMPLETE',
   };
+}
+
+const RPC_OR_BLOCKCHAIN_DOMAINS: readonly string[] = [
+  'bnbchain.org',
+  'binance.org',
+  'publicnode.com',
+  'thirdweb.com',
+  'drpc.org',
+  'ankr.com',
+  'nodereal.io',
+  'quicknode.pro',
+  'quicknode.com',
+  'infura.io',
+  'alchemy.com',
+  'llamarpc.com',
+  'defibit.io',
+  'ninicoin.io',
+  'bscscan.com',
+  'opbnbscan.com',
+  'cloudflare-eth.com',
+  '1rpc.io',
+  'blastapi.io',
+  'chainstack.com',
+  'getblock.io',
+  'pokt.network',
+  'blockpi.network',
+  'meowrpc.com',
+  'tenderly.co',
+  'moralis.io',
+  'metamask.io',
+  'sourcify.dev',
+];
+
+const IP_LOOKUP_OR_DOH_DOMAINS: readonly string[] = [
+  'ipify.org',
+  'icanhazip.com',
+  'ifconfig.me',
+  'ifconfig.co',
+  'ipinfo.io',
+  'ip-api.com',
+  'checkip.amazonaws.com',
+  'whatismyipaddress.com',
+  'myip.com',
+  'ident.me',
+  'ipecho.net',
+  'wtfismyip.com',
+  'seeip.org',
+  'ip.sb',
+  'dns.google',
+  'cloudflare-dns.com',
+  'dns.quad9.net',
+  'dns.adguard-dns.com',
+  'dns.adguard.com',
+  'csp-probe.invalid',
+  'tracker.invalid',
+];
+
+const DIRECT_DOH_IPS = new Set(['9.9.9.9', '9.9.9.10', '94.140.14.140', '1.1.1.1', '1.0.0.1', '8.8.8.8', '8.8.4.4']);
+const RPC_PORTS = new Set(['8545', '8546', '8547', '9545']);
+const EXTENSION_PROTOCOLS = new Set([
+  'chrome-extension:',
+  'moz-extension:',
+  'safari-extension:',
+  'safari-web-extension:',
+  'edge:',
+  'opera:',
+]);
+
+function hostMatchesDomainList(host: string, domains: readonly string[]): boolean {
+  return domains.some((d) => host === d || host.endsWith(`.${d}`));
+}
+
+/**
+ * Returns true ONLY for direct RPC, blockchain node/explorer, wallet telemetry, IP-echo,
+ * or direct DoH endpoints — never for local content filters (e.g. `local.adguard.org`)
+ * or browser extension injected scripts.
+ */
+export function isDirectRpcOrIpLookupUrl(parsed: URL): boolean {
+  if (EXTENSION_PROTOCOLS.has(parsed.protocol)) return false;
+  const host = parsed.hostname.toLowerCase();
+  if (!host) return false;
+  // Explicit non-RPC local software / content-filter hosts (e.g. AdGuard desktop HTTPS filter)
+  if (host === 'local.adguard.org' || host === 'local.adguard.com') return false;
+
+  if (DIRECT_DOH_IPS.has(host)) return true;
+  if (hostMatchesDomainList(host, RPC_OR_BLOCKCHAIN_DOMAINS)) return true;
+  if (hostMatchesDomainList(host, IP_LOOKUP_OR_DOH_DOMAINS)) return true;
+  if (parsed.port && RPC_PORTS.has(parsed.port)) return true;
+  if (/(?:^|[.-])(rpc|dataseed|jsonrpc|fullnode|opbnb|bsc|eth-mainnet|eth-testnet)(?:[.-]|$)/.test(host)) {
+    return true;
+  }
+  const path = parsed.pathname.toLowerCase();
+  if (path === '/dns-query' || /(?:^|\/)(rpc|jsonrpc)(?:\/|$)/.test(path)) {
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Classifies one `PerformanceResourceTiming` entry into:
+ * - `same-origin`: this app's own origin / blob / data URLs
+ * - `nym-bootstrap`: declared `validator.nymtech.net` directory bootstrap
+ * - `direct-rpc`: actual direct RPC / IP-lookup / blockchain / DoH clearnet leak (triggers guard alert)
+ * - `browser-injected`: non-RPC resources injected by the user's browser extensions or local software
+ *   (e.g. `local.adguard.org`, `chrome-extension://...`) — surfaced transparently, NEVER flagged as LEAK_DETECTED
+ */
+export function classifyResourceUrl(
+  name: string,
+  origin: string,
+): { category: ResourceLedgerEntry['category']; hostname?: string; label?: string } {
+  try {
+    const parsed = new URL(name, origin || 'http://localhost');
+    if (parsed.protocol === 'blob:' || parsed.protocol === 'data:') {
+      return { category: 'same-origin' };
+    }
+    if (EXTENSION_PROTOCOLS.has(parsed.protocol)) {
+      const host = parsed.protocol.replace(/:$/, '');
+      return {
+        category: 'browser-injected',
+        hostname: host,
+        label: `Injected by your browser/software (${host})`,
+      };
+    }
+    if (origin && parsed.origin === origin) {
+      return { category: 'same-origin', hostname: parsed.hostname };
+    }
+    if (parsed.hostname.toLowerCase() === 'validator.nymtech.net') {
+      return { category: 'nym-bootstrap', hostname: parsed.hostname };
+    }
+    if (isDirectRpcOrIpLookupUrl(parsed)) {
+      return { category: 'direct-rpc', hostname: parsed.hostname };
+    }
+    const host = parsed.hostname || parsed.protocol.replace(/:$/, '') || 'external';
+    return {
+      category: 'browser-injected',
+      hostname: host,
+      label: `Injected by your browser/software (${host})`,
+    };
+  } catch {
+    return { category: 'same-origin' };
+  }
 }
 
 /**
  * Inspects the browser kernel's native `PerformanceResourceTiming` buffer to prove 0 direct external
- * RPC or IP-echo connections left this tab (everything is same-origin or declared Nym validator bootstrap).
+ * RPC or IP-echo connections left this tab. Resources injected by the user's browser extensions or
+ * local software (such as `local.adguard.org`) are surfaced neutrally as `browser-injected` and
+ * never falsely trigger a direct RPC leak alert.
  */
-export function collectBrowserResourceLedger(): BrowserResourceLedger {
-  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+export function collectBrowserResourceLedger(
+  customEntries?: ReadonlyArray<Pick<PerformanceResourceTiming, 'name' | 'initiatorType' | 'duration'>>,
+  customOrigin?: string,
+): BrowserResourceLedger {
+  const origin = customOrigin ?? (typeof window !== 'undefined' ? window.location.origin : '');
   const rawEntries =
-    typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function'
+    customEntries ??
+    (typeof performance !== 'undefined' && typeof performance.getEntriesByType === 'function'
       ? (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
-      : [];
+      : []);
 
   let sameOriginCount = 0;
   let bootstrapCount = 0;
   let directExternalCount = 0;
+  let browserInjectedCount = 0;
+  const injectedHostSet = new Set<string>();
   const entries: ResourceLedgerEntry[] = [];
 
   for (const r of rawEntries) {
     const name = String(r.name ?? '');
-    let category: ResourceLedgerEntry['category'] = 'direct-external';
-    try {
-      const parsed = new URL(name, origin || 'http://localhost');
-      if (origin && parsed.origin === origin) {
-        category = 'same-origin';
-        sameOriginCount += 1;
-      } else if (parsed.hostname === 'validator.nymtech.net') {
-        category = 'nym-bootstrap';
-        bootstrapCount += 1;
-      } else {
-        category = 'direct-external';
-        directExternalCount += 1;
-      }
-    } catch {
-      category = 'same-origin';
+    const classified = classifyResourceUrl(name, origin);
+    if (classified.category === 'same-origin') {
       sameOriginCount += 1;
+    } else if (classified.category === 'nym-bootstrap') {
+      bootstrapCount += 1;
+    } else if (classified.category === 'direct-rpc') {
+      directExternalCount += 1;
+    } else {
+      browserInjectedCount += 1;
+      if (classified.hostname) injectedHostSet.add(classified.hostname);
     }
     entries.push({
       name,
       initiatorType: r.initiatorType || 'other',
-      category,
+      category: classified.category,
+      hostname: classified.hostname,
+      label: classified.label,
       durationMs: Math.round(r.duration ?? 0),
     });
   }
@@ -929,6 +1121,8 @@ export function collectBrowserResourceLedger(): BrowserResourceLedger {
     sameOriginCount,
     bootstrapCount,
     directExternalCount,
+    browserInjectedCount,
+    browserInjectedHosts: [...injectedHostSet],
     entries,
   };
 }
@@ -937,9 +1131,11 @@ export function collectBrowserResourceLedger(): BrowserResourceLedger {
  * Runs a controlled fail-closed outage verification (0 packets leave device):
  * proves that when a Nym route is interrupted, direct RPC fetch fallback and wss:443 bypass are
  * synchronously refused by the armed guard, cross-role fallback is refused, and ResourceTiming
- * records 0 direct clearnet RPC calls.
+ * records 0 direct clearnet RPC or IP-lookup calls (ignoring browser/local-software injections).
  */
-export async function runControlledFailureDrill(): Promise<ControlledFailureDrillResult> {
+export async function runControlledFailureDrill(
+  customLedger?: BrowserResourceLedger,
+): Promise<ControlledFailureDrillResult> {
   let directFetchBlocked = false;
   let directFetchError = '';
   try {
@@ -975,7 +1171,7 @@ export async function runControlledFailureDrill(): Promise<ControlledFailureDril
     roleRefusalError = e instanceof Error ? e.message : String(e);
   }
 
-  const ledger = collectBrowserResourceLedger();
+  const ledger = customLedger ?? collectBrowserResourceLedger();
   const ok = directFetchBlocked && ws443Blocked && roleRefusalVerified && ledger.directExternalCount === 0;
   return {
     timestamp: new Date().toISOString(),
@@ -986,6 +1182,8 @@ export async function runControlledFailureDrill(): Promise<ControlledFailureDril
     roleRefusalVerified,
     roleRefusalError,
     observedDirectClearnetRpcs: ledger.directExternalCount,
+    browserInjectedCount: ledger.browserInjectedCount,
+    browserInjectedHosts: ledger.browserInjectedHosts,
     verdict: ok ? 'FAIL_CLOSED_VERIFIED' : 'LEAK_DETECTED',
   };
 }

@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-12-31T09:32:43.168Z",
+  "generatedAt": "2027-01-01T13:22:34.422Z",
   "algorithm": "sha256",
   "files": {
-    "evidence.json": "3534b7cb4cbe7b3060603bac8d1cb2670f692e0d914d93c6a6bb4947a886bdc6",
+    "evidence.json": "cf77f469d20ca46c0c8e70f9a5462110574e37da3943044e0d3c13876eac00a3",
     "visibility.json": "ed5a58d10925594e224f17bde402172d60693d45e416026adb54e7bcc7152934",
     "evidence/mainnet-proof.json": "02a90f0ae15d6629bb74f5db9bfdfd847bbb6ea31e29873c83f065281ac77e0a",
     "evidence/mainnet-v6-multichain-and-8004.json": "44aa76c09b6bf2ae9b1a8a1c91037faa2358f1fb53dc6a4c32a2ac92ee5218d5",
@@ -11,9 +11,10 @@
     "evidence/airlock-escape-audit.json": "c9bbaf979aa1450f648ae38cf03d6772f29672af1543087918a7bebef5f64f7f",
     "evidence/deadrop-wrap-viem.json": "4ca0b22424b1941c652f83a41f209665d65c8f44a3070b3e6c89cb9493bca219",
     "evidence/official-bnb-mcp-over-nym.json": "9756b967cfd2a33cc7797eced00633b9b7c633b4db4aa3f39bec9fcabc85f3f7",
-    "docs/ROUTING-REPORT.md": "2fbce3c7546092a4f6dd6f7aa422ee036d4c0b15557780752a5bc2624d32333c",
-    "docs/JUDGING-MAP.md": "3bc94c23ee1a577d712c79eef1f3d778f76404123b95eff0e62e86ba694f514f",
-    "docs/UPSTREAM-NYM-CONTRIBUTIONS.md": "3eb5452eac9d758ca7bd5085ac22ced989de6ec323fee7e7baa8613f86031de9",
-    "THREAT-MODEL.md": "c15c18783c6d354fc173afc49d6ef429f76f7309de4363f17ae734f63a08c95d"
+    "evidence/dual-lane-reliability-20.json": "213f406012a2a32296f737a46c0a129dab04d41d05159396e654e1fa3bef86d8",
+    "docs/ROUTING-REPORT.md": "ea0bcc03d7a55ec802d50b9a200e92a906287a81f76d9ebe88539b14af10b418",
+    "docs/JUDGING-MAP.md": "098b84408702516bfc3122717ae4a05080082c1d250742f1202926b16d5fd1f4",
+    "docs/UPSTREAM-NYM-CONTRIBUTIONS.md": "802ea793386ccc09362147ef2f5f5e3ed6748fb56f3fbf619d72841fb9957d98",
+    "THREAT-MODEL.md": "2ff323760e681c37269a38897a5b9ee94b784d351055c51c026c50fb55f52429"
   }
 }

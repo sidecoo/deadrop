@@ -13,7 +13,8 @@
     "isolatedModules": true,
     "paths": {
       "@deadrop/nym-transport": ["../../packages/nym-transport/src/index.browser.ts"],
-      "@deadrop/nym-transport/*": ["../../packages/nym-transport/src/*"]
+      "@deadrop/nym-transport/*": ["../../packages/nym-transport/src/*"],
+      "@deadrop/exit-hotswap": ["../../packages/exit-hotswap/src/index.ts"]
     }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "vite.config.ts"]

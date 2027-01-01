@@ -91,6 +91,16 @@ describe('exit isolation (node_id + /24 subnet + IPR rotation)', () => {
 
     const alt = selectAlternativeIpr(SAMPLE_NODES, { ips: ['38.45.82.84'] });
     expect(alt).toMatchObject({ nodeId: 1877, ip: '145.223.69.243', iprAddress: 'ipr1877@EdKey1877' });
+
+    // Prefer active ExitGateway node IDs first, falling back to full pool only when exhausted
+    const preferred = selectAlternativeIpr(SAMPLE_NODES, { preferNodeIds: new Set([3510]) });
+    expect(preferred).toMatchObject({ nodeId: 3510, ip: '38.45.82.99' });
+    const fallbackWhenPreferredExcluded = selectAlternativeIpr(SAMPLE_NODES, {
+      nodeIds: [3510],
+      preferNodeIds: new Set([3510]),
+    });
+    expect(fallbackWhenPreferredExcluded).not.toBeNull();
+    expect(fallbackWhenPreferredExcluded?.nodeId).not.toBe(3510);
   });
 
   it('samples bounded Poisson broadcast delay within configured bounds', () => {
