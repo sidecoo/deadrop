@@ -342,4 +342,72 @@ describe('Deadrop Web Console UI', () => {
     expect(res.resultA.exit?.nodeId).toBe(2989);
     expect(res.resultB.exit?.nodeId).toBe(2927);
   });
+
+  it('elevates the 3-round MetaMask v13.61.1 tcpdump comparison into the hero with interactive domain click-to-compare and SHA-256 evidence links', () => {
+    const container = mountApp();
+
+    // Elevated hero 3-round table is visible immediately on initial load
+    const comparePanel = container.querySelector('.hero-compare-panel');
+    expect(comparePanel).toBeTruthy();
+    expect(comparePanel!.textContent).toContain('2,044 → 506 → 0 Clearnet Packets');
+    expect(comparePanel!.textContent).toContain('Round 1 · Default MetaMask v13.61.1');
+    expect(comparePanel!.textContent).toContain('Round 2 · deadrop proxy + Privacy OFF');
+    expect(comparePanel!.textContent).toContain('Round 3 · Deadrop OS Airlock');
+
+    // Default selected domain: bsc-mainnet.infura.io (55 -> 0 -> 0)
+    const detailCard = comparePanel!.querySelector('.domain-detail-card');
+    expect(detailCard).toBeTruthy();
+    expect(detailCard!.textContent).toContain('bsc-mainnet.infura.io');
+    expect(detailCard!.textContent).toContain('55 pkts');
+    expect(detailCard!.textContent).toContain('0 pkts (0 B)');
+
+    // Raw repo evidence + SHA-256 links present
+    expect(
+      comparePanel!.querySelector(
+        'a[href="https://github.com/sidecoo/deadrop/blob/main/evidence/metamask-sidechannel.json"]',
+      ),
+    ).toBeTruthy();
+    expect(
+      comparePanel!.querySelector(
+        'a[href="https://github.com/sidecoo/deadrop/blob/main/evidence/checksums.json"]',
+      ),
+    ).toBeTruthy();
+    expect(detailCard!.textContent).toContain('2076a466ce94');
+
+    // Click geolocation.api.cx.metamask.io chip -> updates detail card to 667 -> 0 -> 0
+    const geoBtn = Array.from(comparePanel!.querySelectorAll<HTMLButtonElement>('.domain-chip')).find((b) =>
+      b.textContent?.includes('geolocation.api.cx.metamask.io'),
+    );
+    expect(geoBtn).toBeTruthy();
+    act(() => {
+      geoBtn!.click();
+    });
+    expect(detailCard!.textContent).toContain('geolocation.api.cx.metamask.io');
+    expect(detailCard!.textContent).toContain('667 pkts');
+    expect(detailCard!.textContent).toContain('141 local DNS attempts dropped');
+
+    // Click mainnet.infura.io chip -> shows Round 2 persistence (40 -> 47 -> 0)
+    const ethInfuraBtn = Array.from(comparePanel!.querySelectorAll<HTMLButtonElement>('.domain-chip')).find(
+      (b) => b.querySelector('.domain-chip-host')?.textContent === 'mainnet.infura.io',
+    );
+    expect(ethInfuraBtn).toBeTruthy();
+    act(() => {
+      ethInfuraBtn!.click();
+    });
+    expect(detailCard!.textContent).toContain('mainnet.infura.io');
+    expect(detailCard!.textContent).toContain('40 pkts');
+    expect(detailCard!.textContent).toContain('47 pkts');
+    expect(detailCard!.textContent).toContain('179 local DNS attempts dropped');
+
+    // Filter to All domains -> exposes all 31 observed domains (29 R1 + 2 R2-only residual)
+    const allFilterBtn = Array.from(comparePanel!.querySelectorAll<HTMLButtonElement>('button')).find((b) =>
+      b.textContent?.startsWith('All ('),
+    );
+    expect(allFilterBtn).toBeTruthy();
+    act(() => {
+      allFilterBtn!.click();
+    });
+    const allChips = comparePanel!.querySelectorAll('.domain-chip');
+    expect(allChips.length).toBe(31);
+  });
 });

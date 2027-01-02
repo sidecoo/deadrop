@@ -95,7 +95,7 @@ export function App() {
             Your RPC knows which wallets are yours. Deadrop makes each one a stranger.
           </h2>
           <p className="hero-lead">
-            <strong>Keep your MetaMask — run it privately through Deadrop today.</strong> Standard wallets — and even a single Nym tunnel — send every address through one IP, letting RPCs cluster your accounts while extensions leak clearnet telemetry (empirically measured on official MetaMask v13.61.1: <strong>29 domains / 2,044 clearnet pkts → 0 clearnet pkts</strong> in Deadrop Airlock). Deadrop gives each wallet its own isolated Nym exit (<code>/24</code> &amp; <code>node_id</code>) and splits reads from broadcasts across disjoint Nym exits, DNS resolvers, and BNB Chain RPC providers — in your browser, local wallet proxy, <code>deadrop wrap</code>, or zero-internet container.
+            <strong>Keep your MetaMask — run it privately through Deadrop today.</strong> Deadrop assigns each wallet its own isolated Nym exit (<code>/24</code> &amp; <code>node_id</code>) and separates reads from broadcasts across disjoint exits, DoH resolvers, and BNB Chain RPCs — proven with official MetaMask v13.61.1 <code>tcpdump</code> (<strong>29 domains / 2,044 clearnet pkts → 506 pkts / 0 direct BNB RPC → 0 clearnet pkts</strong> in Deadrop Airlock).
           </p>
           <div className="hero-proof-strip" aria-label="Core verified proofs">
             <span className="badge badge--mainnet">6 Mainnet Txs</span>

@@ -1,5 +1,6 @@
 import visibilityData from '../../../../visibility.json';
 import evidenceData from '../../../../evidence.json';
+import evidenceChecksumsData from '../../../../evidence/checksums.json';
 import airlockAuditData from '../../../../evidence/airlock-escape-audit.json';
 import metamaskSidechannelData from '../../../../evidence/metamask-sidechannel.json';
 import mainnetProofData from '../../../../evidence/mainnet-proof.json';
@@ -31,6 +32,7 @@ export interface EvidenceEntry {
 
 export const VISIBILITY = visibilityData as VisibilityMatrix;
 export const EVIDENCE = evidenceData as EvidenceEntry[];
+export const EVIDENCE_CHECKSUMS = evidenceChecksumsData;
 export const AIRLOCK_AUDIT = airlockAuditData;
 export const METAMASK_SIDECHANNEL = metamaskSidechannelData;
 export const MAINNET_PROOF = mainnetProofData;

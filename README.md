@@ -1,7 +1,12 @@
 # Deadrop
 
+**Keep your MetaMask — Deadrop routes every BNB Smart Chain and opBNB wallet through its own isolated Nym mixnet exit so RPCs cannot link your accounts.** Empirically audited on Docker Chromium + official MetaMask `v13.61.1` `tcpdump` (`2,044` clearnet pkts / `29` domains → `506` pkts / `0` direct BNB RPC → `0` clearnet pkts in Deadrop Airlock), backed by 14 live 100%-Nym transactions (6 mainnet).
+
+[**Live Demo**](https://deadrop.sidecoo.com) · [**2.5m Video**](https://youtu.be/vtpEr9_wi90) · [**On-Chain Proof**](https://bscscan.com/tx/0x95a5c14f14fdbd54337ee83e570c5b65c12a0f38ce26b718cc7cd01c282ac6dd)
+
+![Deadrop Live Console — 3-Round MetaMask v13.61.1 tcpdump Comparison & Interactive Domain Inspector](docs/media/deadrop-ui.png)
+
 > **Your RPC knows which wallets are yours. Deadrop makes each one a stranger.**  
-> **Keep your MetaMask — run it privately through Deadrop today.**  
 > Per-account & dual-context Nym mixnet privacy for **BNB Smart Chain (56 / 97)** and **opBNB (204 / 5611)** wallets, apps, and agents.
 
 | Standard Wallet (Clearnet) | Single Nym Tunnel | **Deadrop (Per-Account + 5-Dimension Dual-Context)** |
@@ -11,7 +16,7 @@
 
 > **Independently Verified Upstream (`nymtech/nym#7548`)**: Third-party Nym ecosystem contributor **`@apeirs`** independently reproduced Deadrop's reload-free `/tunnel-frame` exit rotation workaround on the live mixnet — **[10/10 switches in headless Chrome without page reload](https://github.com/nymtech/nym/issues/7548#issuecomment-8214881641)** (4.5 s median setup, 11.3 s first answer) and **5/5 in Node.js `worker_threads`**. Citing our `#7548` comment in independent community grant proposal [`forum.nym.com/t/2939`](https://forum.nym.com/t/2939), `@apeirs` reduced Milestone 2 from **13,000 to 8,000 NYM** (5,000 NYM saved). Reusable helper package: [`packages/exit-hotswap/`](packages/exit-hotswap/) (plus our filed runtime issue [`nymtech/nym#7570`](https://github.com/nymtech/nym/issues/7570)).
 
-**Live Console**: [`https://deadrop.sidecoo.com`](https://deadrop.sidecoo.com) · **Demo Video**: [`https://youtu.be/vtpEr9_wi90`](https://youtu.be/vtpEr9_wi90) · **Routing Report**: [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md) · **Threat Model & Telemetry Audit**: [`THREAT-MODEL.md`](THREAT-MODEL.md) · **Judging Map**: [`docs/JUDGING-MAP.md`](docs/JUDGING-MAP.md)
+**Routing Report**: [`docs/ROUTING-REPORT.md`](docs/ROUTING-REPORT.md) · **Threat Model & Telemetry Audit**: [`THREAT-MODEL.md`](THREAT-MODEL.md) · **Judging Map**: [`docs/JUDGING-MAP.md`](docs/JUDGING-MAP.md)
 
 ### Full-Stack Coverage Across All 4 Surfaces (Beyond Single-Surface Tools)
 

@@ -32,6 +32,7 @@ import {
   WALLET_MAINNET_SESSION,
 } from '../data/captures.ts';
 import { RpcPerspectivePanel } from './RpcPerspectivePanel.tsx';
+import { MetaMaskComparePanel } from './MetaMaskComparePanel.tsx';
 import { PortfolioInspectorPanel } from './PortfolioInspectorPanel.tsx';
 import { EscapeMatrixPanel } from './EscapeMatrixPanel.tsx';
 
@@ -314,7 +315,10 @@ export function LiveAuditPanel({ onAuditComplete, onLedgerChange }: LiveAuditPan
 
   return (
     <div className="tabpanel-inner">
-      {/* 1. Primary Hero Demonstration: What Your RPC Sees (Account A vs Account B) + Fail-Closed Drill + ResourceTiming Ledger */}
+      {/* 1. Above-the-Fold Hero Proof: Empirical 3-Round MetaMask v13.61.1 tcpdump Comparison + Interactive Domain Inspector */}
+      <MetaMaskComparePanel />
+
+      {/* 2. Live RPC's-Eye View: Account A vs Account B Dual-Exit Nym Split + Fail-Closed Drill + ResourceTiming Ledger */}
       <RpcPerspectivePanel onLedgerChange={onLedgerChange} />
 
       {/* 2. Elevated Mainnet Proof Overview Strip + Live Mainnet Cards Directly Below Hero */}
